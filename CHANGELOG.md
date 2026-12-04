@@ -8,6 +8,19 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Réception du lot L01
+
+- Validation des dix étapes d'initialisation.
+- Indexation contrôlée des 29 fichiers initiaux.
+- Création du premier commit `6673df5`.
+- Réalisation du premier push GitHub.
+- Vérification de la synchronisation locale et distante.
+- Clôture des 18 anomalies AUD identifiées.
+- Réception du lot L01 à 100 %.
+- Préparation du lot L02 consacré aux prototypes techniques.
+
+Aucune version applicative n'est encore distribuée.
+
 ### Réception technique de l'environnement
 
 - Réinstallation propre des 146 paquets depuis le cache pnpm.

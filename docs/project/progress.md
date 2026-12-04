@@ -20,19 +20,19 @@ qui reste le référentiel détaillé des exigences.
 
 ## 2. Identification du projet
 
-| Propriété              | Valeur                        |
-| ---------------------- | ----------------------------- |
-| Projet                 | Roman Studio                  |
-| Version active         | V0.1                          |
-| Version stable cible   | V1.0                          |
-| Lot actif              | L01                           |
-| Étape active           | L01.10                        |
-| Sous-étape active      | Préparation du premier commit |
-| Branche Git            | main                          |
-| État général           | Initialisation                |
-| Dernière actualisation | 2026-12-04                    |
-| Application utilisable | Non                           |
-| Version distribuée     | Aucune                        |
+| Propriété              | Valeur                       |
+| ---------------------- | ---------------------------- |
+| Projet                 | Roman Studio                 |
+| Version active         | V0.1                         |
+| Version stable cible   | V1.0                         |
+| Lot actif              | L02                          |
+| Étape active           | Préparation L02              |
+| Sous-étape active      | Planification des prototypes |
+| Branche Git            | main                         |
+| État général           | Prototypage technique        |
+| Dernière actualisation | 2026-12-04                   |
+| Application utilisable | Non                          |
+| Version distribuée     | Aucune                       |
 
 ## 3. Documents de référence
 
@@ -143,39 +143,39 @@ Elle ne constitue pas une livraison officielle.
 
 ## 8. Tableau de bord des lots V0.1
 
-| Lot | Intitulé                               | Statut   |
-| --- | -------------------------------------- | -------- |
-| L01 | Initialisation de l'environnement      | En cours |
-| L02 | Prototypes techniques                  | Planifié |
-| L03 | Socle applicatif et noyau              | Planifié |
-| L04 | Persistance et intégrité des données   | Planifié |
-| L05 | Interface et design system             | Planifié |
-| L06 | Projets, manuscrits et éditeur         | Planifié |
-| L07 | Importation Word et recherche          | Planifié |
-| L08 | Révisions, sauvegardes et récupération | Planifié |
-| L09 | Exportation et distribution            | Planifié |
-| L10 | Réception de la version V0.1           | Planifié |
+| Lot | Intitulé                               | Statut      |
+| --- | -------------------------------------- | ----------- |
+| L01 | Initialisation de l'environnement      | Réceptionné |
+| L02 | Prototypes techniques                  | En cours    |
+| L03 | Socle applicatif et noyau              | Planifié    |
+| L04 | Persistance et intégrité des données   | Planifié    |
+| L05 | Interface et design system             | Planifié    |
+| L06 | Projets, manuscrits et éditeur         | Planifié    |
+| L07 | Importation Word et recherche          | Planifié    |
+| L08 | Révisions, sauvegardes et récupération | Planifié    |
+| L09 | Exportation et distribution            | Planifié    |
+| L10 | Réception de la version V0.1           | Planifié    |
 
-Nombre de lots réceptionnés : 0 sur 10.
+Nombre de lots réceptionnés : 1 sur 10.
 
 ## 9. Avancement du lot L01
 
-| Étape  | Intitulé                                      | Statut   |
-| ------ | --------------------------------------------- | -------- |
-| L01.01 | Vérification des outils                       | Validé   |
-| L01.02 | Création du répertoire du projet              | Validé   |
-| L01.03 | Configuration de Visual Studio Code           | Validé   |
-| L01.04 | Initialisation Git et protection des fichiers | Validé   |
-| L01.05 | Configuration du dépôt GitHub privé           | Validé   |
-| L01.06 | Initialisation du monorepo pnpm               | Validé   |
-| L01.07 | Configuration TypeScript                      | Validé   |
-| L01.08 | Configuration des outils de qualité           | Validé   |
-| L01.09 | Audit de l'environnement                      | Validé   |
-| L01.10 | Premier commit et push                        | En cours |
+| Étape  | Intitulé                                      | Statut |
+| ------ | --------------------------------------------- | ------ |
+| L01.01 | Vérification des outils                       | Validé |
+| L01.02 | Création du répertoire du projet              | Validé |
+| L01.03 | Configuration de Visual Studio Code           | Validé |
+| L01.04 | Initialisation Git et protection des fichiers | Validé |
+| L01.05 | Configuration du dépôt GitHub privé           | Validé |
+| L01.06 | Initialisation du monorepo pnpm               | Validé |
+| L01.07 | Configuration TypeScript                      | Validé |
+| L01.08 | Configuration des outils de qualité           | Validé |
+| L01.09 | Audit de l'environnement                      | Validé |
+| L01.10 | Premier commit et push                        | Validé |
 
-Étapes validées : 9 sur 10.
+Étapes validées : 10 sur 10.
 
-Avancement opérationnel : 90 %.
+Avancement opérationnel : 100 %.
 
 ## 10. L01.01 — Vérification des outils
 
@@ -846,24 +846,61 @@ L'audit L01.09 est clôturé.
 
 ## 33. L01.10 — Premier commit et push
 
-Statut : Planifié.
+Statut : Validé.
 
-Le premier commit
-sera réalisé après réception
-de l'environnement initial.
+Le premier commit et le premier push
+ont été réalisés le 4 décembre 2026.
 
-Les fichiers candidats
-devront être contrôlés.
+### Résultats des opérations
 
-L'index Git devra être inspecté
-avant création du commit.
+| Indicateur                                  | Résultat    |
+| ------------------------------------------- | ----------- |
+| Fichiers candidats                          | 29          |
+| Fichiers indexés                            | 29          |
+| Fichiers enregistrés                        | 29          |
+| Lignes ajoutées                             | 13 936      |
+| Fins de lignes LF                           | 29/29       |
+| Signatures sensibles recherchées détectées  | 0           |
+| Exclusions sensibles contrôlées             | 8/8         |
+| Création du premier commit                  | Réussie     |
+| Premier push                                | Réussi      |
+| Objets transférés                           | 39          |
+| Volume transféré                            | 117,32 Kio  |
+| Branche locale                              | main        |
+| Branche distante                            | origin/main |
+| Commits en avance                           | 0           |
+| Commits en retard                           | 0           |
+| Répertoire de travail après synchronisation | Propre      |
 
-Le premier push
-devra être vérifié.
+### Référence initiale
 
-Les identifiants de commit
-seront enregistrés
-après réalisation effective des opérations.
+Identifiant du premier commit :
+
+`6673df5cb96c893ee50d6e29bef3ad6ae92a6d39`
+
+Message du premier commit :
+
+`chore: initialize Roman Studio development environment`
+
+Les identifiants local et distant
+ont été comparés et sont strictement identiques.
+
+Le contrôle des signatures sensibles
+reste un contrôle ciblé et non une garantie
+absolue d'absence de secrets.
+
+### Réception du lot L01
+
+Les dix étapes du lot L01 sont validées.
+
+Le lot L01 est réceptionné
+dans le périmètre technique prévu.
+
+Les limitations restantes sont conservées
+dans la section 52.
+
+Le commit documentaire de clôture
+sera enregistré séparément.
 
 ## 34. Versions de l'environnement
 
@@ -1487,11 +1524,10 @@ doivent rester visibles :
 - Aucune installation vérifiée sans cache pnpm.
 - Aucune reproduction vérifiée sur une autre machine.
 - Aucun audit exhaustif du contenu documentaire.
-- Aucun premier commit.
-- Aucun premier push.
 
 Ces limitations sont compatibles
-avec l'état actuel d'initialisation.
+avec l'état actuel de préparation
+des prototypes techniques.
 
 Elles ne doivent pas être masquées
 par les résultats positifs
@@ -1605,6 +1641,12 @@ pendant le lot L01 comprennent :
 - Vérification des empreintes SHA256.
 - Réception technique après réinstallation.
 - Nettoyage de l'ancienne installation.
+- Indexation contrôlée des 29 fichiers.
+- Vérification finale du contenu indexé.
+- Création du premier commit.
+- Réalisation du premier push GitHub.
+- Vérification de la synchronisation distante.
+- Réception du lot L01.
 
 Les résultats détaillés
 sont répartis
@@ -1642,13 +1684,13 @@ Elle ne doit pas être assimilée
 
 ## 58. Tableau de bord consolidé
 
-État consolidé de la réception finale
-de l'environnement :
+État consolidé de la réception
+du lot L01 :
 
 | Indicateur                                 | Valeur  |
 | ------------------------------------------ | ------- |
-| Étapes L01 validées                        | 9/10    |
-| Avancement opérationnel L01                | 90 %    |
+| Étapes L01 validées                        | 10/10   |
+| Avancement opérationnel L01                | 100 %   |
 | Groupes d'audit validés                    | 9/9     |
 | Avancement opérationnel L01.09             | 100 %   |
 | Groupes documentaires validés              | 9/9     |
@@ -1677,11 +1719,11 @@ de l'environnement :
 | Documents individuellement validés         | 11/11   |
 | Décisions architecturales acceptées        | 1       |
 | Prototypes réalisés                        | 0       |
-| Lots réceptionnés                          | 0/10    |
+| Lots réceptionnés                          | 1/10    |
 | Versions réceptionnées                     | 0/7     |
 | Fichiers candidats observés                | 29      |
-| Commits réalisés                           | 0       |
-| Push réalisés                              | 0       |
+| Commits réalisés                           | 1       |
+| Push réalisés                              | 1       |
 | Sections roadmap et progress               | 111/111 |
 | Contrôles de cohérence roadmap et progress | 52/52   |
 
@@ -1701,6 +1743,23 @@ de l'environnement :
 | Ancienne installation supprimée | Oui             |
 | Réception technique             | Validée         |
 
+### Résultats du premier commit et push
+
+| Indicateur                                  | Valeur  |
+| ------------------------------------------- | ------- |
+| Étapes L01.10 validées                      | 7/7     |
+| Avancement L01.10                           | 100 %   |
+| Fichiers enregistrés dans le premier commit | 29      |
+| Lignes enregistrées dans le premier commit  | 13 936  |
+| Premier commit                              | Validé  |
+| Premier push                                | Validé  |
+| Synchronisation distante                    | Validée |
+| Anomalies bloquantes connues                | 0       |
+
+Les compteurs de commits et de push
+correspondent à la réception du premier commit,
+avant le commit documentaire de clôture.
+
 Les pourcentages représentent
 des proportions d'étapes validées.
 
@@ -1712,13 +1771,14 @@ de réalisation de Roman Studio.
 
 Les prochaines opérations sont :
 
-1. Préparer le premier commit.
-2. Vérifier les fichiers ajoutés à l’index.
-3. Créer le premier commit.
-4. Effectuer le premier push.
-5. Vérifier le dépôt distant.
-6. Réceptionner le lot L01.
-7. Préparer le lot L02.
+1. Valider la documentation de clôture.
+2. Enregistrer et synchroniser le commit documentaire.
+3. Préparer le lot L02.
+4. Identifier les prototypes nécessaires à la V0.1.
+5. Vérifier leurs dépendances et prérequis.
+6. Définir leurs protocoles de validation.
+7. Réaliser les prototypes dans l'ordre retenu.
+8. Réceptionner chaque prototype avant intégration.
 
 Les opérations doivent être réalisées
 dans le respect des critères applicables.
@@ -1897,12 +1957,16 @@ les événements réellement survenus.
 | 2026-12-04 | Consolidation de la réception technique finale               |
 | 2026-12-04 | Clôture définitive de l'audit L01.09                         |
 | 2026-12-04 | Passage à L01.10                                             |
+| 2026-12-04 | Enregistrement du premier commit                             |
+| 2026-12-04 | Validation du premier push GitHub                            |
+| 2026-12-04 | Réception du lot L01                                         |
+| 2026-12-04 | Préparation du lot L02                                       |
 
 ## 66. Conclusion
 
-Roman Studio se trouve actuellement
-dans la phase finale
-d'initialisation de son environnement.
+Roman Studio a terminé
+la phase d'initialisation
+de son environnement.
 
 Les outils de développement
 sont configurés.
@@ -1923,15 +1987,22 @@ ont été validées.
 L'audit de l'environnement L01.09
 est définitivement clôturé.
 
-Le lot L01 est avancé à 90 %.
+Le lot L01 est réceptionné à 100 %.
+
+Les dix étapes du lot sont validées.
+
+Le premier commit et le premier push GitHub
+ont été réalisés et vérifiés.
 
 La prochaine étape concerne
-le premier commit et le premier push GitHub.
+le lot L02 consacré aux prototypes techniques.
 
 Le développement applicatif
 commencera progressivement
-après réception du lot L01
-et validation des prototypes nécessaires.
+après validation des prototypes nécessaires.
+
+Roman Studio ne dispose pas encore
+d'une application utilisable.
 
 La protection des manuscrits
 reste la priorité du projet.
