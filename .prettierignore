@@ -1,0 +1,98 @@
+
+# ==================================================
+# ROMAN STUDIO — Prettier ignore
+# ==================================================
+
+# Git
+.git/
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build and distribution
+dist/
+dist-electron/
+build/
+out/
+release/
+
+# Cache
+.cache/
+.turbo/
+.vite/
+
+# Tests and coverage
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Generated files
+pnpm-lock.yaml
+*.tsbuildinfo
+*.min.js
+*.min.css
+
+# Personal data
+/data/
+/exports/
+/imports/
+user-data/
+manuscripts/
+backups/
+private/
+
+# Local databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Native Roman Studio formats
+*.rstudio
+*.rsproj
+*.rsbackup
+*.rstheme
+*.rsuniverse
+*.rstemplate
+
+# Secrets
+.env
+.env.*
+secrets/
+credentials/
+*.pem
+*.key
+*.pfx
+*.p12
+*.keystore
+*.jks
+*.kdbx
+*.crt
+electron-builder.env
+
+# Documents
+*.doc
+*.docx
+*.docm
+*.pdf
+*.epub
+*.odt
+*.rtf
+
+# Logs and temporary files
+logs/
+*.log
+tmp/
+temp/
+*.tmp
+*.temp
+*.bak
+
+# Operating systems
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,58 @@
+{
+  "name": "roman-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Application de bureau dédiée à l'écriture, à la correction, à la cohérence narrative et à la création de romans.",
+  "type": "module",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
+  "keywords": [
+    "roman-studio",
+    "writing",
+    "novel",
+    "electron",
+    "react",
+    "typescript",
+    "desktop",
+    "offline-first"
+  ],
+  "engines": {
+    "node": ">=22.13.0 <23.0.0",
+    "pnpm": "11.11.0"
+  },
+  "packageManager": "pnpm@11.11.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "11.11.0",
+      "onFail": "error"
+    }
+  },
+  "scripts": {
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "typecheck:root": "tsc --build",
+    "typecheck:technical": "tsc --project tests/technical/tsconfig.json",
+    "typecheck:config": "tsc --project tsconfig.config.json",
+    "typecheck": "pnpm run typecheck:root && pnpm run typecheck:technical && pnpm run typecheck:config",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:coverage:technical": "vitest run --coverage --coverage.include=tests/technical/environment.ts --coverage.reportsDirectory=coverage/technical",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

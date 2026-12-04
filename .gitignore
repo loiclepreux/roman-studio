@@ -1,0 +1,111 @@
+
+# ==================================================
+# ROMAN STUDIO — Git ignore
+# ==================================================
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build and distribution
+dist/
+dist-electron/
+build/
+out/
+release/
+.turbo/
+.cache/
+.vite/
+
+# Tests and coverage
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+credentials/
+*.keystore
+*.jks
+*.kdbx
+*.crt
+
+# Local databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Personal data and manuscripts
+/data/
+/exports/
+/imports/
+user-data/
+manuscripts/
+backups/
+private/
+
+# Roman Studio native formats
+*.rstudio
+*.rsproj
+*.rsbackup
+*.rstheme
+*.rsuniverse
+*.rstemplate
+
+# Personal documents
+*.doc
+*.docx
+*.docm
+*.odt
+*.rtf
+*.pdf
+*.epub
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.temp
+*.bak
+
+# Operating systems
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE
+.idea/
+*.suo
+*.user
+*.swp
+
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# TypeScript
+*.tsbuildinfo
+
+# Electron
+electron-builder.env

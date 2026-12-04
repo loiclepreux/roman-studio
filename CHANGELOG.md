@@ -1,0 +1,155 @@
+# Historique des modifications — Roman Studio
+
+Toutes les modifications importantes du projet Roman Studio
+seront documentées dans ce fichier.
+
+Le format s'inspire de Keep a Changelog et le projet adopte
+les principes du versionnement sémantique (Semantic Versioning).
+
+## [Unreleased]
+
+### Réception technique de l'environnement
+
+- Réinstallation propre des 146 paquets depuis le cache pnpm.
+- Conservation des trois empreintes SHA256.
+- Validation des huit tests techniques.
+- Couverture technique ciblée de 100 %.
+- Aucun conflit de dépendances détecté.
+- Aucune vulnérabilité connue signalée lors des audits.
+- Suppression de l'ancienne installation après validation.
+
+### Added
+
+#### Initialisation du projet
+
+- Création du dépôt Git local.
+- Configuration de la branche principale `main`.
+- Configuration du dépôt distant GitHub privé.
+- Initialisation du monorepo pnpm.
+- Création de la structure initiale des répertoires.
+- Création du fichier de verrouillage des dépendances.
+- Configuration des métadonnées du projet.
+
+#### Environnement de développement
+
+- Configuration de Visual Studio Code.
+- Configuration des extensions recommandées.
+- Configuration d'EditorConfig.
+- Configuration des conventions d'encodage UTF-8.
+- Configuration des fins de ligne LF.
+- Configuration des attributs Git.
+- Configuration de TypeScript en mode strict.
+- Configuration de TypeScript pour les fichiers techniques.
+- Configuration de TypeScript pour les fichiers de configuration.
+
+#### Qualité du code
+
+- Intégration d'ESLint.
+- Intégration de typescript-eslint.
+- Intégration de Prettier.
+- Configuration des règles de qualité du code.
+- Configuration des exclusions ESLint et Prettier.
+- Création des commandes de vérification technique.
+- Création de la commande globale `pnpm check`.
+
+#### Tests automatisés
+
+- Intégration de Vitest.
+- Intégration de la couverture de code V8.
+- Configuration des tests automatisés.
+- Création des huit premiers tests techniques.
+- Création des rapports de couverture technique.
+- Vérification du comportement des outils en cas d'erreur.
+
+#### Documentation
+
+- Création du fichier `README.md`.
+- Création du fichier `CHANGELOG.md`.
+
+### Changed
+
+- Mise à niveau de pnpm vers la version 11.11.0.
+- Ajustement de la version minimale de Node.js à 22.13.0.
+- Harmonisation des exclusions Git, ESLint, Prettier et Vitest.
+- Harmonisation des conventions de formatage.
+- Ajustement des paramètres de Visual Studio Code.
+- Verrouillage des versions des dépendances de développement.
+
+### Fixed
+
+- Correction des incompatibilités entre TypeScript et typescript-eslint.
+- Correction des contraintes de version des dépendances.
+- Correction des exclusions trop générales de certains répertoires.
+- Correction des conflits de configuration concernant les fichiers Markdown.
+- Correction des exclusions manquantes dans les outils de développement.
+- Résolution des treize anomalies identifiées pendant
+  l'audit initial de l'environnement.
+
+### Security
+
+- Configuration des exclusions Git pour les informations sensibles.
+- Exclusion des manuscrits et documents littéraires personnels.
+- Exclusion des bases de données et des sauvegardes personnelles.
+- Exclusion des clés privées et des fichiers de configuration secrets.
+- Exclusion des formats de fichiers natifs de Roman Studio.
+- Vérification de la confidentialité du dépôt GitHub
+  par son propriétaire.
+- Mise à niveau de pnpm pour corriger trois vulnérabilités
+  signalées lors de l'audit des dépendances.
+- Vérification des fichiers candidats au premier commit.
+- Recherche initiale de secrets et de jetons d'accès.
+- Validation des règles d'exclusion Git.
+
+## Versions planifiées
+
+Les versions suivantes constituent la feuille de route
+prévisionnelle du projet.
+
+| Version | Objectif principal                 | Statut           |
+| ------- | ---------------------------------- | ---------------- |
+| V0.1    | Écriture et gestion des manuscrits | En développement |
+| V0.2    | Confort et productivité            | Planifiée        |
+| V0.3    | Correction et sécurité             | Planifiée        |
+| V0.4    | Gestion narrative                  | Planifiée        |
+| V0.5    | Création et préparation du livre   | Planifiée        |
+| V0.6    | Cohérence narrative                | Planifiée        |
+| V1.0    | Version stable et complète         | Planifiée        |
+
+Aucune version officielle n'a encore été publiée.
+
+## Conventions de versionnement
+
+Roman Studio utilise une numérotation de type `MAJOR.MINOR.PATCH`.
+
+- `MAJOR` : évolution majeure ou rupture de compatibilité.
+- `MINOR` : évolution fonctionnelle.
+- `PATCH` : correction ou amélioration compatible.
+
+Pendant la phase de développement initiale, les versions `0.x.y`
+peuvent introduire des changements incompatibles.
+
+Les versions officielles seront associées à des tags Git.
+
+Une version ne pourra être considérée comme publiée qu'après
+validation de ses critères de réception.
+
+## Règles de maintenance
+
+- Documenter les modifications importantes.
+- Maintenir les descriptions en français.
+- Conserver les catégories standards de Keep a Changelog.
+- Ne pas documenter de fonctionnalités non implémentées
+  comme étant disponibles.
+- Ne pas inscrire de données personnelles ou de secrets.
+- Mettre à jour la section `Unreleased` pendant le développement.
+- Créer une section dédiée lors de chaque publication officielle.
+- Conserver l'historique des versions précédentes.
+
+## Références
+
+- Keep a Changelog : https://keepachangelog.com/
+- Semantic Versioning : https://semver.org/
+
+---
+
+Roman Studio — ÉCRIRE · CRÉER · SUBLIMER
