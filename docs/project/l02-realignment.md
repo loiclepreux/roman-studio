@@ -7,7 +7,7 @@
 | Date      | 2026-12-07                                                   |
 | Branche   | `realign/l02-prototypes`                                     |
 | Référence | Cahier des charges V5.0, plan de pilotage V0.3, matrice V0.3 |
-| Statut    | Soumis à validation de l'auteur                              |
+| Statut    | Décisions de l'auteur rendues le 2026-12-07                  |
 
 ## 2. Objet
 
@@ -32,7 +32,7 @@ prototypes sur leurs critères et produit des preuves préliminaires.
 | ECT-003 | REQ-FUN-027.02 (P0)                     | Aucun identifiant de bloc dans l'éditeur                                | Extension `BlockId` + tests de stabilité                              | Corrigé                     |
 | ECT-004 | REQ-FUN-014.04 (P0)                     | Deux sauvegardes concurrentes s'écrasaient                              | `expectedRevisionId` → `CONFLICT`                                     | Corrigé                     |
 | ECT-005 | Seuil POC-02 (A29, matrice)             | Aucun test : 100 annuler/rétablir, accents, 20 000 mots                 | `tests/editor.test.ts`                                                | Corrigé (IME manuel ouvert) |
-| ECT-006 | Chap. 30 ; POC-06 en V0.5               | Pagination visuelle développée dans POC-02                              | Conservée, gelée ; à reprendre dans POC-06                            | Arbitrage                   |
+| ECT-006 | Chap. 30 ; POC-06 en V0.5               | Pagination visuelle développée dans POC-02                              | Conservée, gelée ; à reprendre dans POC-06                            | Décidé (ARB-02)             |
 | ECT-007 | A29 « lint, tests obligatoires »        | `pnpm check` en échec (8 erreurs de lint, 9 fichiers de tests)          | Tests migrés sur Vitest, lint corrigé                                 | Corrigé                     |
 | ECT-008 | A22 « CI lint, typecheck, test, build » | Aucune intégration continue                                             | `.github/workflows/check.yml` (Windows + Linux)                       | Corrigé                     |
 | ECT-009 | REQ-FUN-009.04 (P0)                     | Exclusion des fichiers sensibles non contrôlée automatiquement          | `scripts/check-sensitive-files.mjs` dans `pnpm check`                 | Corrigé                     |
@@ -62,20 +62,24 @@ prototypes sur leurs critères et produit des preuves préliminaires.
    signalés comme pertes. Un système de styles sémantiques
    (REQ-FUN-056.01) devra les remplacer.
 
-## 6. Points à arbitrer par l'auteur
+## 6. Décisions de l'auteur (2026-12-07)
 
-| ID     | Question                                                                                 |
-| ------ | ---------------------------------------------------------------------------------------- |
-| ARB-01 | Valider le modèle de révisions à manifestes de scène partagés (proposition V5.1)         |
-| ARB-02 | Conserver la pagination visuelle de POC-02 comme base de POC-06, ou la retirer           |
-| ARB-03 | Envelopper un paragraphe (citation, liste) : nouvel identifiant de bloc, ou conservation |
-| ARB-04 | Mutualiser le schéma RS-DOC dans `packages/shared` dès le début de L03                   |
-| ARB-05 | Saisie IME asiatique (CRIT-012) : nécessaire ou hors besoin pour un auteur francophone   |
+| ID     | Question                                           | Décision                                                                               |
+| ------ | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| ARB-01 | Modèle de révisions à manifestes de scène partagés | **Validé.** À consolider dans le contrat de révisions du cahier des charges V5.1       |
+| ARB-02 | Pagination visuelle de POC-02                      | **Conservée**, gelée jusqu'à POC-06 (V0.5) ; aucune évolution avant                    |
+| ARB-03 | Paragraphe transformé en citation ou en liste      | **Garde son identifiant** ; implémenté et testé (citation, listes, annulation, retour) |
+| ARB-04 | Schéma RS-DOC commun                               | **Oui** : `packages/shared` créé dès le début du lot L03                               |
+| ARB-05 | Saisie IME asiatique (CRIT-012)                    | **Hors besoin** : CRIT-012 limité aux touches mortes et à la typographie françaises    |
+
+Ces décisions doivent être reportées dans la feuille « Décisions » de la
+matrice de pilotage (D07 à D11), conformément au plan de pilotage (§ 1 :
+aucun document ne modifie silencieusement un autre).
 
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.
 2. ~~Essais manuels de POC-02~~ : 8/8 conformes ; sécurité du collage automatisée (12/12). Mesures CRIT-025 à 027 conformes après correction de A02-06 (saisie : médiane 3,4 ms au lieu de 130 ms).
 3. ~~Compléter CAMP-007~~ : 60/60 et 10 processus parallèles conformes.
-4. Valider ou rejeter POC-02 et POC-03A (décisions consignées).
+4. ~~Arbitrages ARB-01 à ARB-05~~ : rendus le 2026-12-07. Reste la réception formelle de POC-02 et POC-03A.
 5. Poursuivre L02 avec POC-05, POC-01A/01B, POC-14A et POC-13 partiel.

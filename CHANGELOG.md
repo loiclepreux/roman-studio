@@ -8,6 +8,15 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Décisions de l'auteur sur le lot L02 (2026-12-07)
+
+- ARB-01 : modèle de révisions à manifestes de scène partagés validé.
+- ARB-02 : pagination visuelle conservée, gelée jusqu'à POC-06.
+- ARB-03 : un paragraphe transformé en citation ou en liste garde son
+  identifiant de bloc (implémenté et testé).
+- ARB-04 : schéma RS-DOC mutualisé dans `packages/shared` au lot L03.
+- ARB-05 : saisie IME asiatique hors besoin.
+
 ### Réalignement du lot L02 (2026-12-07)
 
 Revue du dépôt par rapport au cahier des charges V5.0, au plan de
