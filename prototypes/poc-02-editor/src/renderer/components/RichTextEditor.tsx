@@ -3,11 +3,12 @@ import { resolveMargins } from '../pagination/pageMetrics';
 import MarginSettings from './MarginSettings';
 import { createDocument, createEditorExtensions } from '../pagination/editorSchema';
 import FooterSettings from './FooterSettings';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { EditorContent, useEditor } from '@tiptap/react';
 import type { JSONContent } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import EditorToolbar from './EditorToolbar';
 import TypographyToolbar from './TypographyToolbar';
@@ -39,6 +40,8 @@ interface RichTextEditorProps {
   children: ReactNode;
 }
 
+const CHANGE_DELAY_MS = 250;
+
 export default function RichTextEditor({
   content,
   richContent,
@@ -69,6 +72,17 @@ export default function RichTextEditor({
 
   const { paperFormat, margin, zoom, showRuler } = layout;
 
+  const pendingChange = useRef<number | null>(null);
+  const latestOnChange = useRef(onChange);
+  latestOnChange.current = onChange;
+
+  function emitChange(doc: ProseMirrorNode): void {
+    const text = doc.textBetween(0, doc.content.size, '\n', (node) =>
+      node.type.name === 'hardBreak' ? '\n' : '',
+    );
+    latestOnChange.current(text, doc.toJSON() as JSONContent);
+  }
+
   const format = paperFormats[paperFormat];
   const margins = resolveMargins(layout, pageOffset + 1);
 
@@ -85,10 +99,30 @@ export default function RichTextEditor({
       },
     },
 
+    // La saisie ne déclenche aucun travail dans l'application : le contenu
+    // n'est transmis qu'après une courte pause (CRIT-026).
     onUpdate: ({ editor }) => {
-      onChange(editor.getText({ blockSeparator: '\n' }), editor.getJSON());
+      if (pendingChange.current !== null) {
+        window.clearTimeout(pendingChange.current);
+      }
+
+      pendingChange.current = window.setTimeout(() => {
+        pendingChange.current = null;
+        emitChange(editor.state.doc);
+      }, CHANGE_DELAY_MS);
     },
   });
+
+  // Ne jamais perdre les dernières frappes lors d'un changement de chapitre.
+  useEffect(() => {
+    return () => {
+      if (pendingChange.current !== null && editor) {
+        window.clearTimeout(pendingChange.current);
+        pendingChange.current = null;
+        emitChange(editor.state.doc);
+      }
+    };
+  }, [editor]);
 
   useEffect(() => {
     if (editor) {

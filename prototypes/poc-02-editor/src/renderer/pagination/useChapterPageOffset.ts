@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Editor } from '@tiptap/core';
 import type { Chapter } from '../models/manuscript';
 import { usePageLayout } from '../contexts/PageLayoutContext';
@@ -34,7 +34,7 @@ export function useManuscriptPagination(
     new Map<string, { chapter: Chapter; index: number; result: ChapterPagination }>(),
   );
   const signature = useRef('');
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!enabled) {
       setResults([]);
       return;

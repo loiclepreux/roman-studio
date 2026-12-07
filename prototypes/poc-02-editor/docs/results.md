@@ -124,13 +124,14 @@ italique et soulignement (CRIT-009).
 
 ## 6. Anomalies
 
-| ID     | Gravité | Description                                                                                | Statut                                   |
-| ------ | ------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| A02-01 | Majeure | Nombre de paragraphes toujours égal à 1 (séparateur incohérent)                            | Corrigé                                  |
-| A02-02 | Mineure | « Bonjour ! » compté comme deux mots                                                       | Corrigé                                  |
-| A02-03 | Majeure | CSP de production autorisant une connexion WebSocket locale                                | Corrigé                                  |
-| A02-04 | Mineure | `setTextAlign` crée une étape d'historique même sans changement                            | Ouvert (comportement Tiptap, sans perte) |
-| A02-05 | Info    | Envelopper un paragraphe dans une citation ou une liste lui attribue un nouvel identifiant | Ouvert (à arbitrer avec POC-07 Ancres)   |
+| ID     | Gravité   | Description                                                                                                                                                                                                                                                | Statut                                   |
+| ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| A02-01 | Majeure   | Nombre de paragraphes toujours égal à 1 (séparateur incohérent)                                                                                                                                                                                            | Corrigé                                  |
+| A02-02 | Mineure   | « Bonjour ! » compté comme deux mots                                                                                                                                                                                                                       | Corrigé                                  |
+| A02-03 | Majeure   | CSP de production autorisant une connexion WebSocket locale                                                                                                                                                                                                | Corrigé                                  |
+| A02-04 | Mineure   | `setTextAlign` crée une étape d'historique même sans changement                                                                                                                                                                                            | Ouvert (comportement Tiptap, sans perte) |
+| A02-06 | Bloquante | Saisie sur 20 000 mots : médiane 129,7 ms, p95 4 113 ms, max 4 763 ms (panneau de mesures, PC de référence). Cause : à chaque frappe, la pagination recréait un éditeur complet du chapitre, mesurait les lignes en O(n²) et s'exécutait avant l'affichage | Corrigé, mesure à reprendre              |
+| A02-05 | Info      | Envelopper un paragraphe dans une citation ou une liste lui attribue un nouvel identifiant                                                                                                                                                                 | Ouvert (à arbitrer avec POC-07 Ancres)   |
 
 ## 7. Conclusion
 

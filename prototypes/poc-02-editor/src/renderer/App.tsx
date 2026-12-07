@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useManuscriptPagination } from './pagination/useChapterPageOffset';
+import { useDebouncedValue } from './utils/useDebouncedValue';
 
 import ChapterSidebar from './components/ChapterSidebar';
 import ChapterEditor from './components/ChapterEditor';
@@ -42,11 +43,11 @@ export default function App() {
     addTestChapter();
   }
 
-  const pagination = useManuscriptPagination(
-    manuscript.chapters,
-    activeChapterIndex,
-    workspaceOpen,
-  );
+  // La pagination mesure tout le chapitre : elle ne suit la saisie
+  // qu'après une pause, jamais à chaque frappe (CRIT-026).
+  const paginatedChapters = useDebouncedValue(manuscript.chapters, 600);
+
+  const pagination = useManuscriptPagination(paginatedChapters, activeChapterIndex, workspaceOpen);
 
   const pendingChapter = manuscript.chapters.find((chapter) => chapter.id === chapterToDelete);
 
