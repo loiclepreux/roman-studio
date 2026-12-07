@@ -113,8 +113,8 @@ italique et soulignement (CRIT-009).
 
 ### Restent à faire pour une réception complète
 
-1. **Réactivité instrumentée** (CRIT-025 à 027) : dans l'éditeur, appuyer
-   sur **Ctrl+Alt+M** pour ouvrir le panneau de mesures, cliquer sur
+1. **Réactivité instrumentée** (CRIT-025 à 027) : dans l'éditeur, cliquer
+   sur le bouton **Mesures** (ou Ctrl+Maj+M) pour ouvrir le panneau de mesures, cliquer sur
    « Charger le chapitre de test (20 000 mots) », taper une centaine de
    caractères, puis changer de chapitre. Le panneau affiche les valeurs
    et leur conformité ; les reporter ici.

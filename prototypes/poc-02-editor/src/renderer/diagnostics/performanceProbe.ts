@@ -7,7 +7,7 @@
  *   l'éditeur du nouveau chapitre.
  *
  * Aucune donnée n'est enregistrée ni transmise : les mesures restent en
- * mémoire et s'affichent dans le panneau (Ctrl+Alt+M).
+ * mémoire et s'affichent dans le panneau (bouton « Mesures » ou Ctrl+Maj+M).
  */
 
 export interface LatencySummary {

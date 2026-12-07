@@ -15,7 +15,7 @@ function verdict(value: number, threshold: number): string {
 }
 
 /**
- * Panneau de mesures POC-02 (Ctrl+Alt+M).
+ * Panneau de mesures POC-02 (bouton « Mesures » ou Ctrl+Maj+M).
  * Seuils : saisie < 50 ms (CRIT-026), changement de chapitre < 500 ms
  * (CRIT-027), chargement du chapitre de 20 000 mots < 1 000 ms (CRIT-025).
  */
@@ -27,23 +27,37 @@ export default function PerformancePanel({ onLoadTestChapter }: PerformancePanel
     performanceProbe.install();
     const unsubscribe = performanceProbe.subscribe(setSnapshot);
 
+    // Ctrl+Maj+M : fonctionne en AZERTY comme en QWERTY (Ctrl+Alt
+    // correspond à AltGr sous Windows et n'est pas fiable).
     function handleKeyDown(event: KeyboardEvent): void {
-      if (event.ctrlKey && event.altKey && event.key.toLowerCase() === 'm') {
+      const isM =
+        event.key.toLowerCase() === 'm' || event.code === 'KeyM' || event.code === 'Semicolon';
+
+      if (event.ctrlKey && event.shiftKey && !event.altKey && isM) {
         event.preventDefault();
         setOpen((previous) => !previous);
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
 
     return () => {
       unsubscribe();
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
     };
   }, []);
 
   if (!open) {
-    return null;
+    return (
+      <button
+        type="button"
+        className="performance-toggle"
+        title="Mesures de performance (Ctrl+Maj+M)"
+        onClick={() => setOpen(true)}
+      >
+        Mesures
+      </button>
+    );
   }
 
   const { input, lastSwitchMs, lastSwitchLabel } = snapshot;
