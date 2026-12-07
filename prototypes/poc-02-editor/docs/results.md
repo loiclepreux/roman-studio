@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                                         |
-| -------------------- | -------------------------------------------------------------- |
-| Projet               | Roman Studio                                                   |
-| Prototype            | POC-02                                                         |
-| Intitulé             | Éditeur de texte et contrat RS-DOC                             |
-| Version cible        | V0.1                                                           |
-| Lot                  | L02                                                            |
-| Version du rapport   | 1.0                                                            |
-| Version du protocole | 1.0                                                            |
-| Statut               | Essais automatisés et manuels conformes — 3 contrôles restants |
-| Date                 | 2026-12-07                                                     |
-| Branche              | `realign/l02-prototypes`                                       |
+| Propriété            | Valeur                                                                    |
+| -------------------- | ------------------------------------------------------------------------- |
+| Projet               | Roman Studio                                                              |
+| Prototype            | POC-02                                                                    |
+| Intitulé             | Éditeur de texte et contrat RS-DOC                                        |
+| Version cible        | V0.1                                                                      |
+| Lot                  | L02                                                                       |
+| Version du rapport   | 1.0                                                                       |
+| Version du protocole | 1.0                                                                       |
+| Statut               | Essais automatisés et manuels conformes — mesures instrumentées à relever |
+| Date                 | 2026-12-07                                                                |
+| Branche              | `realign/l02-prototypes`                                                  |
 
 ## 2. Constat initial
 
@@ -101,16 +101,26 @@ sur du texte fictif. Les 8 contrôles sont conformes.
 | 7   | Scission (Entrée) puis fusion (Retour arrière)   | CRIT-015, 037       | Conforme                         |
 | 8   | Compteur de mots                                 | CRIT-021 (ED-021)   | Conforme                         |
 
-Restent à faire pour une réception complète :
+### Sécurité du collage (automatisée)
 
-1. **IME asiatique** (CRIT-012) : seules les touches mortes françaises ont
-   été testées ; l'IME japonais ou chinois n'a pas été évalué. À arbitrer :
-   le besoin est-il réel pour un auteur francophone ?
-2. **Sécurité du collage** (CRIT-042, 045, 046) : coller une page web
-   contenant un script et une image distante ; vérifier dans l'onglet
-   Réseau des outils de développement qu'aucune requête n'est émise.
-3. **Réactivité instrumentée** (CRIT-025 à 027) : mesure chiffrée avec les
-   outils de performance de Chromium et le chapitre de 20 000 mots.
+`tests/paste.test.ts` colle 12 contenus hostiles (script, image distante,
+`onerror`, lien `javascript:`, iframe, feuille de style distante,
+`onclick`, objet, formulaire, SVG avec script, vidéo, balise `base`) :
+**12/12 neutralisés** (CRIT-042, 045, 046, 047). Le schéma de l'éditeur
+ne connaît aucun de ces éléments, et la CSP bloque toute requête externe
+résiduelle. Un collage typique de Word conserve texte, ordre, titre, gras,
+italique et soulignement (CRIT-009).
+
+### Restent à faire pour une réception complète
+
+1. **Réactivité instrumentée** (CRIT-025 à 027) : dans l'éditeur, appuyer
+   sur **Ctrl+Alt+M** pour ouvrir le panneau de mesures, cliquer sur
+   « Charger le chapitre de test (20 000 mots) », taper une centaine de
+   caractères, puis changer de chapitre. Le panneau affiche les valeurs
+   et leur conformité ; les reporter ici.
+2. **IME asiatique** (CRIT-012) : seules les touches mortes françaises ont
+   été testées. À arbitrer : le besoin est-il réel pour un auteur
+   francophone ? (ARB-05)
 
 ## 6. Anomalies
 
@@ -126,7 +136,7 @@ Restent à faire pour une réception complète :
 
 Tiptap/ProseMirror permet de garantir des identifiants de blocs stables
 et un historique sans perte sur 100 opérations, et de produire le contrat
-RS-DOC de POC-03A. La décision reste **en attente** des 3 contrôles restants (§ 5)
+RS-DOC de POC-03A. La décision reste **en attente** des mesures instrumentées (§ 5)
 et du raccordement au stockage
 (lot L03).
 

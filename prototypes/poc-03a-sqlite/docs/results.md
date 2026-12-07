@@ -103,19 +103,19 @@ Les preuves de performance sont écrites dans `fixtures/evidence/`
 
 ## 6. Synthèse des campagnes
 
-| Campagne | Objet                       | Fichier de test        | Résultat                        |
-| -------- | --------------------------- | ---------------------- | ------------------------------- |
-| CAMP-001 | Initialisation, connexions  | `storage.test.ts`      | Conforme                        |
-| CAMP-002 | Transactions, interruptions | `storage.test.ts`      | Conforme                        |
-| CAMP-003 | Migrations S1 → S4          | `storage.test.ts`      | Conforme                        |
-| CAMP-004 | Intégrité relationnelle     | `relational.test.ts`   | 24/24 variantes rejetées        |
-| CAMP-005 | Validation JSON             | `json.test.ts`         | 40/40 résultats attendus        |
-| CAMP-006 | Révisions documentaires     | `revisions.test.ts`    | 16/16 variantes ; 101/101 états |
-| CAMP-007 | Accès concurrents           | `storage.test.ts`      | Partiel (voir § 9)              |
-| CAMP-008 | Recherche FTS5              | `search.test.ts`       | 50/50 recherches                |
-| CAMP-009 | Performances                | `scripts/benchmark.ts` | 8/8 sous les seuils             |
-| CAMP-010 | Sécurité, confidentialité   | divers                 | Conforme                        |
-| CAMP-011 | Qualité, reproductibilité   | `pnpm run check`       | Conforme                        |
+| Campagne | Objet                       | Fichier de test        | Résultat                                   |
+| -------- | --------------------------- | ---------------------- | ------------------------------------------ |
+| CAMP-001 | Initialisation, connexions  | `storage.test.ts`      | Conforme                                   |
+| CAMP-002 | Transactions, interruptions | `storage.test.ts`      | Conforme                                   |
+| CAMP-003 | Migrations S1 → S4          | `storage.test.ts`      | Conforme                                   |
+| CAMP-004 | Intégrité relationnelle     | `relational.test.ts`   | 24/24 variantes rejetées                   |
+| CAMP-005 | Validation JSON             | `json.test.ts`         | 40/40 résultats attendus                   |
+| CAMP-006 | Révisions documentaires     | `revisions.test.ts`    | 16/16 variantes ; 101/101 états            |
+| CAMP-007 | Accès concurrents           | `concurrency.test.ts`  | 60/60 ; 10 processus parallèles sans perte |
+| CAMP-008 | Recherche FTS5              | `search.test.ts`       | 50/50 recherches                           |
+| CAMP-009 | Performances                | `scripts/benchmark.ts` | 8/8 sous les seuils                        |
+| CAMP-010 | Sécurité, confidentialité   | divers                 | Conforme                                   |
+| CAMP-011 | Qualité, reproductibilité   | `pnpm run check`       | Conforme                                   |
 
 Chaque variante relationnelle et de révision vérifie aussi que
 l'empreinte logique complète de la base est inchangée après le rejet
@@ -137,6 +137,20 @@ chapitres, scènes et blocs appartient aux révisions (D03). Déplacer une
 scène ou un bloc crée une nouvelle révision ; la parenté enregistrée dans
 une révision publiée est immuable. L'appartenance d'un élément à son
 manuscrit et à son projet ne change jamais.
+
+## 7 bis. Accès concurrents (CAMP-007)
+
+Six configurations, dix répétitions chacune, sur une base fichier en WAL :
+une lecture ; deux lectures simultanées ; lecture pendant une écriture ;
+deux écrivains (LOCKED puis CONFLICT puis reprise) ; 5 puis 10 connexions
+écrivant à partir de la même révision. **60/60 résultats attendus**
+(CRIT-066 à 072) : aucune lecture d'état partiel, aucune écriture perdue,
+intégrité vérifiée après chaque répétition.
+
+Essai complémentaire : 10 processus Node.js indépendants publient
+chacun 20 révisions en parallèle sur le même manuscrit ; les conflits sont
+repris par relecture de la révision courante. Résultat : 201 révisions,
+dernière écriture de chaque processus présente, intégrité conforme.
 
 ## 8. Performances (CAMP-009, CORPUS-014)
 
@@ -181,14 +195,13 @@ probablement nécessaire. À mesurer avec POC-12.
 
 ## 9. Écarts par rapport au protocole
 
-| Écart                                                                             | Impact                        | Suite proposée                                                                                                                          |
-| --------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Premières mesures sous Linux ; reprises sur le PC Windows de référence (§ 8.1)    | Levé                          | —                                                                                                                                       |
-| CAMP-007 : 3 configurations testées sur 6 (lecture/écriture, verrou, 10 lecteurs) | CRIT-072 (60/60) non démontré | Compléter avec des processus concurrents réels                                                                                          |
-| REV-013 : une empreinte bien formée mais fausse n'est pas refusée par SQL         | Détection à la lecture        | Acceptable : SQL ne peut pas calculer SHA-256 sans fonction applicative ; la lecture refuse le bloc, le contrôle d'intégrité le signale |
-| Un bloc présent dans deux scènes d'une même révision n'est pas refusé par SQL     | Garanti par le service        | Contrôle d'intégrité `MANIFEST_DUPLICATE_BLOCK`                                                                                         |
-| CAMP-012 (facultatif) non exécuté, hormis la taille de base                       | Aucun (facultatif)            | —                                                                                                                                       |
-| Résultats attendus FTS dérivés des règles du générateur, pas d'un fichier figé    | Reproductible, non archivé    | Archiver `fixtures/expected/` sur le PC                                                                                                 |
+| Écart                                                                          | Impact                     | Suite proposée                                                                                                                          |
+| ------------------------------------------------------------------------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Premières mesures sous Linux ; reprises sur le PC Windows de référence (§ 8.1) | Levé                       | —                                                                                                                                       |
+| REV-013 : une empreinte bien formée mais fausse n'est pas refusée par SQL      | Détection à la lecture     | Acceptable : SQL ne peut pas calculer SHA-256 sans fonction applicative ; la lecture refuse le bloc, le contrôle d'intégrité le signale |
+| Un bloc présent dans deux scènes d'une même révision n'est pas refusé par SQL  | Garanti par le service     | Contrôle d'intégrité `MANIFEST_DUPLICATE_BLOCK`                                                                                         |
+| CAMP-012 (facultatif) non exécuté, hormis la taille de base                    | Aucun (facultatif)         | —                                                                                                                                       |
+| Résultats attendus FTS dérivés des règles du générateur, pas d'un fichier figé | Reproductible, non archivé | Archiver `fixtures/expected/` sur le PC                                                                                                 |
 
 ## 10. Anomalies
 

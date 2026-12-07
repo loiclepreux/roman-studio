@@ -21,6 +21,7 @@ import PageMap from './PageMap';
 import PaginatedPreview from './PaginatedPreview';
 
 import { usePageLayout } from '../contexts/PageLayoutContext';
+import { performanceProbe } from '../diagnostics/performanceProbe';
 
 import { paperFormats } from '../models/pageLayout';
 
@@ -88,6 +89,12 @@ export default function RichTextEditor({
       onChange(editor.getText({ blockSeparator: '\n' }), editor.getJSON());
     },
   });
+
+  useEffect(() => {
+    if (editor) {
+      performanceProbe.editorReady();
+    }
+  }, [editor]);
 
   if (!editor) {
     return null;

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Chapter, Manuscript } from '../models/manuscript';
 
 import { getTextStatistics } from '../utils/textStatistics';
+import { createTestChapterText } from '../diagnostics/performanceProbe';
 
 function createChapter(title: string, content = ''): Chapter {
   const now = new Date().toISOString();
@@ -54,6 +55,19 @@ export function useManuscript() {
 
   function addChapter(): void {
     const chapter = createChapter('Nouveau chapitre');
+
+    setManuscript((previous) => ({
+      ...previous,
+      updatedAt: new Date().toISOString(),
+      chapters: [...previous.chapters, chapter],
+    }));
+
+    setActiveChapterId(chapter.id);
+  }
+
+  /** Chapitre fictif de 20 000 mots pour les mesures de performance. */
+  function addTestChapter(): void {
+    const chapter = createChapter('Chapitre de test — 20 000 mots', createTestChapterText());
 
     setManuscript((previous) => ({
       ...previous,
@@ -164,6 +178,7 @@ export function useManuscript() {
     manuscriptStatistics,
     selectChapter,
     addChapter,
+    addTestChapter,
     updateChapter,
     deleteChapter,
     moveChapter,

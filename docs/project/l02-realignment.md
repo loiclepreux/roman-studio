@@ -70,11 +70,12 @@ prototypes sur leurs critères et produit des preuves préliminaires.
 | ARB-02 | Conserver la pagination visuelle de POC-02 comme base de POC-06, ou la retirer           |
 | ARB-03 | Envelopper un paragraphe (citation, liste) : nouvel identifiant de bloc, ou conservation |
 | ARB-04 | Mutualiser le schéma RS-DOC dans `packages/shared` dès le début de L03                   |
+| ARB-05 | Saisie IME asiatique (CRIT-012) : nécessaire ou hors besoin pour un auteur francophone   |
 
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.
-2. ~~Essais manuels de POC-02~~ : 8/8 conformes le 2026-12-07 ; restent IME asiatique, sécurité du collage et mesure instrumentée.
-3. Compléter CAMP-007 (six configurations concurrentes).
+2. ~~Essais manuels de POC-02~~ : 8/8 conformes ; sécurité du collage automatisée (12/12). Reste : relever les mesures du panneau Ctrl+Alt+M.
+3. ~~Compléter CAMP-007~~ : 60/60 et 10 processus parallèles conformes.
 4. Valider ou rejeter POC-02 et POC-03A (décisions consignées).
 5. Poursuivre L02 avec POC-05, POC-01A/01B, POC-14A et POC-13 partiel.

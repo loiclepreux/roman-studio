@@ -4,6 +4,8 @@ import { useManuscriptPagination } from './pagination/useChapterPageOffset';
 import ChapterSidebar from './components/ChapterSidebar';
 import ChapterEditor from './components/ChapterEditor';
 import { useManuscript } from './hooks/useManuscript';
+import PerformancePanel from './components/PerformancePanel';
+import { performanceProbe } from './diagnostics/performanceProbe';
 
 export default function App() {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
@@ -20,10 +22,25 @@ export default function App() {
     manuscriptStatistics,
     selectChapter,
     addChapter,
+    addTestChapter,
     updateChapter,
     deleteChapter,
     moveChapter,
   } = useManuscript();
+
+  function openChapter(id: string): void {
+    if (id !== activeChapterId) {
+      performanceProbe.markSwitch('chapitre');
+    }
+
+    selectChapter(id);
+  }
+
+  function loadTestChapter(): void {
+    performanceProbe.markSwitch('test-20000');
+    setWorkspaceOpen(true);
+    addTestChapter();
+  }
 
   const pagination = useManuscriptPagination(
     manuscript.chapters,
@@ -68,7 +85,7 @@ export default function App() {
             <ChapterSidebar
               manuscript={manuscript}
               activeChapterId={activeChapterId}
-              onSelect={selectChapter}
+              onSelect={openChapter}
               onAdd={addChapter}
               onDelete={setChapterToDelete}
               onMove={moveChapter}
@@ -131,6 +148,8 @@ export default function App() {
           {workspaceOpen ? 'Brouillon en mémoire — non enregistré' : 'Mode prototype'}
         </span>
       </footer>
+
+      <PerformancePanel onLoadTestChapter={loadTestChapter} />
 
       {pendingChapter && (
         <div className="modal-overlay">
