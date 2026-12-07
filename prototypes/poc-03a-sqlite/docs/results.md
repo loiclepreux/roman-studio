@@ -82,8 +82,12 @@ ne crée un manifeste que pour les scènes modifiées. Sur CORPUS-014,
 | SQLite     | 3.54.1 (`node:sqlite`)                        |
 | Zod        | 4.6.7                                         |
 
-**Écart au protocole** : l'environnement n'est pas le PC Windows 11 de
-référence (A21). Les campagnes doivent être rejouées sur ce PC.
+Réexécution sur le **PC Windows de l'auteur** le 2026-12-07 :
+`pnpm run check` (227/227 tests, dont les arrêts brutaux CRIT-014 et
+CRIT-015) et `bench` (§ 8). Les caractéristiques matérielles sont
+enregistrées dans le fichier de preuve local
+`fixtures/evidence/benchmark-2026-12-07T20-33-16.477Z.json` ; elles restent
+à reporter ici après confirmation qu'il s'agit du PC de référence (A21).
 
 ## 5. Commandes
 
@@ -135,6 +139,24 @@ manuscrit et à son projet ne change jamais.
 
 ## 8. Performances (CAMP-009, CORPUS-014)
 
+### 8.1 PC Windows de l'auteur (2026-12-07)
+
+Même corpus et même graine ; 274,5 Mio ; génération en 340 s ; contrôle
+d'intégrité complet en 10,3 s, sans anomalie. 10 mesures à chaud.
+
+| Critère  | Scénario                                         | Seuil   | Médiane  | Maximum  | Résultat |
+| -------- | ------------------------------------------------ | ------- | -------- | -------- | -------- |
+| CRIT-081 | Ouverture d'une base volumineuse                 | 1000 ms | 2,0 ms   | 4,1 ms   | Conforme |
+| CRIT-082 | Lecture d'un chapitre de 20 000 mots             | 500 ms  | 7,9 ms   | 10,7 ms  | Conforme |
+| CRIT-083 | Lecture d'une scène de référence                 | 100 ms  | 0,3 ms   | 0,7 ms   | Conforme |
+| CRIT-084 | Lecture d'une fiche personnage                   | 250 ms  | < 0,1 ms | 0,1 ms   | Conforme |
+| CRIT-085 | Enregistrement d'un bloc (manuscrit 5 000 blocs) | 100 ms  | 38,8 ms  | 68,6 ms  | Conforme |
+| CRIT-086 | Révision de référence (20 blocs)                 | 500 ms  | 74,1 ms  | 120,7 ms | Conforme |
+| CRIT-087 | Recherche FTS5 sur base volumineuse              | 500 ms  | 3,4 ms   | 38,5 ms  | Conforme |
+| CRIT-088 | Lecture d'une révision historique (5 000 blocs)  | 500 ms  | 74,4 ms  | 85,8 ms  | Conforme |
+
+### 8.2 Environnement Linux de développement (2026-12-07)
+
 Corpus généré : graine 20261207, 5 projets, 11 manuscrits, 50 000 blocs,
 2 000 000 de mots, 521 révisions, 1 000 personnages ; 274,6 Mio ;
 génération en 238 s ; contrôle d'intégrité complet en 8,3 s, sans anomalie.
@@ -160,7 +182,7 @@ probablement nécessaire. À mesurer avec POC-12.
 
 | Écart                                                                             | Impact                        | Suite proposée                                                                                                                          |
 | --------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Environnement Linux, pas le PC Windows de référence                               | Mesures non opposables        | Rejouer `pnpm run check` et `bench` sur le PC                                                                                           |
+| Premières mesures sous Linux ; reprises sur le PC Windows de l'auteur (§ 8.1)     | Levé, sous réserve            | Confirmer que ce PC est la machine de référence A21                                                                                     |
 | CAMP-007 : 3 configurations testées sur 6 (lecture/écriture, verrou, 10 lecteurs) | CRIT-072 (60/60) non démontré | Compléter avec des processus concurrents réels                                                                                          |
 | REV-013 : une empreinte bien formée mais fausse n'est pas refusée par SQL         | Détection à la lecture        | Acceptable : SQL ne peut pas calculer SHA-256 sans fonction applicative ; la lecture refuse le bloc, le contrôle d'intégrité le signale |
 | Un bloc présent dans deux scènes d'une même révision n'est pas refusé par SQL     | Garanti par le service        | Contrôle d'intégrité `MANIFEST_DUPLICATE_BLOCK`                                                                                         |
