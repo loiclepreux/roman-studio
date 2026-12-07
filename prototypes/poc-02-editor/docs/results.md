@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                                                    |
-| -------------------- | ------------------------------------------------------------------------- |
-| Projet               | Roman Studio                                                              |
-| Prototype            | POC-02                                                                    |
-| Intitulé             | Éditeur de texte et contrat RS-DOC                                        |
-| Version cible        | V0.1                                                                      |
-| Lot                  | L02                                                                       |
-| Version du rapport   | 1.0                                                                       |
-| Version du protocole | 1.0                                                                       |
-| Statut               | Essais automatisés et manuels conformes — mesures instrumentées à relever |
-| Date                 | 2026-12-07                                                                |
-| Branche              | `realign/l02-prototypes`                                                  |
+| Propriété            | Valeur                                         |
+| -------------------- | ---------------------------------------------- |
+| Projet               | Roman Studio                                   |
+| Prototype            | POC-02                                         |
+| Intitulé             | Éditeur de texte et contrat RS-DOC             |
+| Version cible        | V0.1                                           |
+| Lot                  | L02                                            |
+| Version du rapport   | 1.0                                            |
+| Version du protocole | 1.0                                            |
+| Statut               | Essais conformes — réception auteur en attente |
+| Date                 | 2026-12-07                                     |
+| Branche              | `realign/l02-prototypes`                       |
 
 ## 2. Constat initial
 
@@ -61,29 +61,33 @@ le schéma Zod de POC-03A.
 Environnement : Linux x64, Node.js 22.23.5, Tiptap 3.35, DOM de test
 happy-dom (sans moteur de rendu).
 
-| Critère             | Objet                                  | Résultat                                                                                  |
-| ------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------- |
-| CRIT-001            | Saisie                                 | Conforme                                                                                  |
-| CRIT-002            | Paragraphes                            | Conforme                                                                                  |
-| CRIT-003            | Titres                                 | Conforme (aller-retour RS-DOC)                                                            |
-| CRIT-004 à 006      | Gras, italique, soulignement           | Conforme                                                                                  |
-| CRIT-007            | Listes                                 | Conforme                                                                                  |
-| CRIT-010            | 100 annulations et 100 rétablissements | **Conforme** : 101 états identiques, identifiants intacts                                 |
-| CRIT-011            | Unicode                                | **Conforme** : 6 corpus (accents, ligatures, NFD/NFC, espaces fines, émojis, idéogrammes) |
-| CRIT-012            | IME                                    | Touches mortes conformes ; IME asiatique non évalué                                       |
-| CRIT-014            | Unicité des identifiants               | Conforme                                                                                  |
-| CRIT-015            | Stabilité des identifiants             | Conforme (scission, fusion, déplacement, collage)                                         |
-| CRIT-016            | Sérialisation RS-DOC                   | Conforme (validée par le schéma POC-03A)                                                  |
-| CRIT-017            | Rechargement                           | Conforme (aller-retour sans perte)                                                        |
-| CRIT-018, 038 à 041 | Sauvegarde locale                      | **Non évalué** : éditeur non relié au stockage (lot L03)                                  |
-| CRIT-019, 020       | Texte et ordre                         | Conforme                                                                                  |
-| CRIT-021            | Mises en forme prises en charge        | Conforme ; pertes signalées pour les autres                                               |
-| CRIT-025            | Chargement 20 000 mots < 1 000 ms      | Indicatif conforme (DOM sans rendu)                                                       |
-| CRIT-026            | Saisie < 50 ms                         | Indicatif conforme (médiane sur 50 frappes, sans rendu)                                   |
+| Critère             | Objet                                  | Résultat                                                                                              |
+| ------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| CRIT-001            | Saisie                                 | Conforme                                                                                              |
+| CRIT-002            | Paragraphes                            | Conforme                                                                                              |
+| CRIT-003            | Titres                                 | Conforme (aller-retour RS-DOC)                                                                        |
+| CRIT-004 à 006      | Gras, italique, soulignement           | Conforme                                                                                              |
+| CRIT-007            | Listes                                 | Conforme                                                                                              |
+| CRIT-010            | 100 annulations et 100 rétablissements | **Conforme** : 101 états identiques, identifiants intacts                                             |
+| CRIT-011            | Unicode                                | **Conforme** : 6 corpus (accents, ligatures, NFD/NFC, espaces fines, émojis, idéogrammes)             |
+| CRIT-012            | IME                                    | Touches mortes conformes ; IME asiatique non évalué                                                   |
+| CRIT-014            | Unicité des identifiants               | Conforme                                                                                              |
+| CRIT-015            | Stabilité des identifiants             | Conforme (scission, fusion, déplacement, collage)                                                     |
+| CRIT-016            | Sérialisation RS-DOC                   | Conforme (validée par le schéma POC-03A)                                                              |
+| CRIT-017            | Rechargement                           | Conforme (aller-retour sans perte)                                                                    |
+| CRIT-027            | Changement de document < 500 ms        | **Conforme** : 60,0 ms (PC de référence)                                                              |
+| CRIT-018, 038 à 041 | Sauvegarde locale                      | **Non évalué** : éditeur non relié au stockage (lot L03)                                              |
+| CRIT-019, 020       | Texte et ordre                         | Conforme                                                                                              |
+| CRIT-021            | Mises en forme prises en charge        | Conforme ; pertes signalées pour les autres                                                           |
+| CRIT-025            | Chargement 20 000 mots < 1 000 ms      | **Conforme** : 60,0 ms (ouverture du chapitre de 20 000 mots, PC de référence)                        |
+| CRIT-026            | Saisie < 50 ms                         | **Conforme** : 200 frappes sur 20 000 mots, médiane 3,4 ms, p95 8,3 ms, max 28,7 ms (PC de référence) |
 
-Les mesures de CRIT-025 et CRIT-026 ne sont pas opposables : elles
-n'incluent ni le rendu ni la mise en page. Elles doivent être reprises
-dans Electron sur le PC de référence.
+Les mesures de CRIT-025 à CRIT-027 ont été relevées le 2026-12-07 dans
+Electron, sur le PC de référence, avec le panneau « Mesures » de
+l'application (saisie : de l'événement `beforeinput` à la deuxième image
+affichée ; changement de chapitre : du clic à l'affichage de l'éditeur).
+Une première mesure a révélé l'anomalie bloquante A02-06 (p95 de 4,1 s),
+corrigée avant la mesure retenue.
 
 ## 5. Essais manuels (PC Windows de référence, 2026-12-07)
 
@@ -111,14 +115,9 @@ ne connaît aucun de ces éléments, et la CSP bloque toute requête externe
 résiduelle. Un collage typique de Word conserve texte, ordre, titre, gras,
 italique et soulignement (CRIT-009).
 
-### Restent à faire pour une réception complète
+### Reste à arbitrer
 
-1. **Réactivité instrumentée** (CRIT-025 à 027) : dans l'éditeur, cliquer
-   sur le bouton **Mesures** (ou Ctrl+Maj+M) pour ouvrir le panneau de mesures, cliquer sur
-   « Charger le chapitre de test (20 000 mots) », taper une centaine de
-   caractères, puis changer de chapitre. Le panneau affiche les valeurs
-   et leur conformité ; les reporter ici.
-2. **IME asiatique** (CRIT-012) : seules les touches mortes françaises ont
+1. **IME asiatique** (CRIT-012) : seules les touches mortes françaises ont
    été testées. À arbitrer : le besoin est-il réel pour un auteur
    francophone ? (ARB-05)
 
@@ -137,7 +136,7 @@ italique et soulignement (CRIT-009).
 
 Tiptap/ProseMirror permet de garantir des identifiants de blocs stables
 et un historique sans perte sur 100 opérations, et de produire le contrat
-RS-DOC de POC-03A. La décision reste **en attente** des mesures instrumentées (§ 5)
+RS-DOC de POC-03A. La décision reste **en attente** de la réception par l'auteur, de l'arbitrage ARB-05 (IME asiatique)
 et du raccordement au stockage
 (lot L03).
 

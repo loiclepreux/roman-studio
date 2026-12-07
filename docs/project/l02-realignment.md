@@ -75,7 +75,7 @@ prototypes sur leurs critères et produit des preuves préliminaires.
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.
-2. ~~Essais manuels de POC-02~~ : 8/8 conformes ; sécurité du collage automatisée (12/12). Reste : relever les mesures du panneau « Mesures » (Ctrl+Maj+M).
+2. ~~Essais manuels de POC-02~~ : 8/8 conformes ; sécurité du collage automatisée (12/12). Mesures CRIT-025 à 027 conformes après correction de A02-06 (saisie : médiane 3,4 ms au lieu de 130 ms).
 3. ~~Compléter CAMP-007~~ : 60/60 et 10 processus parallèles conformes.
 4. Valider ou rejeter POC-02 et POC-03A (décisions consignées).
 5. Poursuivre L02 avec POC-05, POC-01A/01B, POC-14A et POC-13 partiel.
