@@ -20,19 +20,19 @@ qui reste le référentiel détaillé des exigences.
 
 ## 2. Identification du projet
 
-| Propriété              | Valeur                      |
-| ---------------------- | --------------------------- |
-| Projet                 | Roman Studio                |
-| Version active         | V0.1                        |
-| Version stable cible   | V1.0                        |
-| Lot actif              | L02                         |
-| Étape active           | POC-02 et POC-03A           |
-| Sous-étape active      | Réception auteur en attente |
-| Branche Git            | realign/l02-prototypes      |
-| État général           | Prototypage technique       |
-| Dernière actualisation | 2026-12-07                  |
-| Application utilisable | Non                         |
-| Version distribuée     | Aucune                      |
+| Propriété              | Valeur                |
+| ---------------------- | --------------------- |
+| Projet                 | Roman Studio          |
+| Version active         | V0.1                  |
+| Version stable cible   | V1.0                  |
+| Lot actif              | L02                   |
+| Étape active           | POC-05                |
+| Sous-étape active      | Préparation           |
+| Branche Git            | main                  |
+| État général           | Prototypage technique |
+| Dernière actualisation | 2026-12-07            |
+| Application utilisable | Non                   |
+| Version distribuée     | Aucune                |
 
 ## 3. Documents de référence
 
@@ -1394,18 +1394,19 @@ aux validations nécessaires.
 
 ## 47. Registre des prototypes
 
-| POC            | Version | Statut                                               | Rapport                                     |
-| -------------- | ------- | ---------------------------------------------------- | ------------------------------------------- |
-| POC-02         | V0.1    | Essais automatisés exécutés ; essais manuels à faire | `prototypes/poc-02-editor/docs/results.md`  |
-| POC-03A        | V0.1    | Essais exécutés ; réexécution sur PC de référence    | `prototypes/poc-03a-sqlite/docs/results.md` |
-| POC-05         | V0.1    | Protocole rédigé                                     | `prototypes/poc-05-backup/docs/protocol.md` |
-| POC-01A        | V0.1    | Protocole rédigé                                     | `prototypes/poc-01a-docx-import/docs/`      |
-| POC-01B        | V0.1    | Protocole rédigé                                     | `prototypes/poc-01b-docx-export/docs/`      |
-| POC-14A        | V0.1    | Protocole rédigé                                     | `prototypes/poc-14a-pdf-export/docs/`       |
-| POC-13 partiel | V0.1    | Non commencé                                         | —                                           |
+| POC            | Version | Statut                    | Rapport                                     |
+| -------------- | ------- | ------------------------- | ------------------------------------------- |
+| POC-02         | V0.1    | Réceptionné le 2026-12-07 | `prototypes/poc-02-editor/docs/results.md`  |
+| POC-03A        | V0.1    | Réceptionné le 2026-12-07 | `prototypes/poc-03a-sqlite/docs/results.md` |
+| POC-05         | V0.1    | Protocole rédigé          | `prototypes/poc-05-backup/docs/protocol.md` |
+| POC-01A        | V0.1    | Protocole rédigé          | `prototypes/poc-01a-docx-import/docs/`      |
+| POC-01B        | V0.1    | Protocole rédigé          | `prototypes/poc-01b-docx-export/docs/`      |
+| POC-14A        | V0.1    | Protocole rédigé          | `prototypes/poc-14a-pdf-export/docs/`       |
+| POC-13 partiel | V0.1    | Non commencé              | —                                           |
 
-Aucun prototype n'est validé : la décision technique appartient à
-l'auteur après examen des preuves. Le réalignement du 2026-12-07 est
+POC-02 et POC-03A ont été réceptionnés par l'auteur le 2026-12-07,
+après exécution des essais sur le PC Windows de référence. Décisions
+D07 à D11 reportées dans la matrice de pilotage. Le réalignement du 2026-12-07 est
 consigné dans `docs/project/l02-realignment.md`.
 
 Les prototypes devront être suivis
@@ -1972,6 +1973,7 @@ les événements réellement survenus.
 | 2026-12-04 | Réception du lot L01                                          |
 | 2026-12-04 | Préparation du lot L02                                        |
 | 2026-12-07 | Réalignement L02 : POC-02 et POC-03A, CI, registre des écarts |
+| 2026-12-07 | Réception de POC-02 et POC-03A ; décisions D07 à D11          |
 
 ## 66. Conclusion
 

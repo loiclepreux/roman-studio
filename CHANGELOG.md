@@ -8,6 +8,10 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Réception de POC-02 et POC-03A (2026-12-07)
+
+- Prototypes réceptionnés par l'auteur ; matrice : décisions D07 à D11.
+
 ### Décisions de l'auteur sur le lot L02 (2026-12-07)
 
 - ARB-01 : modèle de révisions à manifestes de scène partagés validé.
