@@ -6,6 +6,10 @@ export default defineConfig({
 
     environment: 'node',
 
+    // node:sqlite est stable dans son usage ici ; l'avertissement
+    // « experimental » de Node.js masquait les résultats des tests.
+    execArgv: ['--disable-warning=ExperimentalWarning'],
+
     globals: false,
 
     include: [

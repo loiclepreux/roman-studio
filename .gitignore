@@ -134,3 +134,8 @@ electron-builder.env
 *.db
 *.db-wal
 *.db-shm
+
+# Prototype evidence and generated corpora (protocol POC-03A § 18)
+prototypes/*/fixtures/generated/
+prototypes/*/fixtures/expected/
+prototypes/*/fixtures/evidence/

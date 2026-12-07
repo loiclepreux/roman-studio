@@ -20,19 +20,19 @@ qui reste le référentiel détaillé des exigences.
 
 ## 2. Identification du projet
 
-| Propriété              | Valeur                       |
-| ---------------------- | ---------------------------- |
-| Projet                 | Roman Studio                 |
-| Version active         | V0.1                         |
-| Version stable cible   | V1.0                         |
-| Lot actif              | L02                          |
-| Étape active           | Préparation L02              |
-| Sous-étape active      | Planification des prototypes |
-| Branche Git            | main                         |
-| État général           | Prototypage technique        |
-| Dernière actualisation | 2026-12-04                   |
-| Application utilisable | Non                          |
-| Version distribuée     | Aucune                       |
+| Propriété              | Valeur                      |
+| ---------------------- | --------------------------- |
+| Projet                 | Roman Studio                |
+| Version active         | V0.1                        |
+| Version stable cible   | V1.0                        |
+| Lot actif              | L02                         |
+| Étape active           | POC-02 et POC-03A           |
+| Sous-étape active      | Réception auteur en attente |
+| Branche Git            | realign/l02-prototypes      |
+| État général           | Prototypage technique       |
+| Dernière actualisation | 2026-12-07                  |
+| Application utilisable | Non                         |
+| Version distribuée     | Aucune                      |
 
 ## 3. Documents de référence
 
@@ -1394,9 +1394,19 @@ aux validations nécessaires.
 
 ## 47. Registre des prototypes
 
-Aucun prototype technique
-du lot L02
-n'a encore été réalisé.
+| POC            | Version | Statut                                               | Rapport                                     |
+| -------------- | ------- | ---------------------------------------------------- | ------------------------------------------- |
+| POC-02         | V0.1    | Essais automatisés exécutés ; essais manuels à faire | `prototypes/poc-02-editor/docs/results.md`  |
+| POC-03A        | V0.1    | Essais exécutés ; réexécution sur PC de référence    | `prototypes/poc-03a-sqlite/docs/results.md` |
+| POC-05         | V0.1    | Protocole rédigé                                     | `prototypes/poc-05-backup/docs/protocol.md` |
+| POC-01A        | V0.1    | Protocole rédigé                                     | `prototypes/poc-01a-docx-import/docs/`      |
+| POC-01B        | V0.1    | Protocole rédigé                                     | `prototypes/poc-01b-docx-export/docs/`      |
+| POC-14A        | V0.1    | Protocole rédigé                                     | `prototypes/poc-14a-pdf-export/docs/`       |
+| POC-13 partiel | V0.1    | Non commencé                                         | —                                           |
+
+Aucun prototype n'est validé : la décision technique appartient à
+l'auteur après examen des preuves. Le réalignement du 2026-12-07 est
+consigné dans `docs/project/l02-realignment.md`.
 
 Les prototypes devront être suivis
 à partir de leurs identifiants officiels
@@ -1939,28 +1949,29 @@ les événements réellement survenus.
 
 ## 65. Historique du document
 
-| Date       | Modification                                                 |
-| ---------- | ------------------------------------------------------------ |
-| 2026-12-04 | Création du registre de suivi                                |
-| 2026-12-04 | Consolidation des résultats du lot L01                       |
-| 2026-12-04 | Consolidation des anomalies AUD-001 à AUD-014                |
-| 2026-12-04 | Enregistrement des validations documentaires                 |
-| 2026-12-04 | Enregistrement des travaux restants                          |
-| 2026-12-04 | Validation individuelle du fichier progress.md               |
-| 2026-12-04 | Consolidation des 52 contrôles de cohérence H.03             |
-| 2026-12-04 | Résolution de AUD-015 et clôture du groupe H                 |
-| 2026-12-04 | Résolution des anomalies AUD-016 à AUD-018                   |
-| 2026-12-04 | Consolidation des contrôles documentaires I.01 à I.07        |
-| 2026-12-04 | Actualisation des résultats techniques et de confidentialité |
-| 2026-12-04 | Clôture de la documentation initiale I.08                    |
-| 2026-12-04 | Enregistrement de la réinstallation propre locale            |
-| 2026-12-04 | Consolidation de la réception technique finale               |
-| 2026-12-04 | Clôture définitive de l'audit L01.09                         |
-| 2026-12-04 | Passage à L01.10                                             |
-| 2026-12-04 | Enregistrement du premier commit                             |
-| 2026-12-04 | Validation du premier push GitHub                            |
-| 2026-12-04 | Réception du lot L01                                         |
-| 2026-12-04 | Préparation du lot L02                                       |
+| Date       | Modification                                                  |
+| ---------- | ------------------------------------------------------------- |
+| 2026-12-04 | Création du registre de suivi                                 |
+| 2026-12-04 | Consolidation des résultats du lot L01                        |
+| 2026-12-04 | Consolidation des anomalies AUD-001 à AUD-014                 |
+| 2026-12-04 | Enregistrement des validations documentaires                  |
+| 2026-12-04 | Enregistrement des travaux restants                           |
+| 2026-12-04 | Validation individuelle du fichier progress.md                |
+| 2026-12-04 | Consolidation des 52 contrôles de cohérence H.03              |
+| 2026-12-04 | Résolution de AUD-015 et clôture du groupe H                  |
+| 2026-12-04 | Résolution des anomalies AUD-016 à AUD-018                    |
+| 2026-12-04 | Consolidation des contrôles documentaires I.01 à I.07         |
+| 2026-12-04 | Actualisation des résultats techniques et de confidentialité  |
+| 2026-12-04 | Clôture de la documentation initiale I.08                     |
+| 2026-12-04 | Enregistrement de la réinstallation propre locale             |
+| 2026-12-04 | Consolidation de la réception technique finale                |
+| 2026-12-04 | Clôture définitive de l'audit L01.09                          |
+| 2026-12-04 | Passage à L01.10                                              |
+| 2026-12-04 | Enregistrement du premier commit                              |
+| 2026-12-04 | Validation du premier push GitHub                             |
+| 2026-12-04 | Réception du lot L01                                          |
+| 2026-12-04 | Préparation du lot L02                                        |
+| 2026-12-07 | Réalignement L02 : POC-02 et POC-03A, CI, registre des écarts |
 
 ## 66. Conclusion
 

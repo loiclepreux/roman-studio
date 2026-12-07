@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useManuscriptPagination } from './pagination/useChapterPageOffset';
+import { useDebouncedValue } from './utils/useDebouncedValue';
 
 import ChapterSidebar from './components/ChapterSidebar';
 import ChapterEditor from './components/ChapterEditor';
 import { useManuscript } from './hooks/useManuscript';
+import PerformancePanel from './components/PerformancePanel';
+import { performanceProbe } from './diagnostics/performanceProbe';
 
 export default function App() {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
@@ -20,16 +23,31 @@ export default function App() {
     manuscriptStatistics,
     selectChapter,
     addChapter,
+    addTestChapter,
     updateChapter,
     deleteChapter,
     moveChapter,
   } = useManuscript();
 
-  const pagination = useManuscriptPagination(
-    manuscript.chapters,
-    activeChapterIndex,
-    workspaceOpen,
-  );
+  function openChapter(id: string): void {
+    if (id !== activeChapterId) {
+      performanceProbe.markSwitch('chapitre');
+    }
+
+    selectChapter(id);
+  }
+
+  function loadTestChapter(): void {
+    performanceProbe.markSwitch('test-20000');
+    setWorkspaceOpen(true);
+    addTestChapter();
+  }
+
+  // La pagination mesure tout le chapitre : elle ne suit la saisie
+  // qu'après une pause, jamais à chaque frappe (CRIT-026).
+  const paginatedChapters = useDebouncedValue(manuscript.chapters, 600);
+
+  const pagination = useManuscriptPagination(paginatedChapters, activeChapterIndex, workspaceOpen);
 
   const pendingChapter = manuscript.chapters.find((chapter) => chapter.id === chapterToDelete);
 
@@ -68,7 +86,7 @@ export default function App() {
             <ChapterSidebar
               manuscript={manuscript}
               activeChapterId={activeChapterId}
-              onSelect={selectChapter}
+              onSelect={openChapter}
               onAdd={addChapter}
               onDelete={setChapterToDelete}
               onMove={moveChapter}
@@ -131,6 +149,8 @@ export default function App() {
           {workspaceOpen ? 'Brouillon en mémoire — non enregistré' : 'Mode prototype'}
         </span>
       </footer>
+
+      <PerformancePanel onLoadTestChapter={loadTestChapter} />
 
       {pendingChapter && (
         <div className="modal-overlay">
