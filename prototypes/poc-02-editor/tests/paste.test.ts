@@ -7,8 +7,10 @@
  * collage. La CSP de l'application (`img-src 'self' data:`, pas de
  * `connect-src` externe) bloque en plus toute requête réseau résiduelle.
  */
+import nodeConsole from 'node:console';
+
 import { Editor } from '@tiptap/core';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { toRsBlocks } from '../src/renderer/document/rsDoc';
 import { createEditorExtensions } from '../src/renderer/pagination/editorSchema';
@@ -59,7 +61,11 @@ describe('CRIT-045/046/047 — contenus hostiles collés : 12 cas', () => {
   test.each(HOSTILE)('%s : aucun élément actif ni ressource externe', (_label, html) => {
     const editor = mountedEditor();
 
+    // happy-dom signale sur la console Node qu'il refuse de charger une
+    // iframe collée : c'est le comportement attendu, on le rend silencieux.
+    const silenced = vi.spyOn(nodeConsole, 'error').mockImplementation(() => undefined);
     editor.view.pasteHTML(html);
+    silenced.mockRestore();
 
     const dom = editor.view.dom.innerHTML;
     const json = JSON.stringify(editor.getJSON());
