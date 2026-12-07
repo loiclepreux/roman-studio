@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                        |
-| -------------------- | --------------------------------------------- |
-| Projet               | Roman Studio                                  |
-| Prototype            | POC-03A                                       |
-| Intitulé             | Intégrité SQLite, révisions immuables et FTS5 |
-| Version cible        | V0.1                                          |
-| Lot                  | L02                                           |
-| Version du rapport   | 1.0                                           |
-| Version du protocole | 1.0                                           |
-| Statut               | Essais exécutés — réception auteur en attente |
-| Date                 | 2026-12-07                                    |
-| Branche              | `realign/l02-prototypes`                      |
+| Propriété            | Valeur                                                                       |
+| -------------------- | ---------------------------------------------------------------------------- |
+| Projet               | Roman Studio                                                                 |
+| Prototype            | POC-03A                                                                      |
+| Intitulé             | Intégrité SQLite, révisions immuables et FTS5                                |
+| Version cible        | V0.1                                                                         |
+| Lot                  | L02                                                                          |
+| Version du rapport   | 1.0                                                                          |
+| Version du protocole | 1.0                                                                          |
+| Statut               | Essais exécutés — mesures officielles conformes, réception auteur en attente |
+| Date                 | 2026-12-07                                                                   |
+| Branche              | `realign/l02-prototypes`                                                     |
 
 Le prototype n'est **pas** déclaré réussi : le protocole exige une
 exécution sur le PC Windows de référence et une validation par l'auteur
@@ -87,7 +87,8 @@ Réexécution sur le **PC Windows de l'auteur** le 2026-12-07 :
 CRIT-015) et `bench` (§ 8). Les caractéristiques matérielles sont
 enregistrées dans le fichier de preuve local
 `fixtures/evidence/benchmark-2026-12-07T20-33-16.477Z.json` ; elles restent
-à reporter ici après confirmation qu'il s'agit du PC de référence (A21).
+Le 2026-12-07, l'auteur a confirmé que ce PC est la machine de référence
+(A21) : les mesures du § 8.1 sont les mesures officielles de POC-03A.
 
 ## 5. Commandes
 
@@ -139,7 +140,7 @@ manuscrit et à son projet ne change jamais.
 
 ## 8. Performances (CAMP-009, CORPUS-014)
 
-### 8.1 PC Windows de l'auteur (2026-12-07)
+### 8.1 PC Windows de référence (2026-12-07) — mesures officielles
 
 Même corpus et même graine ; 274,5 Mio ; génération en 340 s ; contrôle
 d'intégrité complet en 10,3 s, sans anomalie. 10 mesures à chaud.
@@ -182,7 +183,7 @@ probablement nécessaire. À mesurer avec POC-12.
 
 | Écart                                                                             | Impact                        | Suite proposée                                                                                                                          |
 | --------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Premières mesures sous Linux ; reprises sur le PC Windows de l'auteur (§ 8.1)     | Levé, sous réserve            | Confirmer que ce PC est la machine de référence A21                                                                                     |
+| Premières mesures sous Linux ; reprises sur le PC Windows de référence (§ 8.1)    | Levé                          | —                                                                                                                                       |
 | CAMP-007 : 3 configurations testées sur 6 (lecture/écriture, verrou, 10 lecteurs) | CRIT-072 (60/60) non démontré | Compléter avec des processus concurrents réels                                                                                          |
 | REV-013 : une empreinte bien formée mais fausse n'est pas refusée par SQL         | Détection à la lecture        | Acceptable : SQL ne peut pas calculer SHA-256 sans fonction applicative ; la lecture refuse le bloc, le contrôle d'intégrité le signale |
 | Un bloc présent dans deux scènes d'une même révision n'est pas refusé par SQL     | Garanti par le service        | Contrôle d'intégrité `MANIFEST_DUPLICATE_BLOCK`                                                                                         |

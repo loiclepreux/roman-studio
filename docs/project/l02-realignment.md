@@ -25,26 +25,26 @@ prototypes sur leurs critères et produit des preuves préliminaires.
 
 ## 4. Registre des écarts
 
-| ID      | Référence                               | Écart constaté                                                          | Traitement                                                           | Statut                      |
-| ------- | --------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------- |
-| ECT-001 | Matrice POC 03A ; AC-038 à AC-043       | Ni projets, ni scènes, ni blocs, ni révisions, ni registre d'entités    | Refonte complète du schéma (S1 → S4)                                 | Corrigé                     |
-| ECT-002 | D03 « prototype avant autosave »        | Autosave construit sur un modèle qui écrasait le contenu                | Révisions et manifestes d'abord ; autosave reconstruit dessus        | Corrigé                     |
-| ECT-003 | REQ-FUN-027.02 (P0)                     | Aucun identifiant de bloc dans l'éditeur                                | Extension `BlockId` + tests de stabilité                             | Corrigé                     |
-| ECT-004 | REQ-FUN-014.04 (P0)                     | Deux sauvegardes concurrentes s'écrasaient                              | `expectedRevisionId` → `CONFLICT`                                    | Corrigé                     |
-| ECT-005 | Seuil POC-02 (A29, matrice)             | Aucun test : 100 annuler/rétablir, accents, 20 000 mots                 | `tests/editor.test.ts`                                               | Corrigé (IME manuel ouvert) |
-| ECT-006 | Chap. 30 ; POC-06 en V0.5               | Pagination visuelle développée dans POC-02                              | Conservée, gelée ; à reprendre dans POC-06                           | Arbitrage                   |
-| ECT-007 | A29 « lint, tests obligatoires »        | `pnpm check` en échec (8 erreurs de lint, 9 fichiers de tests)          | Tests migrés sur Vitest, lint corrigé                                | Corrigé                     |
-| ECT-008 | A22 « CI lint, typecheck, test, build » | Aucune intégration continue                                             | `.github/workflows/check.yml` (Windows + Linux)                      | Corrigé                     |
-| ECT-009 | REQ-FUN-009.04 (P0)                     | Exclusion des fichiers sensibles non contrôlée automatiquement          | `scripts/check-sensitive-files.mjs` dans `pnpm check`                | Corrigé                     |
-| ECT-010 | REQ-FUN-013.04 (P0)                     | CSP de production autorisant `ws://127.0.0.1:*`                         | Directive réservée au serveur de développement                       | Corrigé                     |
-| ECT-011 | REQ-FUN-013.01 (P0)                     | Aucune validation Zod                                                   | Schémas Zod RS-DOC et opérations (POC-03A)                           | Partiel (IPC en L03)        |
-| ECT-012 | Typecheck des prototypes                | `pnpm typecheck` ignorait les prototypes                                | `typecheck:prototypes` ajouté                                        | Corrigé                     |
-| ECT-013 | Statistiques (V0.2, prototype)          | Paragraphes toujours égaux à 1 ; ponctuation comptée comme mots         | Correction et tests                                                  | Corrigé                     |
-| ECT-014 | Licence UNLICENSED                      | `poc-02-editor` déclarait ISC                                           | Métadonnées alignées                                                 | Corrigé                     |
-| ECT-015 | A21 ; plan § 7                          | Mesures réalisées hors PC Windows de référence                          | `check` et `bench` rejoués sur le PC Windows de l'auteur : conformes | Corrigé (à confirmer A21)   |
-| ECT-016 | A23 Royal Midnight                      | Couleurs du prototype différentes de la palette (`#141820` / `#101622`) | À traiter au lot L05                                                 | Ouvert                      |
-| ECT-017 | A22 arborescence                        | `apps/`, `packages/`, `modules/` absents                                | Normal en L02 ; à créer en L03                                       | Sans objet                  |
-| ECT-018 | Message du commit `3b7fe3b`             | « complete … SQLite persistence » alors que l'éditeur n'est pas relié   | Rapports de résultats explicites                                     | Corrigé                     |
+| ID      | Référence                               | Écart constaté                                                          | Traitement                                                            | Statut                      |
+| ------- | --------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------- |
+| ECT-001 | Matrice POC 03A ; AC-038 à AC-043       | Ni projets, ni scènes, ni blocs, ni révisions, ni registre d'entités    | Refonte complète du schéma (S1 → S4)                                  | Corrigé                     |
+| ECT-002 | D03 « prototype avant autosave »        | Autosave construit sur un modèle qui écrasait le contenu                | Révisions et manifestes d'abord ; autosave reconstruit dessus         | Corrigé                     |
+| ECT-003 | REQ-FUN-027.02 (P0)                     | Aucun identifiant de bloc dans l'éditeur                                | Extension `BlockId` + tests de stabilité                              | Corrigé                     |
+| ECT-004 | REQ-FUN-014.04 (P0)                     | Deux sauvegardes concurrentes s'écrasaient                              | `expectedRevisionId` → `CONFLICT`                                     | Corrigé                     |
+| ECT-005 | Seuil POC-02 (A29, matrice)             | Aucun test : 100 annuler/rétablir, accents, 20 000 mots                 | `tests/editor.test.ts`                                                | Corrigé (IME manuel ouvert) |
+| ECT-006 | Chap. 30 ; POC-06 en V0.5               | Pagination visuelle développée dans POC-02                              | Conservée, gelée ; à reprendre dans POC-06                            | Arbitrage                   |
+| ECT-007 | A29 « lint, tests obligatoires »        | `pnpm check` en échec (8 erreurs de lint, 9 fichiers de tests)          | Tests migrés sur Vitest, lint corrigé                                 | Corrigé                     |
+| ECT-008 | A22 « CI lint, typecheck, test, build » | Aucune intégration continue                                             | `.github/workflows/check.yml` (Windows + Linux)                       | Corrigé                     |
+| ECT-009 | REQ-FUN-009.04 (P0)                     | Exclusion des fichiers sensibles non contrôlée automatiquement          | `scripts/check-sensitive-files.mjs` dans `pnpm check`                 | Corrigé                     |
+| ECT-010 | REQ-FUN-013.04 (P0)                     | CSP de production autorisant `ws://127.0.0.1:*`                         | Directive réservée au serveur de développement                        | Corrigé                     |
+| ECT-011 | REQ-FUN-013.01 (P0)                     | Aucune validation Zod                                                   | Schémas Zod RS-DOC et opérations (POC-03A)                            | Partiel (IPC en L03)        |
+| ECT-012 | Typecheck des prototypes                | `pnpm typecheck` ignorait les prototypes                                | `typecheck:prototypes` ajouté                                         | Corrigé                     |
+| ECT-013 | Statistiques (V0.2, prototype)          | Paragraphes toujours égaux à 1 ; ponctuation comptée comme mots         | Correction et tests                                                   | Corrigé                     |
+| ECT-014 | Licence UNLICENSED                      | `poc-02-editor` déclarait ISC                                           | Métadonnées alignées                                                  | Corrigé                     |
+| ECT-015 | A21 ; plan § 7                          | Mesures réalisées hors PC Windows de référence                          | `check` et `bench` rejoués sur le PC Windows de référence : conformes | Corrigé                     |
+| ECT-016 | A23 Royal Midnight                      | Couleurs du prototype différentes de la palette (`#141820` / `#101622`) | À traiter au lot L05                                                  | Ouvert                      |
+| ECT-017 | A22 arborescence                        | `apps/`, `packages/`, `modules/` absents                                | Normal en L02 ; à créer en L03                                        | Sans objet                  |
+| ECT-018 | Message du commit `3b7fe3b`             | « complete … SQLite persistence » alors que l'éditeur n'est pas relié   | Rapports de résultats explicites                                      | Corrigé                     |
 
 ## 5. Constats de conception issus des essais
 
