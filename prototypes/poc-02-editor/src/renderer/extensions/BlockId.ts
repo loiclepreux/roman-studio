@@ -47,6 +47,72 @@ interface Occurrence {
   node: ProseMirrorNode;
 }
 
+export interface BlockIdAssignment {
+  position: number;
+  /** Identifiant repris d'un bloc enveloppé (ARB-03), sinon `null` : nouvel UUID. */
+  inherited: string | null;
+}
+
+const WRAPPER_TYPES = new Set(['blockquote', 'bulletList', 'orderedList']);
+
+function firstNestedId(node: ProseMirrorNode): string | null {
+  let found: string | null = null;
+
+  node.descendants((child) => {
+    if (found !== null) {
+      return false;
+    }
+
+    const id: unknown = child.attrs['blockId'];
+
+    if (typeof id === 'string' && id !== '') {
+      found = id;
+      return false;
+    }
+
+    return true;
+  });
+
+  return found;
+}
+
+/**
+ * Identifiants à attribuer aux blocs de premier niveau.
+ *
+ * Décision ARB-03 (2026-12-07) : un paragraphe transformé en citation ou
+ * en liste garde son identifiant ; l'enveloppe reprend celui du premier
+ * bloc qu'elle contient, s'il n'est pas déjà utilisé au premier niveau.
+ */
+export function planBlockIds(doc: ProseMirrorNode): BlockIdAssignment[] {
+  const topLevelIds = new Set<string>();
+
+  doc.forEach((node) => {
+    const id: unknown = node.attrs['blockId'];
+
+    if (typeof id === 'string' && id !== '') {
+      topLevelIds.add(id);
+    }
+  });
+
+  const claimed = new Set<string>();
+
+  return findBlocksToIdentify(doc).map((position) => {
+    const node = doc.nodeAt(position);
+    const id: unknown = node?.attrs['blockId'];
+
+    if (node && WRAPPER_TYPES.has(node.type.name) && (typeof id !== 'string' || id === '')) {
+      const nested = firstNestedId(node);
+
+      if (nested !== null && !topLevelIds.has(nested) && !claimed.has(nested)) {
+        claimed.add(nested);
+        return { position, inherited: nested };
+      }
+    }
+
+    return { position, inherited: null };
+  });
+}
+
 /** Positions des blocs de premier niveau à (ré)identifier. */
 export function findBlocksToIdentify(doc: ProseMirrorNode): number[] {
   const byId = new Map<string, Occurrence[]>();
@@ -164,16 +230,16 @@ export const BlockId = Extension.create<BlockIdOptions>({
 
   /** Contenu HTML ou texte : identifiants attribués dès la création de la vue. */
   onCreate() {
-    const positions = findBlocksToIdentify(this.editor.state.doc);
+    const assignments = planBlockIds(this.editor.state.doc);
 
-    if (positions.length === 0) {
+    if (assignments.length === 0) {
       return;
     }
 
     const { tr } = this.editor.state;
 
-    for (const position of positions) {
-      tr.setNodeAttribute(position, 'blockId', this.options.generateId());
+    for (const { position, inherited } of assignments) {
+      tr.setNodeAttribute(position, 'blockId', inherited ?? this.options.generateId());
     }
 
     tr.setMeta('addToHistory', false);
@@ -193,16 +259,16 @@ export const BlockId = Extension.create<BlockIdOptions>({
             return null;
           }
 
-          const positions = findBlocksToIdentify(newState.doc);
+          const assignments = planBlockIds(newState.doc);
 
-          if (positions.length === 0) {
+          if (assignments.length === 0) {
             return null;
           }
 
           const { tr } = newState;
 
-          for (const position of positions) {
-            tr.setNodeAttribute(position, 'blockId', generateId());
+          for (const { position, inherited } of assignments) {
+            tr.setNodeAttribute(position, 'blockId', inherited ?? generateId());
           }
 
           tr.setMeta(blockIdPluginKey, true);

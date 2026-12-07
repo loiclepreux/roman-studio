@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                         |
-| -------------------- | ---------------------------------------------- |
-| Projet               | Roman Studio                                   |
-| Prototype            | POC-02                                         |
-| Intitulé             | Éditeur de texte et contrat RS-DOC             |
-| Version cible        | V0.1                                           |
-| Lot                  | L02                                            |
-| Version du rapport   | 1.0                                            |
-| Version du protocole | 1.0                                            |
-| Statut               | Essais conformes — réception auteur en attente |
-| Date                 | 2026-12-07                                     |
-| Branche              | `realign/l02-prototypes`                       |
+| Propriété            | Valeur                                                              |
+| -------------------- | ------------------------------------------------------------------- |
+| Projet               | Roman Studio                                                        |
+| Prototype            | POC-02                                                              |
+| Intitulé             | Éditeur de texte et contrat RS-DOC                                  |
+| Version cible        | V0.1                                                                |
+| Lot                  | L02                                                                 |
+| Version du rapport   | 1.0                                                                 |
+| Version du protocole | 1.0                                                                 |
+| Statut               | Essais conformes, arbitrages rendus — réception formelle en attente |
+| Date                 | 2026-12-07                                                          |
+| Branche              | `realign/l02-prototypes`                                            |
 
 ## 2. Constat initial
 
@@ -70,7 +70,7 @@ happy-dom (sans moteur de rendu).
 | CRIT-007            | Listes                                 | Conforme                                                                                              |
 | CRIT-010            | 100 annulations et 100 rétablissements | **Conforme** : 101 états identiques, identifiants intacts                                             |
 | CRIT-011            | Unicode                                | **Conforme** : 6 corpus (accents, ligatures, NFD/NFC, espaces fines, émojis, idéogrammes)             |
-| CRIT-012            | IME                                    | Touches mortes conformes ; IME asiatique non évalué                                                   |
+| CRIT-012            | IME                                    | **Conforme** (touches mortes françaises ; IME asiatique hors besoin, ARB-05)                          |
 | CRIT-014            | Unicité des identifiants               | Conforme                                                                                              |
 | CRIT-015            | Stabilité des identifiants             | Conforme (scission, fusion, déplacement, collage)                                                     |
 | CRIT-016            | Sérialisation RS-DOC                   | Conforme (validée par le schéma POC-03A)                                                              |
@@ -115,30 +115,32 @@ ne connaît aucun de ces éléments, et la CSP bloque toute requête externe
 résiduelle. Un collage typique de Word conserve texte, ordre, titre, gras,
 italique et soulignement (CRIT-009).
 
-### Reste à arbitrer
+### Arbitrage ARB-05
 
-1. **IME asiatique** (CRIT-012) : seules les touches mortes françaises ont
-   été testées. À arbitrer : le besoin est-il réel pour un auteur
-   francophone ? (ARB-05)
+La saisie IME asiatique est **hors besoin** (décision de l'auteur,
+2026-12-07). CRIT-012 est évalué sur les touches mortes et la typographie
+françaises : conforme.
 
 ## 6. Anomalies
 
-| ID     | Gravité   | Description                                                                                                                                                                                                                                                | Statut                                   |
-| ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| A02-01 | Majeure   | Nombre de paragraphes toujours égal à 1 (séparateur incohérent)                                                                                                                                                                                            | Corrigé                                  |
-| A02-02 | Mineure   | « Bonjour ! » compté comme deux mots                                                                                                                                                                                                                       | Corrigé                                  |
-| A02-03 | Majeure   | CSP de production autorisant une connexion WebSocket locale                                                                                                                                                                                                | Corrigé                                  |
-| A02-04 | Mineure   | `setTextAlign` crée une étape d'historique même sans changement                                                                                                                                                                                            | Ouvert (comportement Tiptap, sans perte) |
-| A02-06 | Bloquante | Saisie sur 20 000 mots : médiane 129,7 ms, p95 4 113 ms, max 4 763 ms (panneau de mesures, PC de référence). Cause : à chaque frappe, la pagination recréait un éditeur complet du chapitre, mesurait les lignes en O(n²) et s'exécutait avant l'affichage | Corrigé, mesure à reprendre              |
-| A02-05 | Info      | Envelopper un paragraphe dans une citation ou une liste lui attribue un nouvel identifiant                                                                                                                                                                 | Ouvert (à arbitrer avec POC-07 Ancres)   |
+| ID     | Gravité   | Description                                                                                                                                                                                                                                                | Statut                                                |
+| ------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| A02-01 | Majeure   | Nombre de paragraphes toujours égal à 1 (séparateur incohérent)                                                                                                                                                                                            | Corrigé                                               |
+| A02-02 | Mineure   | « Bonjour ! » compté comme deux mots                                                                                                                                                                                                                       | Corrigé                                               |
+| A02-03 | Majeure   | CSP de production autorisant une connexion WebSocket locale                                                                                                                                                                                                | Corrigé                                               |
+| A02-04 | Mineure   | `setTextAlign` crée une étape d'historique même sans changement                                                                                                                                                                                            | Ouvert (comportement Tiptap, sans perte)              |
+| A02-06 | Bloquante | Saisie sur 20 000 mots : médiane 129,7 ms, p95 4 113 ms, max 4 763 ms (panneau de mesures, PC de référence). Cause : à chaque frappe, la pagination recréait un éditeur complet du chapitre, mesurait les lignes en O(n²) et s'exécutait avant l'affichage | Corrigé — médiane 3,4 ms, p95 8,3 ms après correction |
+| A02-05 | Info      | Envelopper un paragraphe dans une citation ou une liste lui attribuait un nouvel identifiant                                                                                                                                                               | Corrigé (ARB-03 : l'identifiant est conservé)         |
 
 ## 7. Conclusion
 
 Tiptap/ProseMirror permet de garantir des identifiants de blocs stables
 et un historique sans perte sur 100 opérations, et de produire le contrat
-RS-DOC de POC-03A. La décision reste **en attente** de la réception par l'auteur, de l'arbitrage ARB-05 (IME asiatique)
-et du raccordement au stockage
-(lot L03).
+RS-DOC de POC-03A. Tous les critères obligatoires évalués sont conformes sur le PC de
+référence ; les arbitrages ARB-02, ARB-03 et ARB-05 sont rendus.
+Décision proposée : **retenir Tiptap/ProseMirror** pour l'éditeur V0.1,
+sous réserve de la réception formelle par l'auteur. Le raccordement au
+stockage (CRIT-018, 038 à 041) relève du lot L03.
 
 ## 8. Historique
 

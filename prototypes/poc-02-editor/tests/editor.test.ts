@@ -136,6 +136,29 @@ describe('Identifiants de blocs stables', () => {
     expect(blockIds(editor)).toEqual([before[2], before[0], before[1]]);
   });
 
+  test.each([
+    ['citation', (e: Editor) => e.chain().setTextSelection(2).toggleBlockquote().run()],
+    ['liste à puces', (e: Editor) => e.chain().setTextSelection(2).toggleBulletList().run()],
+    ['liste numérotée', (e: Editor) => e.chain().setTextSelection(2).toggleOrderedList().run()],
+  ])('ARB-03 — transformé en %s, le paragraphe garde son identifiant', (_label, wrap) => {
+    const editor = createEditor(paragraphs('Paragraphe', 'Suivant'));
+    const [original, next] = blockIds(editor);
+
+    wrap(editor);
+    expect(blockIds(editor)).toEqual([original, next]);
+
+    // Retour au paragraphe : l'identifiant est toujours le même.
+    editor.commands.undo();
+    expect(blockIds(editor)).toEqual([original, next]);
+    expect(editor.state.doc.child(0).type.name).toBe('paragraph');
+
+    // Envelopper puis retirer l'enveloppe par la même commande.
+    wrap(editor);
+    wrap(editor);
+    expect(editor.state.doc.child(0).type.name).toBe('paragraph');
+    expect(blockIds(editor)).toEqual([original, next]);
+  });
+
   test('Un bloc collé en double reçoit un nouvel identifiant', () => {
     const editor = createEditor(paragraphs('Original'));
     const [original] = blockIds(editor);
