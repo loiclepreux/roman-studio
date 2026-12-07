@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                               |
-| -------------------- | ---------------------------------------------------- |
-| Projet               | Roman Studio                                         |
-| Prototype            | POC-02                                               |
-| Intitulé             | Éditeur de texte et contrat RS-DOC                   |
-| Version cible        | V0.1                                                 |
-| Lot                  | L02                                                  |
-| Version du rapport   | 1.0                                                  |
-| Version du protocole | 1.0                                                  |
-| Statut               | Essais automatisés exécutés — essais manuels à faire |
-| Date                 | 2026-12-07                                           |
-| Branche              | `realign/l02-prototypes`                             |
+| Propriété            | Valeur                                                         |
+| -------------------- | -------------------------------------------------------------- |
+| Projet               | Roman Studio                                                   |
+| Prototype            | POC-02                                                         |
+| Intitulé             | Éditeur de texte et contrat RS-DOC                             |
+| Version cible        | V0.1                                                           |
+| Lot                  | L02                                                            |
+| Version du rapport   | 1.0                                                            |
+| Version du protocole | 1.0                                                            |
+| Statut               | Essais automatisés et manuels conformes — 3 contrôles restants |
+| Date                 | 2026-12-07                                                     |
+| Branche              | `realign/l02-prototypes`                                       |
 
 ## 2. Constat initial
 
@@ -70,7 +70,7 @@ happy-dom (sans moteur de rendu).
 | CRIT-007            | Listes                                 | Conforme                                                                                  |
 | CRIT-010            | 100 annulations et 100 rétablissements | **Conforme** : 101 états identiques, identifiants intacts                                 |
 | CRIT-011            | Unicode                                | **Conforme** : 6 corpus (accents, ligatures, NFD/NFC, espaces fines, émojis, idéogrammes) |
-| CRIT-012            | IME                                    | **Non évalué** : saisie réelle requise                                                    |
+| CRIT-012            | IME                                    | Touches mortes conformes ; IME asiatique non évalué                                       |
 | CRIT-014            | Unicité des identifiants               | Conforme                                                                                  |
 | CRIT-015            | Stabilité des identifiants             | Conforme (scission, fusion, déplacement, collage)                                         |
 | CRIT-016            | Sérialisation RS-DOC                   | Conforme (validée par le schéma POC-03A)                                                  |
@@ -85,16 +85,32 @@ Les mesures de CRIT-025 et CRIT-026 ne sont pas opposables : elles
 n'incluent ni le rendu ni la mise en page. Elles doivent être reprises
 dans Electron sur le PC de référence.
 
-## 5. Essais manuels restant à exécuter (PC Windows de référence)
+## 5. Essais manuels (PC Windows de référence, 2026-12-07)
 
-1. **IME** (CRIT-012) : clavier japonais (Microsoft IME) et touches mortes
-   françaises (`^` + `e`, `¨` + `i`) ; 50 saisies ; aucune perte ni
-   duplication ; vérifier les identifiants de blocs après composition.
-2. **Raccourcis** (CRIT-013) : Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+Entrée.
-3. **Presse-papiers** (CRIT-009, 042, 045) : coller depuis Word et une
-   page web ; aucun script exécuté, aucune ressource distante chargée.
-4. **Réactivité réelle** (CRIT-025 à 027) dans Electron avec le chapitre
-   de 20 000 mots, outils de performance Chromium.
+Exécutés par l'auteur dans Electron (`pnpm --filter @roman-studio/poc-02-editor dev`),
+sur du texte fictif. Les 8 contrôles sont conformes.
+
+| #   | Contrôle                                         | Critères            | Résultat                         |
+| --- | ------------------------------------------------ | ------------------- | -------------------------------- |
+| 1   | Touches mortes françaises (`^e`, `¨i`, `` `a ``) | CRIT-011, 012       | Conforme                         |
+| 2   | Typographie française (« », —, ’, espaces)       | CRIT-011            | Conforme                         |
+| 3   | Ctrl+B, Ctrl+I, Ctrl+U                           | CRIT-004 à 006, 013 | Conforme                         |
+| 4   | Ctrl+Z et Ctrl+Y                                 | CRIT-010, 013       | Conforme                         |
+| 5   | Collage d'un paragraphe fictif depuis Word       | CRIT-009            | Conforme                         |
+| 6   | Saisie rapide pendant 10 s                       | CRIT-026            | Conforme (appréciation visuelle) |
+| 7   | Scission (Entrée) puis fusion (Retour arrière)   | CRIT-015, 037       | Conforme                         |
+| 8   | Compteur de mots                                 | CRIT-021 (ED-021)   | Conforme                         |
+
+Restent à faire pour une réception complète :
+
+1. **IME asiatique** (CRIT-012) : seules les touches mortes françaises ont
+   été testées ; l'IME japonais ou chinois n'a pas été évalué. À arbitrer :
+   le besoin est-il réel pour un auteur francophone ?
+2. **Sécurité du collage** (CRIT-042, 045, 046) : coller une page web
+   contenant un script et une image distante ; vérifier dans l'onglet
+   Réseau des outils de développement qu'aucune requête n'est émise.
+3. **Réactivité instrumentée** (CRIT-025 à 027) : mesure chiffrée avec les
+   outils de performance de Chromium et le chapitre de 20 000 mots.
 
 ## 6. Anomalies
 
@@ -110,8 +126,8 @@ dans Electron sur le PC de référence.
 
 Tiptap/ProseMirror permet de garantir des identifiants de blocs stables
 et un historique sans perte sur 100 opérations, et de produire le contrat
-RS-DOC de POC-03A. La décision reste **en attente** des essais manuels
-(IME, presse-papiers, réactivité réelle) et du raccordement au stockage
+RS-DOC de POC-03A. La décision reste **en attente** des 3 contrôles restants (§ 5)
+et du raccordement au stockage
 (lot L03).
 
 ## 8. Historique

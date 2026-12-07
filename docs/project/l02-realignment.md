@@ -74,7 +74,7 @@ prototypes sur leurs critères et produit des preuves préliminaires.
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.
-2. Exécuter les essais manuels de POC-02 (IME, presse-papiers, réactivité).
+2. ~~Essais manuels de POC-02~~ : 8/8 conformes le 2026-12-07 ; restent IME asiatique, sécurité du collage et mesure instrumentée.
 3. Compléter CAMP-007 (six configurations concurrentes).
 4. Valider ou rejeter POC-02 et POC-03A (décisions consignées).
 5. Poursuivre L02 avec POC-05, POC-01A/01B, POC-14A et POC-13 partiel.
