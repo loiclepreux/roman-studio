@@ -109,3 +109,28 @@ Desktop.ini
 
 # Electron
 electron-builder.env
+
+# Roman Studio - sauvegardes temporaires
+**/.roman-studio-backup-*/
+**/backup-865-*/
+**/backup-866-*/
+
+# Scripts temporaires de correction de l'éditeur
+/prototypes/poc-02-editor/roman-studio-864.mjs
+/prototypes/poc-02-editor/roman-studio-865.mjs
+/prototypes/poc-02-editor/roman-studio-867.mjs
+
+# Fichiers temporaires de prévisualisation
+/prototypes/poc-02-editor/.preview-page*
+
+# Bases de données locales
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
