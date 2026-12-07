@@ -8,6 +8,24 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Réalignement du lot L02 (2026-12-07)
+
+Revue du dépôt par rapport au cahier des charges V5.0, au plan de
+pilotage V0.3 et à la matrice V0.3 : voir `docs/project/l02-realignment.md`.
+
+- POC-03A refondu : projets, registre des entités, scènes, blocs,
+  versions de blocs immuables, révisions et manifestes de scène partagés
+  (D03), contrôle de révision optimiste, FTS5, migrations S1 → S4.
+- POC-03A : variantes INV-001 à 024, REV-001 à 016 et JSON-INV-001 à 020
+  testées ; CORPUS-014 mesuré (CRIT-081 à 088 sous les seuils).
+- POC-02 : identifiants de blocs stables, conversion RS-DOC avec rapport
+  des pertes, tests 100 annuler/rétablir, Unicode et 20 000 mots.
+- Correction des statistiques de texte (paragraphes, ponctuation).
+- CSP de production sans connexion WebSocket locale.
+- `pnpm run check` de nouveau vert ; contrôle des fichiers sensibles ;
+  vérification des types des prototypes.
+- Intégration continue GitHub Actions (Windows et Linux).
+
 ### Réception du lot L01
 
 - Validation des dix étapes d'initialisation.

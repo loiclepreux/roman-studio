@@ -1,41 +1,55 @@
-import { openDatabase } from './database/connection.ts';
-import { initializeDatabase } from './database/initialize.ts';
-import { join } from 'node:path';
+/**
+ * Démonstration POC-03A sur données fictives.
+ *
+ * Usage : pnpm --filter @roman-studio/poc-03a-sqlite dev
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-const databasePath = join(tmpdir(), 'roman-studio-poc-03a', 'prototype.sqlite');
+import { openDatabase } from './database/connection.ts';
+import { migrateDatabase } from './database/migrate.ts';
+import { IntegrityService } from './services/integrityService.ts';
+import { ProjectService } from './services/projectService.ts';
+import { SearchService } from './services/searchService.ts';
 
-const database = openDatabase(databasePath);
+function print(line = ''): void {
+  process.stdout.write(`${line}\n`);
+}
+
+const directory = mkdtempSync(join(tmpdir(), 'roman-studio-poc-03a-'));
+const database = openDatabase(join(directory, 'demo.sqlite'));
 
 try {
-  initializeDatabase(database);
+  print(`Migrations appliquées : ${migrateDatabase(database).join(', ')}`);
 
-  console.log('=== ROMAN STUDIO — SQLITE ===');
-  console.log('Base de données :', databasePath);
+  const projects = new ProjectService(database);
+  const project = projects.createProject('Projet de démonstration', { isDemo: true });
 
-  const tables = database
-    .prepare(
-      `
-    SELECT name
-    FROM sqlite_schema
-    WHERE type = 'table'
-      AND name NOT LIKE 'sqlite_%'
-    ORDER BY name
-  `,
-    )
-    .all();
+  const { manuscript, revision } = projects.createManuscript(project.id, 'Roman fictif', {
+    chapters: [
+      {
+        title: 'Le commencement',
+        scenes: [
+          {
+            title: 'Arrivée',
+            blocks: [
+              { node: { type: 'paragraph', content: [{ type: 'text', text: 'Élodie arriva.' }] } },
+            ],
+          },
+        ],
+      },
+    ],
+  });
 
-  console.log('\n=== TABLES ===');
-  console.table(tables);
+  print(`Manuscrit ${manuscript.id} — révision ${String(revision.sequence)}`);
 
-  console.log('\n=== INTEGRITE ===');
+  const hits = new SearchService(database).search(project.id, 'elodie');
+  print(`Recherche « elodie » : ${String(hits.length)} résultat(s)`);
 
-  console.log(database.prepare('PRAGMA integrity_check').get());
-
-  console.log('Violations des relations :', database.prepare('PRAGMA foreign_key_check').all());
-
-  console.log('\nSchéma SQLite initialisé.');
+  const report = new IntegrityService(database).check();
+  print(`Intégrité : ${report.ok ? 'OK' : JSON.stringify(report.issues)}`);
 } finally {
   database.close();
-  console.log('Connexion fermée.');
+  rmSync(directory, { recursive: true, force: true });
 }

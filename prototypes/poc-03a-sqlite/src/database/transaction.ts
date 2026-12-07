@@ -33,7 +33,10 @@ export function transaction<T>(database: DatabaseSync, operation: () => T): T {
     return result;
   } catch (error) {
     try {
-      if (nested) {
+      // Certaines erreurs (disque plein, I/O) provoquent une annulation
+      // automatique de toute la transaction par SQLite : le savepoint
+      // n'existe plus et il n'y a rien à annuler.
+      if (nested && database.isTransaction) {
         database.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);
 
         database.exec(`RELEASE SAVEPOINT ${savepoint}`);
@@ -44,6 +47,7 @@ export function transaction<T>(database: DatabaseSync, operation: () => T): T {
       throw new AggregateError(
         [error, rollbackError],
         'Échec de la transaction et de son annulation.',
+        { cause: rollbackError },
       );
     }
 

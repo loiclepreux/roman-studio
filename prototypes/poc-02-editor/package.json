@@ -1,7 +1,7 @@
 {
   "name": "@roman-studio/poc-02-editor",
   "version": "0.1.0",
-  "description": "Prototype de l'éditeur Roman Studio",
+  "description": "POC-02 — Éditeur RS-DOC (Tiptap), identifiants de blocs stables, données fictives",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -9,9 +9,8 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
   "type": "module",
   "private": true,
   "dependencies": {

@@ -1,106 +1,61 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { RichDocument } from '../models/richContent.ts';
-import type { PageLayout } from '../models/pageLayout.ts';
-
-import { ManuscriptRepository } from '../repositories/manuscriptRepository.ts';
-import { ChapterRepository } from '../repositories/chapterRepository.ts';
-import { RichContentRepository } from '../repositories/richContentRepository.ts';
-import { PageLayoutRepository } from '../repositories/pageLayoutRepository.ts';
-
+import type { ChangeOperation } from '../domain/changes.ts';
+import { newId } from '../domain/ids.ts';
 import { AutoSaveService, type AutoSaveOptions, type AutoSaveState } from './autoSaveService.ts';
+import { RevisionService } from './revisionService.ts';
 
-type SaveOperation =
-  | {
-      type: 'chapter-content';
-      chapterId: string;
-      content: string;
-      richContent: RichDocument;
-    }
-  | {
-      type: 'chapter-title';
-      chapterId: string;
-      title: string;
-    }
-  | {
-      type: 'manuscript-title';
-      manuscriptId: string;
-      title: string;
-    }
-  | {
-      type: 'page-layout';
-      manuscriptId: string;
-      layout: PageLayout;
-    };
+export interface ManuscriptAutoSaveState extends AutoSaveState {
+  /** Dernière révision confirmée sur disque. */
+  revisionId: string;
+}
 
+/**
+ * Sauvegarde automatique d'un manuscrit au-dessus des révisions.
+ *
+ * Les opérations saisies sont regroupées puis publiées en une seule
+ * révision par enregistrement. Chaque enregistrement porte la révision
+ * attendue : si le manuscrit a changé ailleurs, l'état passe en erreur
+ * (CONFLICT) et les opérations restent en attente, sans écrasement.
+ * Un même lot n'est jamais publié deux fois (identifiant de commande).
+ */
 export class ManuscriptAutoSaveService {
-  private readonly autoSave: AutoSaveService<SaveOperation>;
+  private readonly revisions: RevisionService;
 
-  constructor(database: DatabaseSync, options: AutoSaveOptions = {}) {
-    const manuscripts = new ManuscriptRepository(database);
+  private readonly manuscriptId: string;
 
-    const chapters = new ChapterRepository(database);
+  private readonly autoSave: AutoSaveService<{ commandId: string; operations: ChangeOperation[] }>;
 
-    const rich = new RichContentRepository(database);
+  private revisionId: string;
 
-    const layouts = new PageLayoutRepository(database);
+  private batch: { commandId: string; operations: ChangeOperation[] } | null = null;
 
-    this.autoSave = new AutoSaveService<SaveOperation>((_key, operation) => {
-      switch (operation.type) {
-        case 'chapter-content':
-          rich.save(operation.chapterId, operation.content, operation.richContent);
-          break;
+  constructor(database: DatabaseSync, manuscriptId: string, options: AutoSaveOptions = {}) {
+    this.revisions = new RevisionService(database);
+    this.manuscriptId = manuscriptId;
+    this.revisionId = this.revisions.headRevisionId(manuscriptId);
 
-        case 'chapter-title':
-          chapters.update(operation.chapterId, { title: operation.title });
-          break;
+    this.autoSave = new AutoSaveService((_key, value) => {
+      const result = this.revisions.applyChanges(
+        this.manuscriptId,
+        { expectedRevisionId: this.revisionId, commandId: value.commandId },
+        value.operations,
+      );
 
-        case 'manuscript-title':
-          manuscripts.update(operation.manuscriptId, { title: operation.title });
-          break;
-
-        case 'page-layout':
-          layouts.save(operation.manuscriptId, operation.layout);
-          break;
-      }
+      this.revisionId = result.revisionId;
+      this.batch = null;
     }, options);
   }
 
-  saveChapterContent(chapterId: string, content: string, richContent: RichDocument): void {
-    this.autoSave.queue(`chapter-content:${chapterId}`, {
-      type: 'chapter-content',
-      chapterId,
-      content,
-      richContent,
-    });
+  queue(...operations: ChangeOperation[]): void {
+    this.batch ??= { commandId: newId(), operations: [] };
+    this.batch.operations.push(...operations);
+
+    this.autoSave.queue(`manuscript:${this.manuscriptId}`, this.batch);
   }
 
-  saveChapterTitle(chapterId: string, title: string): void {
-    this.autoSave.queue(`chapter-title:${chapterId}`, {
-      type: 'chapter-title',
-      chapterId,
-      title,
-    });
-  }
-
-  saveManuscriptTitle(manuscriptId: string, title: string): void {
-    this.autoSave.queue(`manuscript-title:${manuscriptId}`, {
-      type: 'manuscript-title',
-      manuscriptId,
-      title,
-    });
-  }
-
-  savePageLayout(manuscriptId: string, layout: PageLayout): void {
-    this.autoSave.queue(`page-layout:${manuscriptId}`, {
-      type: 'page-layout',
-      manuscriptId,
-      layout,
-    });
-  }
-
-  getState(): AutoSaveState {
-    return this.autoSave.getState();
+  getState(): ManuscriptAutoSaveState {
+    return { ...this.autoSave.getState(), revisionId: this.revisionId };
   }
 
   flush(): boolean {

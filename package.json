@@ -36,12 +36,14 @@
     "typecheck:root": "tsc --build",
     "typecheck:technical": "tsc --project tests/technical/tsconfig.json",
     "typecheck:config": "tsc --project tsconfig.config.json",
-    "typecheck": "pnpm run typecheck:root && pnpm run typecheck:technical && pnpm run typecheck:config",
+    "typecheck": "pnpm run typecheck:root && pnpm run typecheck:technical && pnpm run typecheck:config && pnpm run typecheck:prototypes",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:coverage:technical": "vitest run --coverage --coverage.include=tests/technical/environment.ts --coverage.reportsDirectory=coverage/technical",
-    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test"
+    "check": "pnpm run check:sensitive && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "typecheck:prototypes": "pnpm -r --filter \"./prototypes/**\" run typecheck",
+    "check:sensitive": "node scripts/check-sensitive-files.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -50,6 +52,7 @@
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
     "globals": "17.15.0",
+    "happy-dom": "21.0.4",
     "prettier": "3.10.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

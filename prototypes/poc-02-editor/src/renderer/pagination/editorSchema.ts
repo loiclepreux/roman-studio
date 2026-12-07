@@ -6,6 +6,7 @@ import { TextStyleKit } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import { PageBreak } from '../extensions/PageBreak';
 import { ParagraphLayout } from '../extensions/ParagraphLayout';
+import { BlockId } from '../extensions/BlockId';
 
 export function createDocument(content: string): JSONContent {
   return {
@@ -23,6 +24,7 @@ export function createEditorExtensions() {
     TextStyleKit,
     ParagraphLayout,
     PageBreak,
+    BlockId,
 
     Highlight.configure({
       multicolor: true,
