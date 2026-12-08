@@ -403,3 +403,17 @@ export function replaceImage(
   resource.size = bytes.length;
   return document;
 }
+
+/**
+ * Seule entrée des scripts du prototype : un identifiant NAT-001 à
+ * NAT-010. Tout chemin de fichier ou identifiant inconnu est refusé :
+ * aucun manuscrit réel ne peut être exporté par les essais (CONF-015).
+ */
+export function corpus(id: string): NativeDocument {
+  const make = PDF_NATIVE_DOCUMENTS[id];
+  if (!make)
+    throw new Error(
+      `Corpus refusé : seuls les manuscrits fictifs NAT-001 à NAT-010 sont autorisés (reçu ${JSON.stringify(id.slice(0, 40))}).`,
+    );
+  return make();
+}

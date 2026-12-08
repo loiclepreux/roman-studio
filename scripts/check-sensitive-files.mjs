@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 const FORBIDDEN = [
   { pattern: /\.docx?$/iu, reason: 'document Word (manuscrit potentiel)' },
   { pattern: /\.(odt|rtf|pages)$/iu, reason: 'document de traitement de texte' },
+  { pattern: /\.pdf$/iu, reason: 'PDF (manuscrit exporté potentiel, POC-14A CONF-013)' },
   { pattern: /\.(db|sqlite3?|db-wal|db-shm|sqlite-wal|sqlite-shm)$/iu, reason: 'base de données' },
   { pattern: /\.(rsbackup|rsproj|bak)$/iu, reason: 'sauvegarde ou projet' },
   { pattern: /(^|\/)\.env(\.(?!example$)[^/]*)?$/u, reason: 'variables d’environnement' },
