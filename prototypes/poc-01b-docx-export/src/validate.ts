@@ -205,6 +205,14 @@ function expectedOf(input: ValidateInput): Expected {
           paragraphs: [],
           kind: 'paragraph',
         };
+        // Saut de section après un tableau : paragraphe porteur vide (SECTION_AFTER_TABLE).
+        if (
+          node.type === 'pageBreak' &&
+          origin.source === 'flow' &&
+          origin.kind === 'section' &&
+          blocks.at(-1)?.provenance.source === 'cell'
+        )
+          add('', null);
         const provenanceOut: Provenance =
           node.type === 'sceneBreak' && origin.source === 'flow'
             ? { ...origin, sourceText: origin.sourceText ?? separator ?? '* * *' }
@@ -230,9 +238,12 @@ function expectedOf(input: ValidateInput): Expected {
   const structure = blocks.flatMap((block) =>
     block.provenance.source === 'flow' ? structureOf(block.node, block.provenance.kind) : [],
   );
+  // Sauts continus : seuls ceux ancrés sur un bloc du flux sont exportables.
   for (const item of annex?.sections.continuous ?? []) {
-    const at = blocks.findIndex((block) => block.id === item.afterBlockId);
-    if (at >= 0) structure.push('section');
+    if (
+      blocks.some((block) => block.id === item.afterBlockId && block.provenance.source === 'flow')
+    )
+      structure.push('section');
   }
 
   const positioned = <T extends { position?: unknown }>(items: readonly T[] | undefined): T[] =>

@@ -253,86 +253,113 @@ interface WorkerOutcome {
   networkAttempts: number;
 }
 
-function runWorker(
-  input: WorkerInput,
-  options: {
-    signal?: AbortSignal | undefined;
-    crashAt?: string | undefined;
-    onProgress?: ((fraction: number) => void) | undefined;
-  },
-): Promise<WorkerOutcome> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData: input });
-    let settled = false;
-    const settle = (action: () => void): void => {
-      if (settled) return;
-      settled = true;
-      options.signal?.removeEventListener('abort', abort);
-      action();
-      void worker.terminate();
-    };
-    const abort = (): void =>
-      settle(() => reject(new ExportError('CANCELLED', 'Exportation annulée.')));
-    if (options.signal?.aborted) {
-      abort();
-      return;
+type WorkerMessage = {
+  type: string;
+  point?: string;
+  fraction?: number;
+  code?: ExportErrorCode;
+  message?: string;
+} & Partial<WorkerOutcome>;
+
+/**
+ * Session de worker : un seul worker par exportation, qui exécute la
+ * génération puis la validation (un seul chargement des modules).
+ * Toute erreur, sortie inattendue ou annulation termine la session.
+ */
+class WorkerSession {
+  private readonly worker: Worker;
+  private pending: {
+    resolve: (outcome: WorkerOutcome) => void;
+    reject: (error: ExportError) => void;
+  } | null = null;
+  private failure: ExportError | null = null;
+  private readonly crashAt: string | undefined;
+  private onProgress: ((fraction: number) => void) | undefined;
+
+  constructor(crashAt: string | undefined) {
+    this.crashAt = crashAt;
+    this.worker = new Worker(new URL('./worker.ts', import.meta.url));
+    this.worker.on('message', (message: WorkerMessage) => this.receive(message));
+    this.worker.on('error', (error) =>
+      this.fail(
+        new ExportError('WORKER_FAILED', 'Arrêt inattendu du worker d’exportation.', {
+          cause: error,
+        }),
+      ),
+    );
+    this.worker.on('exit', (code) =>
+      this.fail(
+        new ExportError(
+          'WORKER_FAILED',
+          `Arrêt inattendu du worker d’exportation (code ${String(code)}).`,
+        ),
+      ),
+    );
+  }
+
+  private receive(message: WorkerMessage): void {
+    if (message.type === 'checkpoint' && message.point)
+      crashIfRequested(message.point, this.crashAt);
+    else if (message.type === 'progress' && message.fraction !== undefined)
+      this.onProgress?.(message.fraction);
+    else if (message.type === 'result') {
+      const pending = this.pending;
+      this.pending = null;
+      pending?.resolve({
+        ...(message.bytes ? { bytes: message.bytes } : {}),
+        ...(message.validation ? { validation: message.validation } : {}),
+        networkAttempts: message.networkAttempts ?? 0,
+      });
+    } else if (message.type === 'error') {
+      this.fail(
+        new ExportError(message.code ?? 'WORKER_FAILED', message.message ?? 'Échec du worker.'),
+      );
     }
-    options.signal?.addEventListener('abort', abort, { once: true });
-    worker.on(
-      'message',
-      (
-        message: {
-          type: string;
-          point?: string;
-          fraction?: number;
-          code?: ExportErrorCode;
-          message?: string;
-        } & Partial<WorkerOutcome>,
-      ) => {
-        if (message.type === 'checkpoint' && message.point)
-          crashIfRequested(message.point, options.crashAt);
-        else if (message.type === 'progress' && message.fraction !== undefined)
-          options.onProgress?.(message.fraction);
-        else if (message.type === 'result') {
-          settle(() =>
-            resolve({
-              ...(message.bytes ? { bytes: message.bytes } : {}),
-              ...(message.validation ? { validation: message.validation } : {}),
-              networkAttempts: message.networkAttempts ?? 0,
-            }),
-          );
-        } else if (message.type === 'error') {
-          settle(() =>
-            reject(
-              new ExportError(
-                message.code ?? 'WORKER_FAILED',
-                message.message ?? 'Échec du worker.',
-              ),
-            ),
-          );
-        }
-      },
-    );
-    worker.on('error', (error) =>
-      settle(() =>
-        reject(
-          new ExportError('WORKER_FAILED', 'Arrêt inattendu du worker d’exportation.', {
-            cause: error,
-          }),
-        ),
-      ),
-    );
-    worker.on('exit', (code) =>
-      settle(() =>
-        reject(
-          new ExportError(
-            'WORKER_FAILED',
-            `Arrêt inattendu du worker d’exportation (code ${String(code)}).`,
-          ),
-        ),
-      ),
-    );
-  });
+  }
+
+  private fail(error: ExportError): void {
+    this.failure ??= error;
+    const pending = this.pending;
+    this.pending = null;
+    pending?.reject(this.failure);
+    void this.worker.terminate();
+  }
+
+  run(
+    input: WorkerInput,
+    options: {
+      signal?: AbortSignal | undefined;
+      onProgress?: ((fraction: number) => void) | undefined;
+    } = {},
+  ): Promise<WorkerOutcome> {
+    if (this.failure) return Promise.reject(this.failure);
+    this.onProgress = options.onProgress;
+    return new Promise<WorkerOutcome>((resolve, reject) => {
+      const abort = (): void => this.fail(new ExportError('CANCELLED', 'Exportation annulée.'));
+      const cleanup = (): void => options.signal?.removeEventListener('abort', abort);
+      this.pending = {
+        resolve: (outcome) => {
+          cleanup();
+          resolve(outcome);
+        },
+        reject: (error) => {
+          cleanup();
+          reject(error);
+        },
+      };
+      if (options.signal?.aborted) {
+        abort();
+        return;
+      }
+      options.signal?.addEventListener('abort', abort, { once: true });
+      this.worker.postMessage(input);
+    });
+  }
+
+  close(): void {
+    this.failure ??= new ExportError('CANCELLED', 'Session terminée.');
+    void this.worker.terminate();
+  }
 }
 
 // ─── Confirmation, génération, validation, publication ──────────────────
@@ -524,6 +551,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
   const warnings: string[] = [];
   let partial: string | undefined;
   let networkAttempts = 0;
+  let session: WorkerSession | undefined;
   const advance = async (to: ExportState, patch: Partial<ExportJournal> = {}): Promise<void> => {
     journal = await transition(fs, directory, journal, to, patch);
     options.onState?.(to);
@@ -579,7 +607,8 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
     await advance('GENERATING');
     const workerFault: WorkerFault | undefined =
       options.fault === 'partial-tamper' ? undefined : options.fault;
-    const generated = await runWorker(
+    session = new WorkerSession(options.crashAt);
+    const generated = await session.run(
       {
         mode: 'generate',
         source: prepared.source,
@@ -587,7 +616,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
         resources,
         ...(workerFault ? { fault: workerFault } : {}),
       },
-      { signal: options.signal, crashAt: options.crashAt, onProgress: options.onProgress },
+      { signal: options.signal, onProgress: options.onProgress },
     );
     networkAttempts += generated.networkAttempts;
     const bytes = generated.bytes;
@@ -614,7 +643,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
     await writeDurable(fs, partial, bytes);
 
     await advance('VALIDATING');
-    const validated = await runWorker(
+    const validated = await session.run(
       {
         mode: 'validate',
         path: partial,
@@ -626,8 +655,9 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
         confidential: [options.runtime, options.workspace, destination.directory],
         ...(workerFault ? { fault: workerFault } : {}),
       },
-      { signal: options.signal, crashAt: options.crashAt },
+      { signal: options.signal },
     );
+    session.close();
     networkAttempts += validated.networkAttempts;
     const validation = validated.validation;
     if (!validation) throw new ExportError('VALIDATION_FAILED', 'Validation indisponible.');
@@ -764,6 +794,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
       networkAttempts,
     };
   } catch (error) {
+    session?.close();
     const failure = isExportError(error)
       ? error
       : toExportError(error, 'GENERATION_FAILED', 'Exportation impossible.');

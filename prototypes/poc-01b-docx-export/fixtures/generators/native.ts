@@ -308,6 +308,13 @@ export class NativeBuilder {
       this.oracle.main.push('⟨SECTION:continuous⟩');
       return after ?? '';
     }
+    // Règle Word : après un tableau, un paragraphe vide porte le saut de section.
+    const previous = this.scene.blockIds.at(-1);
+    if (
+      previous !== undefined &&
+      this.annex.blocks.some((block) => block.id === previous && block.provenance.source === 'cell')
+    )
+      this.oracle.main.push('');
     const id = this.push({ type: 'pageBreak' } as BlockNode, { flow: [`⟨SECTION:${type}⟩`] });
     this.annex.blocks.push({
       id,
@@ -788,3 +795,61 @@ export const NATIVE_DOCUMENTS: Record<string, () => NativeDocument> = {
   'NAT-009': nat009,
   'NAT-010': nat010,
 };
+
+/**
+ * Corpus composite de reproductibilité (TEST-263) : listes, structure,
+ * Unicode, typographie, tableaux, illustrations, annotations, sections.
+ */
+export function compositeOf(seed: number): NativeDocument {
+  const builder = new NativeBuilder(seed, `Composite ${String(seed)}`);
+  const families = Object.values(UNICODE_FAMILIES);
+  for (let chapter = 1; chapter <= 3; chapter += 1) {
+    builder.chapter(`Chapitre ${String(chapter)}`);
+    for (let scene = 1; scene <= 2; scene += 1) {
+      if (scene > 1) builder.newScene();
+      const first = builder.paragraph(
+        [
+          `${builder.text.words(20)} `,
+          { text: builder.text.words(4), marks: [{ type: 'italic' }] },
+          ` ${families[(chapter + scene) % families.length] ?? ''}`,
+        ],
+        { textAlign: 'justify' },
+      );
+      builder.note('footnote', first, 4, builder.text.words(5));
+      builder.comment(first, 0, 6, 'Relectrice A', builder.text.words(4));
+      const linked = builder.paragraph(`Lien ${builder.text.words(6)}`);
+      builder.link(linked, 0, 4, { url: 'https://exemple.invalid/composite' });
+      builder.list(scene % 2 === 0, [
+        { text: builder.text.words(4), level: 0 },
+        { text: builder.text.words(4), level: 1 },
+        { text: builder.text.words(4), level: 2 },
+      ]);
+      const figure = builder.paragraph(builder.text.words(8));
+      builder.image(
+        figure,
+        0,
+        (['png', 'jpeg', 'gif', 'svg'] as const)[(chapter + scene) % 4] ?? 'png',
+        24,
+        16,
+        `Figure ${String(chapter)}.${String(scene)}`,
+      );
+    }
+    builder.table([
+      [
+        { paragraphs: [builder.text.words(2)], span: 2 },
+        { paragraphs: [builder.text.words(2)], merge: 'restart' },
+      ],
+      [
+        {
+          paragraphs: [builder.text.words(2)],
+          nested: [[builder.text.words(1), builder.text.words(1)]],
+        },
+        { paragraphs: [builder.text.words(2)] },
+        { paragraphs: [], merge: 'continue' },
+      ],
+    ]);
+    if (chapter === 2) builder.paragraph(builder.text.words(6));
+    if (chapter < 3) builder.sectionBreak(chapter === 1 ? 'nextPage' : 'continuous');
+  }
+  return builder.build(`COMPOSITE-${String(seed)}`);
+}

@@ -11,7 +11,7 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import { parentPort, workerData } from 'node:worker_threads';
+import { parentPort } from 'node:worker_threads';
 
 import type { PreparedResource } from './analyze.ts';
 import type { CompatibilityReport } from './analyze.ts';
@@ -72,7 +72,6 @@ globalThis.fetch = (() => {
   return Promise.reject(new Error('Accès réseau interdit pendant l’exportation.'));
 }) as typeof fetch;
 
-const input = workerData as WorkerInput;
 const port = parentPort;
 
 /** Le clonage structuré transforme les Buffer en Uint8Array : on les rétablit. */
@@ -102,8 +101,9 @@ function divergent(source: ValidatedSource): ValidatedSource {
   return { ...source, nodes };
 }
 
-async function run(): Promise<void> {
+async function run(input: WorkerInput): Promise<void> {
   if (!port) return;
+  const before = networkAttempts;
   const checkpoint = (point: string): void => port.postMessage({ type: 'checkpoint', point });
   if (input.fault === 'network') {
     try {
@@ -136,7 +136,9 @@ async function run(): Promise<void> {
     if (!reported) checkpoint('generate');
     checkpoint('zip-close');
     const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength).slice();
-    port.postMessage({ type: 'result', bytes, networkAttempts }, [bytes.buffer]);
+    port.postMessage({ type: 'result', bytes, networkAttempts: networkAttempts - before }, [
+      bytes.buffer,
+    ]);
     return;
   }
   checkpoint('validate');
@@ -151,21 +153,25 @@ async function run(): Promise<void> {
     limits: input.limits,
     confidential: input.confidential,
   });
-  port.postMessage({ type: 'result', validation, networkAttempts });
+  port.postMessage({ type: 'result', validation, networkAttempts: networkAttempts - before });
 }
 
-run().catch((error: unknown) => {
-  port?.postMessage({
-    type: 'error',
-    code: isExportError(error)
-      ? error.code
-      : input.mode === 'generate'
-        ? 'GENERATION_FAILED'
-        : 'VALIDATION_FAILED',
-    message: isExportError(error)
-      ? error.message
-      : input.mode === 'generate'
-        ? 'Échec de la génération.'
-        : 'Échec de la validation.',
+// Session : une exportation = un worker, qui enchaîne génération puis
+// validation sur demande (un seul chargement des modules).
+port?.on('message', (input: WorkerInput) => {
+  run(input).catch((error: unknown) => {
+    port.postMessage({
+      type: 'error',
+      code: isExportError(error)
+        ? error.code
+        : input.mode === 'generate'
+          ? 'GENERATION_FAILED'
+          : 'VALIDATION_FAILED',
+      message: isExportError(error)
+        ? error.message
+        : input.mode === 'generate'
+          ? 'Échec de la génération.'
+          : 'Échec de la validation.',
+    });
   });
 });

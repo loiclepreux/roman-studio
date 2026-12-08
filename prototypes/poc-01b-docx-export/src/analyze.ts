@@ -373,6 +373,53 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
         });
     }
   }
+  // Saut de section juste après un tableau : Word exige un paragraphe porteur.
+  {
+    const origin = new Map(
+      (annex?.blocks ?? []).map((block) => [
+        block.id,
+        block.provenance as { source: string; kind?: string },
+      ]),
+    );
+    source.order.forEach((id, index) => {
+      const previous = source.order[index - 1];
+      if (
+        source.nodes.get(id)?.type === 'pageBreak' &&
+        origin.get(id)?.kind === 'section' &&
+        previous !== undefined &&
+        origin.get(previous)?.source === 'cell'
+      ) {
+        add({
+          code: 'SECTION_AFTER_TABLE',
+          level: 'N2',
+          severity: 'minor',
+          message: 'Paragraphe vide ajouté après un tableau pour porter le saut de section.',
+          action: 'Accepter l’adaptation.',
+          location: { blockId: id },
+        });
+      }
+    });
+  }
+  // Saut de section continu ancré dans un tableau : non représentable.
+  {
+    const cells = new Set(
+      (annex?.blocks ?? [])
+        .filter((block) => block.provenance.source === 'cell')
+        .map((block) => block.id),
+    );
+    for (const item of annex?.sections.continuous ?? []) {
+      if (item.afterBlockId !== null && cells.has(item.afterBlockId)) {
+        add({
+          code: 'CONTINUOUS_SECTION_IN_TABLE',
+          level: 'N3',
+          severity: 'major',
+          message: 'Saut de section continu ancré dans un tableau : non exporté.',
+          action: 'Placer le saut après un paragraphe ou accepter la limitation.',
+          location: { blockId: item.afterBlockId },
+        });
+      }
+    }
+  }
   for (const note of annex?.notes ?? []) {
     if (forbiddenXmlCharacters(note.text) > 0)
       add({
