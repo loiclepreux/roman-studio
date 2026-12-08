@@ -78,7 +78,9 @@ Chaque correction a été suivie de la réexécution des familles concernées.
 
 | ANO-14 | Windows : émojis composés rendus par la police de secours du système sans table ToUnicode (glyphe U+0000) ; UNI-018 et NAT-004 refusés à tort | Règle T8 : admis seulement pour des caractères déclarés dans le rapport ; message GLYPH_FALLBACK précisé (texte non copiable) ; essai de reproduction unmapped.test.ts |
 
-Aucune anomalie ouverte. ANO-14 reste à confirmer par la campagne Windows.
+| ANO-15 | Windows (2ᵉ passage) : T8 trop étroite ; la famille est dessinée en plusieurs glyphes séparés par de petits écarts, le drapeau en 🏳 identifié suivi de 🌈 non identifié | T8 par grappe : écarts admis entre glyphes de secours, glyphes identifiés admis s’ils sont déclarés et dans l’ordre attendu ; cas exacts ajoutés aux essais ; diagnostic des écarts enrichi (points de code) |
+
+ANO-14 et ANO-15 restent à confirmer par la campagne Windows.
 
 ## 4. Limitations et écarts déclarés
 

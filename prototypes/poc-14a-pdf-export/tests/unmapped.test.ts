@@ -29,17 +29,18 @@ const char = (c: string): ExpectedToken => ({
   block: 0,
   rtl: false,
 });
+const GAP: Token = { kind: 'gap', page: 1 };
 const glyph = (u: string, x: number): Token => ({
   kind: 'glyph',
   page: 1,
   glyph: { u, x, y: 100, w: 5, size: 11 } as Glyph,
 });
 
-function run(text: string, extracted: string[], declared: number[]): ValidationFinding[] {
+function run(text: string, extracted: (string | Token)[], declared: number[]): ValidationFinding[] {
   const expected = [...text].map(char);
   const stream: Token[] = [
     { kind: 'line', page: 1 },
-    ...extracted.map((u, index) => glyph(u, index * 6)),
+    ...extracted.map((u, index) => (typeof u === 'string' ? glyph(u, index * 6) : u)),
   ];
   const findings: ValidationFinding[] = [];
   align(expected, stream, findings, new Set(declared));
@@ -47,7 +48,11 @@ function run(text: string, extracted: string[], declared: number[]): ValidationF
 }
 
 /** Réécrit la table ToUnicode des polices choisies : chaque glyphe vers U+0000 (non identifiable). */
-function nullToUnicode(pdf: PDFDocument, target: (name: string) => boolean): void {
+function nullToUnicode(
+  pdf: PDFDocument,
+  target: (name: string) => boolean,
+  keep: readonly string[] = [],
+): void {
   for (const [, object] of pdf.context.enumerateIndirectObjects()) {
     if (!(object instanceof PDFDict) || object.get(PDFName.of('Type'))?.toString() !== '/Font')
       continue;
@@ -61,7 +66,7 @@ function nullToUnicode(pdf: PDFDocument, target: (name: string) => boolean): voi
       .replace(
         /beginbfchar([\s\S]*?)endbfchar/gu,
         (_, body: string) =>
-          `beginbfchar${body.replace(/(<[0-9A-Fa-f]+>)\s*<[0-9A-Fa-f]+>/gu, '$1 <0000>')}endbfchar`,
+          `beginbfchar${body.replace(/(<[0-9A-Fa-f]+>)\s*(<[0-9A-Fa-f]+>)/gu, (_m, code: string, target: string) => `${code} ${keep.includes(target.toUpperCase()) ? target : '<0000>'}`)}endbfchar`,
       )
       .replace(
         /beginbfrange([\s\S]*?)endbfrange/gu,
@@ -81,6 +86,28 @@ describe('Règle T8 : glyphes sans correspondance Unicode', () => {
     expect(
       run(`a ${FAMILY} b`, ['a', ' ', '\u0000', '\u0000', '\u0000', ' ', 'b'], DECLARED),
     ).toEqual([]);
+  });
+
+  it('cas Windows constatés : glyphes séparés par des écarts, glyphe identifié suivi d’un glyphe sans correspondance', () => {
+    // Famille : trois glyphes sans correspondance séparés par de petits écarts, puis la virgule.
+    expect(
+      run(`a ${FAMILY}, b`, ['a', ' ', '', GAP, '', GAP, '', ',', ' ', 'b'], DECLARED),
+    ).toEqual([]);
+    // Drapeau arc-en-ciel : 🏳 identifié puis 🌈 sans correspondance ; pouce et teinte.
+    const flag = '\u{1F3F3}\uFE0F\u200D\u{1F308}';
+    const thumb = '\u{1F44D}\u{1F3FD}';
+    const declared = [...DECLARED, 0x1f3f3, 0x1f308, 0x1f44d, 0x1f3fd];
+    expect(
+      run(
+        `${FAMILY} ${flag} ${thumb}.`,
+        ['', '', '', ' ', '\u{1F3F3}', '', ' ', '\u{1F44D}', '', '.'],
+        declared,
+      ),
+    ).toEqual([]);
+    // Glyphe identifié hors de l'ordre attendu : refusé.
+    expect(
+      run(`${flag} ${thumb}.`, ['\u{1F44D}', '', ' ', '\u{1F3F3}', '', '.'], declared),
+    ).not.toEqual([]);
   });
 
   it('refusé si les caractères ne sont pas déclarés dans le rapport', () => {
@@ -103,10 +130,14 @@ describe('Règle T8 : glyphes sans correspondance Unicode', () => {
       const document = () =>
         single(
           'UNI-018',
-          (b) => void b.paragraph(`Famille ${FAMILY}, pouce \u{1F44D}\u{1F3FD} fin.`),
+          (b) =>
+            void b.paragraph(
+              `Famille ${FAMILY}, drapeau \u{1F3F3}\uFE0F\u200D\u{1F308}, pouce \u{1F44D}\u{1F3FD} fin.`,
+            ),
         );
       const fallback = await mutateAndValidate(document(), (pdf) =>
-        nullToUnicode(pdf, (name) => !/NotoSerif/u.test(name)),
+        // Comme sous Windows : 🏳 et 👍 identifiés, les autres glyphes d'émojis non.
+        nullToUnicode(pdf, (name) => !/NotoSerif/u.test(name), ['<D83CDFF3>', '<D83DDC4D>']),
       );
       expect(fallback.findings, JSON.stringify(fallback.findings)).toEqual([]);
       expect(fallback.counts.unmappedGlyphs).toBeGreaterThan(0);

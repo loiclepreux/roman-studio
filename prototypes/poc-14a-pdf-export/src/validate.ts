@@ -575,12 +575,31 @@ function classifyMismatch(
   return 'PDF-013';
 }
 
+/** Points de code seulement (jamais le texte) : diagnostic des écarts. */
+function codePointsOf(text: string): string {
+  return [...text]
+    .map((character) => `U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase()}`)
+    .join(' ');
+}
+
 /** Glyphe sans correspondance Unicode exploitable (table ToUnicode absente). */
 function unmapped(u: string): boolean {
   return [...u].every((character) => character === '\u0000');
 }
 
 const NEUTRAL_IN_CLUSTER = /^[\p{Cf}\p{M}\uFE0E\uFE0F]$/u;
+
+/** Glyphe de la police de secours : sans correspondance, ou formé de caractères déclarés ou neutres. */
+function fallbackGlyph(u: string, declared: ReadonlySet<number>): boolean {
+  if (unmapped(u)) return true;
+  const points = [...u];
+  return (
+    points.some((point) => declared.has(point.codePointAt(0) ?? 0)) &&
+    points.every(
+      (point) => declared.has(point.codePointAt(0) ?? 0) || NEUTRAL_IN_CLUSTER.test(point),
+    )
+  );
+}
 
 /**
  * Suite de graphèmes attendus, à partir de `i`, dont chacun contient au
@@ -592,7 +611,7 @@ function declaredRun(
   expected: readonly ExpectedToken[],
   i: number,
   declared: ReadonlySet<number>,
-): { end: number; codePoints: number } {
+): { end: number; codePoints: number; text: string } {
   let text = '';
   const owners: number[] = [];
   for (let index = i; index < expected.length && text.length < 256; index += 1) {
@@ -615,7 +634,7 @@ function declaredRun(
     codePoints += points.length;
   }
   const end = consumed === 0 ? i : (owners[consumed - 1] ?? i) + 1;
-  return { end, codePoints };
+  return { end, codePoints, text: [...text].slice(0, consumed).join('') };
 }
 
 /** Correspondance oracle ↔ flux extrait (règles T1 à T5). */
@@ -692,19 +711,49 @@ export function align(
       return matched;
     }
     // Caractère attendu.
-    // T8 : glyphes sans correspondance Unicode (police de secours du
-    // système, émojis composés) ; admis seulement pour une suite de
-    // graphèmes entièrement déclarés sans glyphe Noto Serif.
-    if (x.kind === 'glyph' && unmapped(x.glyph?.u ?? '')) {
+    // T8 : émojis rendus par la police de secours du système (Windows) :
+    // grappe dessinée en plusieurs glyphes, certains sans correspondance
+    // Unicode, séparés ou non par de petits écarts. Admis seulement pour une
+    // suite de graphèmes entièrement déclarés sans glyphe Noto Serif, si au
+    // moins un glyphe est sans correspondance, si les glyphes identifiés
+    // apparaissent dans l'ordre attendu et sans dépasser un glyphe par
+    // caractère déclaré.
+    if (x.kind === 'glyph' && x.glyph && fallbackGlyph(x.glyph.u, declared)) {
       const run = declaredRun(expected, i, declared);
-      let k = j;
-      while (stream[k]?.kind === 'glyph' && unmapped(stream[k]?.glyph?.u ?? '')) k += 1;
-      if (run.end > i && k - j <= run.codePoints) {
-        for (let index = i; index < run.end; index += 1) matched.set(index, x);
-        counts.unmapped += k - j;
-        i = run.end;
-        j = k;
-        continue;
+      if (run.end > i) {
+        const glyphs: string[] = [];
+        let k = j;
+        for (;;) {
+          const token = stream[k];
+          if (
+            token?.kind === 'gap' &&
+            stream[k + 1]?.kind === 'glyph' &&
+            fallbackGlyph(stream[k + 1]?.glyph?.u ?? ' ', declared)
+          ) {
+            k += 1;
+            continue;
+          }
+          if (token?.kind !== 'glyph' || !token.glyph || !fallbackGlyph(token.glyph.u, declared))
+            break;
+          glyphs.push(token.glyph.u);
+          k += 1;
+        }
+        let cursor = 0;
+        const ordered = glyphs
+          .filter((u) => !unmapped(u))
+          .every((u) => {
+            const found = run.text.indexOf(u, cursor);
+            if (found < 0) return false;
+            cursor = found + u.length;
+            return true;
+          });
+        if (glyphs.some(unmapped) && ordered && glyphs.length <= run.codePoints) {
+          for (let index = i; index < run.end; index += 1) matched.set(index, x);
+          counts.unmapped += glyphs.filter(unmapped).length;
+          i = run.end;
+          j = k;
+          continue;
+        }
       }
     }
     if (x.kind === 'line') {
@@ -818,7 +867,19 @@ export function align(
     }
     fail(
       classifyMismatch(expected, i, stream, j),
-      `Écart textuel au caractère attendu n° ${String(i)} (attendu U+${(e.c.codePointAt(0) ?? 0).toString(16).toUpperCase()}, obtenu U+${(u.codePointAt(0) ?? 0).toString(16).toUpperCase()}).`,
+      `Écart textuel au caractère attendu n° ${String(i)} (attendu U+${(e.c.codePointAt(0) ?? 0).toString(16).toUpperCase()}, obtenu U+${(u.codePointAt(0) ?? 0).toString(16).toUpperCase()} ; attendus ensuite ${codePointsOf(
+        expected
+          .slice(i, i + 8)
+          .map((token) => (token.type === 'char' ? token.c : '·'))
+          .join(''),
+      )} ; obtenus ensuite ${codePointsOf(
+        stream
+          .slice(j, j + 8)
+          .map((token) =>
+            token.kind === 'glyph' ? token.glyph?.u || '∅' : token.kind === 'gap' ? '␣' : '·',
+          )
+          .join(''),
+      )}).`,
     );
     return matched;
   }
