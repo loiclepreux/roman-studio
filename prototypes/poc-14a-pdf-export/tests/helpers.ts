@@ -16,6 +16,7 @@ import {
   type ProfileInput,
 } from '../src/config.ts';
 import { generatePdf } from '../src/engine.ts';
+import type { RenderReport } from '../src/render.ts';
 import { validatePdf, type ValidationResult } from '../src/validate.ts';
 import { exportedImageCount } from '../src/service.ts';
 
@@ -59,6 +60,7 @@ export interface Produced {
   path: string;
   bytes: Buffer;
   validation: ValidationResult;
+  render: RenderReport;
 }
 
 export async function produce(
@@ -99,7 +101,7 @@ export async function produce(
     limits: DEFAULT_LIMITS,
     confidential: [bench.root],
   });
-  return { profile, analysis, path, bytes: generated.bytes, validation };
+  return { profile, analysis, path, bytes: generated.bytes, validation, render: generated.render };
 }
 
 /** Texte extrait du PDF (flux de glyphes pdf.js), sans blancs, page par page. */

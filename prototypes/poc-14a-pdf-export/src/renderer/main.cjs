@@ -16,7 +16,41 @@ const { app, BrowserWindow, session } = require('electron');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 
-const job = JSON.parse(fs.readFileSync(process.argv[process.argv.length - 1], 'utf8'));
+const path = require('node:path');
+
+/**
+ * Tâche de rendu : seul message reçu par ce processus (aucune IPC).
+ * Refusée si illisible (SEC-020) ou si elle désigne autre chose qu'un
+ * document HTML et un PDF du dossier de la tâche (SEC-021).
+ */
+function readJob(jobFile) {
+  try {
+    const job = JSON.parse(fs.readFileSync(jobFile, 'utf8'));
+    const keys = job && typeof job === 'object' ? Object.keys(job).sort().join(',') : '';
+    const folder = path.dirname(path.resolve(jobFile));
+    if (
+      keys !== 'html,output' ||
+      typeof job.html !== 'string' ||
+      typeof job.output !== 'string' ||
+      !job.html.endsWith('.html') ||
+      !job.output.endsWith('.pdf') ||
+      path.dirname(path.resolve(job.html)) !== folder ||
+      path.dirname(path.resolve(job.output)) !== folder
+    )
+      return null;
+    return job;
+  } catch {
+    return null;
+  }
+}
+
+const job = readJob(process.argv[process.argv.length - 1]);
+if (!job) {
+  process.stderr.write(
+    `${JSON.stringify({ code: 'RENDER_FAILED', message: 'Tâche de rendu invalide.' })}\n`,
+  );
+  process.exit(3);
+}
 const documentUrl = pathToFileURL(job.html).href;
 const report = { blocked: [], navigations: 0, windows: 0 };
 

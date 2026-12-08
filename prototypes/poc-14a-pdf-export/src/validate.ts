@@ -214,6 +214,22 @@ function decodeStream(stream: PDFRawStream): Buffer | null {
   return contents;
 }
 
+/** Dictionnaire et ses dictionnaires directs imbriqués (profondeur bornée). */
+function nestedDictionaries(root: PDFDict): PDFDict[] {
+  const out: PDFDict[] = [];
+  const visit = (value: unknown, depth: number): void => {
+    if (depth > 16 || out.length > 10_000) return;
+    if (value instanceof PDFDict) {
+      out.push(value);
+      for (const [, child] of value.entries()) visit(child, depth + 1);
+    } else if (value instanceof PDFArray) {
+      for (const child of value.asArray()) visit(child, depth + 1);
+    }
+  };
+  visit(root, 0);
+  return out;
+}
+
 /** Niveau 5 : contenus actifs, pièces jointes, annotations, métadonnées, données internes. */
 async function checkSecurity(
   bytes: Buffer,
@@ -280,9 +296,10 @@ async function checkSecurity(
     }
   };
   for (const [ref, object] of pdf.context.enumerateIndirectObjects()) {
-    const dict =
+    const top =
       object instanceof PDFDict ? object : object instanceof PDFRawStream ? object.dict : null;
-    if (dict) {
+    // Dictionnaires directs imbriqués compris (arbre /Names, actions, /EF…).
+    for (const dict of top ? nestedDictionaries(top) : []) {
       for (const key of FORBIDDEN_KEYS) {
         const value = dict.get(PDFName.of(key));
         if (value === undefined) continue;
@@ -299,12 +316,20 @@ async function checkSecurity(
           message: `Clé interdite /${key} (objet ${String(ref.objectNumber)}).`,
         });
       }
-      const subtype = dict.get(PDFName.of('Subtype'));
-      if (
-        subtype instanceof PDFName &&
-        ['/JavaScript', '/EmbeddedFile', '/FileAttachment'].includes(subtype.asString())
-      )
-        findings.push({ code: 'SEC-024', message: `Objet interdit ${subtype.asString()}.` });
+      for (const key of ['Subtype', 'Type', 'S']) {
+        const kind = dict.get(PDFName.of(key));
+        if (!(kind instanceof PDFName)) continue;
+        const name = kind.asString();
+        if (['/EmbeddedFile', '/FileAttachment', '/Filespec'].includes(name))
+          findings.push({ code: 'SEC-024', message: `Objet interdit ${name}.` });
+        else if (name === '/JavaScript')
+          findings.push({ code: 'SEC-022', message: `Objet interdit ${name}.` });
+        else if (
+          ['/Launch', '/URI', '/SubmitForm', '/ImportData', '/GoToR', '/GoToE'].includes(name) &&
+          key === 'S'
+        )
+          findings.push({ code: 'SEC-023', message: `Action interdite ${name}.` });
+      }
     }
     if (object instanceof PDFRawStream) {
       const decoded = decodeStream(object);
