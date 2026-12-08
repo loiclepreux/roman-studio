@@ -1,52 +1,130 @@
-# {{POC_ID}} — Protocole expérimental
+# POC-14A — Protocole expérimental d’exportation PDF simple
 
 ## 1. Identification
 
-| Propriété            | Valeur             |
-| -------------------- | ------------------ |
-| Projet               | Roman Studio       |
-| Prototype            | {{POC_ID}}         |
-| Intitulé             | {{POC_TITLE}}      |
-| Version cible        | {{TARGET_VERSION}} |
-| Version du protocole | 1.0                |
-| Statut               | Brouillon          |
-| Date de création     | À renseigner       |
-| Date de validation   | À renseigner       |
-| Responsable          | À renseigner       |
+| Propriété                  | Valeur                                       |
+| -------------------------- | -------------------------------------------- |
+| Projet                     | Roman Studio                                 |
+| Prototype                  | POC-14A                                      |
+| Intitulé                   | Exportation PDF A5 simple, locale et validée |
+| Version cible              | V0.1                                         |
+| Version du protocole       | 1.0                                          |
+| Statut                     | Complété — en attente de réception           |
+| Date de création           | 06/12/2026                                   |
+| Date de complétion         | 08/12/2026                                   |
+| Lot                        | L02                                          |
+| Responsable                | Loïc Lepreux (auteur, décision de réception) |
+| Autorisation expérimentale | Oui — accordée par l’auteur le 08/12/2026    |
 
 ## 2. Objet du protocole
 
-Décrire l'objectif de l'expérimentation
-et la décision technique attendue.
+Le présent protocole définit les conditions d’évaluation du moteur
+d’exportation PDF de Roman Studio, profil PDF-A5-SIMPLE-V1.
+
+Le prototype doit démontrer qu’une révision RS-DOC déterminée peut
+être exportée en un PDF A5 lisible, fidèle au texte et à l’ordre de la
+source, sans contenu actif, sans transmission externe, publié de façon
+transactionnelle et contrôlé par un validateur indépendant du moteur de
+rendu.
+
+La décision technique attendue porte sur la chaîne retenue :
+modèle intermédiaire typé, HTML et CSS paginés, rendu Chromium isolé
+(Electron), réécriture des métadonnées (pdf-lib), validation
+indépendante (pdf.js et pdf-lib).
+
+La réception du prototype ne constitue pas une autorisation
+d’intégration automatique en production.
 
 ## 3. Problématique technique
 
-Décrire précisément le problème
-que le prototype doit permettre de résoudre.
+### 3.1. Problématique générale
+
+Un PDF fixe la mise en page : le texte n’y est plus une suite de
+paragraphes mais une suite de glyphes positionnés. Vérifier qu’aucun
+mot n’a été perdu, dupliqué, déplacé ou remplacé impose de reconstruire
+le texte depuis le PDF lui-même, sans faire confiance au générateur.
+
+### 3.2. Difficultés techniques principales
+
+- Rendu typographique fiable (A5, marges, pagination, veuves et orphelines).
+- Conservation exacte des caractères Unicode, y compris hors BMP et bidirectionnels.
+- Incorporation de polices sous licence compatible, glyphes manquants déclarés.
+- Isolation complète du moteur de rendu (réseau, Node.js, navigation, IPC).
+- Reconstruction indépendante du texte et de l’ordre depuis le PDF.
+- Détection des PDF invalides, altérés, actifs ou confidentiels.
+- Publication sans écrasement non autorisé ni perte du fichier préexistant.
+- Récupération après interruption brutale à chaque étape.
+- Respect des seuils de durée jusqu’à 250 000 mots.
+
+### 3.3. Risques principaux
+
+| Risque                                  | Conséquence                         |
+| --------------------------------------- | ----------------------------------- |
+| Texte perdu ou dupliqué à la pagination | Manuscrit altéré sans avertissement |
+| Glyphe absent de la police              | Caractère invisible ou remplacé     |
+| Requête réseau depuis le rendu          | Transmission externe de contenu     |
+| Contenu actif dans le PDF               | Exécution de code chez le lecteur   |
+| Métadonnée interne exportée             | Fuite d’identifiants ou de chemins  |
+| Validation dépendante du générateur     | Erreur non détectée                 |
+| Écrasement non autorisé                 | Perte du fichier de destination     |
+| Interruption de publication             | État de destination incohérent      |
+
+### 3.4. Principe de résolution
+
+Le prototype sépare la lecture de la source figée, l’analyse de
+compatibilité et sa confirmation, la construction du HTML, le rendu
+isolé, la réécriture des métadonnées, la validation indépendante dans
+un processus léger distinct (worker) et la publication contrôlée.
+
+Une génération réussie ne constitue pas à elle seule une preuve de
+conformité documentaire.
 
 ## 4. Références documentaires
 
-| Document                | Version      | Référence    |
-| ----------------------- | ------------ | ------------ |
-| Cahier des charges      | À renseigner | À renseigner |
-| Plan de pilotage        | À renseigner | À renseigner |
-| Matrice de pilotage     | À renseigner | À renseigner |
-| Décision architecturale | À renseigner | À renseigner |
+| Référence | Document                                            |
+| --------- | --------------------------------------------------- |
+| REF-001   | Cahier des charges Roman Studio V5.0                |
+| REF-002   | Plan de pilotage V0.3                               |
+| REF-003   | Matrice de pilotage V0.3 revue                      |
+| REF-004   | Conventions documentaires des prototypes            |
+| REF-005   | Règles communes de validation EXP-001 à EXP-024     |
+| REF-006   | Périmètre fonctionnel POC-14A (docs/scope.md)       |
+| REF-007   | Critères de validation POC-14A (docs/criteria.md)   |
+| REF-008   | Protocole et résultats POC-01B (modules réutilisés) |
 
 ## 5. Exigences concernées
 
-| Identifiant  | Description  | Criticité    | Critère associé |
-| ------------ | ------------ | ------------ | --------------- |
-| À renseigner | À renseigner | À renseigner | À renseigner    |
+Les 174 fonctionnalités de docs/scope.md sont rattachées aux 153
+critères de docs/criteria.md :
+
+| Section des critères | Domaine                                     | Critères            | Fonctionnalités (scope.md) | Criticité   |
+| -------------------- | ------------------------------------------- | ------------------- | -------------------------- | ----------- |
+| 15.1                 | Critères fonctionnels                       | CRIT-001 à CRIT-060 | EXP-PDF-001 à EXP-PDF-116  | Obligatoire |
+| 15.2                 | Critères typographiques et graphiques       | CRIT-061 à CRIT-092 | EXP-PDF-037 à EXP-PDF-094  | Obligatoire |
+| 15.3                 | Critères de pagination et de conformité PDF | CRIT-093 à CRIT-128 | EXP-PDF-047 à EXP-PDF-128  | Obligatoire |
+| 15.4                 | Critères d’intégrité et de publication      | CRIT-129 à CRIT-138 | EXP-PDF-129 à EXP-PDF-138  | Obligatoire |
+| 15.5                 | Critères de sécurité et de confidentialité  | CRIT-139 à CRIT-142 | EXP-PDF-139 à EXP-PDF-142  | Obligatoire |
+| 15.6                 | Critères de robustesse et de récupération   | CRIT-143 à CRIT-150 | scope.md § 3.17, 3.18      | Obligatoire |
+| 15.7                 | Critères de performance                     | CRIT-151 à CRIT-153 | scope.md § 3.17, 3.18      | Obligatoire |
+| § 7                  | Seuils fondamentaux                         | BASE-001 à BASE-013 | Tous                       | Bloquante   |
+
+La correspondance détaillée critère ↔ variante ↔ essai est tenue dans
+docs/traceability.md, produite mécaniquement depuis les critères et les
+essais.
 
 ## 6. Hypothèses expérimentales
 
-| Identifiant | Hypothèse    | Méthode de vérification |
-| ----------- | ------------ | ----------------------- |
-| H-001       | À renseigner | À renseigner            |
+| Identifiant | Hypothèse                                                                                 | Méthode de vérification                                         |
+| ----------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| H-001       | Chromium (Electron 45) produit un PDF A5 fidèle depuis un HTML paginé par CSS             | NAT-001 à NAT-010, familles TXT, UNI, STY, PAG, TBL, IMG        |
+| H-002       | Le texte et l’ordre peuvent être reconstruits indépendamment depuis les glyphes du PDF    | Oracle expected.ts, règles T1 à T7, mutations PDF-013 à PDF-016 |
+| H-003       | Le rendu peut être isolé sans réseau, sans Node.js, sans JavaScript et sans IPC           | Famille SEC, HTML hostile écrit à la main                       |
+| H-004       | Noto Serif (OFL) couvre le texte français ; les autres glyphes sont déclarés avant export | Famille FNT, NAT-004, NAT-010                                   |
+| H-005       | Le cycle de vie et la récupération de POC-01B s’appliquent tels quels au PDF              | Familles TRX, INT, ERR, CONC                                    |
+| H-006       | 250 000 mots sont exportés et validés en moins de 90 s sur le poste de référence          | PERF-001 à PERF-006 (scripts/benchmark.ts)                      |
+| H-007       | Un lecteur PDF indépendant ouvre et rend toutes les pages                                 | EXP-PDF-127 : scripts/reader-check.ps1 (Windows.Data.Pdf)       |
 
-Chaque hypothèse doit pouvoir être vérifiée
-ou invalidée par une expérimentation.
+Chaque hypothèse peut être vérifiée ou invalidée par les essais cités.
 
 ## 7. Périmètre inclus
 
@@ -345,43 +423,59 @@ réparties dans 18 domaines.
 
 ## 10. Prérequis techniques
 
-| Prérequis    | Version ou condition | Statut      |
-| ------------ | -------------------- | ----------- |
-| À renseigner | À renseigner         | Non vérifié |
+| Prérequis                                   | Version ou condition                           | Statut                                 |
+| ------------------------------------------- | ---------------------------------------------- | -------------------------------------- |
+| Node.js                                     | 22.23.5 (TypeScript par suppression des types) | Vérifié                                |
+| Electron (Chromium isolé, rendu)            | 45.6.1, binaire installé (allowBuilds)         | Vérifié (Linux) ; à vérifier (Windows) |
+| pdfjs-dist (extraction, rendu de contrôle)  | 5.6.205                                        | Vérifié                                |
+| pdf-lib (métadonnées, structure)            | 1.17.1                                         | Vérifié                                |
+| fontkit (inspection des polices)            | 2.0.4                                          | Vérifié                                |
+| @napi-rs/canvas (rendu de contrôle, corpus) | 0.1.80                                         | Vérifié                                |
+| @fontsource/noto-serif (OFL)                | 5.3.1                                          | Vérifié                                |
+| zod                                         | 4.6.7                                          | Vérifié                                |
+| Fenêtre non administrateur                  | Exécution sans élévation                       | À vérifier (Windows)                   |
 
-Aucune expérimentation ne doit commencer
-si un prérequis obligatoire manque.
+Aucune expérimentation ne doit commencer si un prérequis obligatoire manque.
+
+Écarts approuvés le 08/12/2026 : pas de Sharp (PNG et JPEG seulement,
+autres formats déclarés) ; qpdf remplacé par les contrôles pdf.js et
+pdf-lib (table de références, objets, flux, arbre de pages) ; pas de
+Playwright (rendu de contrôle par pdf.js) ; glyphes absents de Noto Serif
+rendus par une police de secours déclarée.
 
 ## 11. Dépendances entre prototypes
 
-| Prototype    | Résultat nécessaire | Statut      |
-| ------------ | ------------------- | ----------- |
-| À renseigner | À renseigner        | Non vérifié |
-
-Préciser explicitement si aucune dépendance
-n'est nécessaire.
+| Prototype | Résultat nécessaire                                                        | Statut            |
+| --------- | -------------------------------------------------------------------------- | ----------------- |
+| POC-03A   | Révisions immuables, blocs RS-DOC, lecture cohérente                       | Reçu              |
+| POC-05    | Espace de travail, système de fichiers injectable (pannes simulées)        | Reçu              |
+| POC-01A   | Annexe D14 (tableaux, illustrations, notes), générateurs de corpus         | Reçu              |
+| POC-01B   | Source figée, cycle de vie, journal, récupération (indépendants du format) | Reçu (08/12/2026) |
 
 ## 12. Environnement matériel
 
-| Élément           | Caractéristique |
-| ----------------- | --------------- |
-| Processeur        | À renseigner    |
-| Mémoire vive      | À renseigner    |
-| Carte graphique   | À renseigner    |
-| Type de stockage  | À renseigner    |
-| Espace disponible | À renseigner    |
+| Élément           | Poste de référence (Windows) | Environnement de développement |
+| ----------------- | ---------------------------- | ------------------------------ |
+| Processeur        | 12 cœurs logiques            | 2 cœurs (conteneur Linux)      |
+| Mémoire vive      | relevée par le banc          | 7,8 Gio                        |
+| Carte graphique   | non utilisée (--disable-gpu) | non utilisée                   |
+| Type de stockage  | SSD local                    | disque virtuel                 |
+| Espace disponible | ≥ 2 Gio pour les campagnes   | ≥ 2 Gio                        |
+
+Les mesures probantes sont celles du poste de référence ; les mesures
+de l’environnement de développement sont indicatives.
 
 ## 13. Environnement logiciel
 
-| Élément                | Version      |
-| ---------------------- | ------------ |
-| Système d'exploitation | À renseigner |
-| Architecture           | À renseigner |
-| Node.js                | À renseigner |
-| pnpm                   | À renseigner |
-| TypeScript             | À renseigner |
-| Vitest                 | À renseigner |
-| Autres outils          | À renseigner |
+| Élément                | Version                                                                  |
+| ---------------------- | ------------------------------------------------------------------------ |
+| Système d'exploitation | Windows, version relevée par le banc (référence) ; Linux (développement) |
+| Architecture           | x64                                                                      |
+| Node.js                | 22.23.5                                                                  |
+| pnpm                   | 11.11                                                                    |
+| TypeScript             | 6.0.3                                                                    |
+| Vitest                 | 5.1.2                                                                    |
+| Autres outils          | Electron 45.6.1, pdfjs-dist 5.6.205, pdf-lib 1.17.1                      |
 
 ## 14. Technologies évaluées
 
@@ -1628,25 +1722,36 @@ retournees par le moteur.
 
 ### 19.4. Regles de comparaison textuelle
 
-- Conserver les caracteres significatifs.
-- Conserver les espaces insecables.
-- Conserver les retours explicites.
-- Distinguer les retours de mise en page.
-- Distinguer le texte principal des en-tetes et pieds de page.
-- Distinguer les marqueurs generes du texte source.
-- Conserver les paragraphes vides significatifs.
-- Ne pas supprimer arbitrairement les espaces.
-- Ne pas remplacer arbitrairement les caracteres Unicode.
-- Ne pas masquer une omission par une normalisation.
+Principes (inchangés) : conserver les caractères significatifs, les
+espaces insécables, les retours explicites et les paragraphes vides ;
+distinguer retours de mise en page, en-têtes et pieds, marqueurs
+générés et texte source ; ne masquer aucune omission par une
+normalisation. Une ambiguïté non résolue ne constitue pas un succès.
 
-Les transformations de comparaison autorisees
-doivent etre documentees, justifiees et testees.
+Transformations de comparaison autorisées (validate.ts, expected.ts),
+chacune éprouvée par des essais positifs et négatifs :
 
-Les informations non reconstructibles avec certitude
-depuis le PDF doivent faire l objet de controles
-structurels, geometriques ou visuels complementaires.
+| Règle | Transformation                                                                                                                    | Justification                                     | Essais                     |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------- |
+| T1    | Ligatures U+FB00 à U+FB06 décomposées des deux côtés                                                                              | Une police peut produire une ligature d’un glyphe | UNI-007, NAT-004           |
+| T2    | Normalisation NFC ; caractère précomposé rendu en base + diacritiques accepté                                                     | Forme canonique identique                         | UNI-012 à UNI-014          |
+| T3    | Espace insécable, fine, U+202F ↔ espace ; U+2011 ↔ U+2010 ou « - » ; espace rendue par déplacement ou étirée par la justification | Glyphe d’espace ou simple avance selon le moteur  | TXT-009 à TXT-011, UNI-011 |
+| T4    | Retours de mise en page ignorés ; une espace attendue peut être absorbée en fin de ligne                                          | Coupure de ligne propre au rendu                  | TXT-022, PAG-001           |
+| T5    | Tabulation ↔ écart sans glyphe d’au moins 0,2 em ; tabulation en fin de ligne absorbée                                            | La tabulation est une avance                      | TXT-012                    |
+| T6    | Texte de droite à gauche comparé par segment visuel inversé, niveaux résolus par l’oracle (UAX 9 simplifié)                       | Ordre visuel ≠ ordre logique                      | UNI-018, NAT-004, NAT-010  |
+| T7    | Formes de présentation arabes normalisées NFKC                                                                                    | Formes contextuelles du rendu                     | UNI-018                    |
 
-Une ambiguite non resolue ne constitue pas un succes.
+Contrôles complémentaires (ce que le texte seul ne prouve pas) :
+
+- Retours explicites consécutifs : lignes vides déduites de l’interligne.
+- Marques : graisse et italique par le nom de police, soulignement,
+  rature et surlignage par les filets dessinés (STY).
+- Géométrie G1 : étendue d’encre = avance − 0,75 pt, plus TOL-003
+  (0,25 mm) ; zone imprimable, découpe, superposition de glyphes.
+- Rendu visuel : page rendue par pdf.js (échelle 0,5) ; encre hors
+  marges, page à contenu sans encre.
+- Classification des écarts : duplication (PDF-014), ordre (PDF-015),
+  absence (PDF-013), correspondance Unicode (PDF-016).
 
 ### 19.5. Validation des oracles
 
@@ -1685,14 +1790,11 @@ par une moyenne ou un score global.
 
 ### 19.7. Etat documentaire
 
-- Oracles definis : 20.
-- Oracles implementes : 0.
-- Oracles executes : 0.
-- Resultats experimentaux acquis : 0.
-- Autorisation experimentale : non.
-
-Les tolerances numeriques et les regles detaillees
-de reconstruction textuelle restent a finaliser.
+- Oracles définis : 20.
+- Oracles implémentés : 20 (validate.ts, expected.ts, extract.ts, pages.ts, essais).
+- Oracles exécutés : 20 (campagne Linux du 08/12/2026 ; campagne Windows à exécuter).
+- Tolérances numériques et règles T1 à T7, G1 : finalisées (§ 19.4).
+- Autorisation expérimentale : oui (08/12/2026).
 
 ### 19.8. Invariants complémentaires
 
@@ -2183,241 +2285,186 @@ de la seule présence de ces prescriptions.
 
 ## 21. Critères de validation
 
-| Identifiant | Description  | Seuil attendu | Méthode      | Obligatoire |
-| ----------- | ------------ | ------------- | ------------ | ----------- |
-| CRIT-001    | À renseigner | À renseigner  | À renseigner | Oui         |
+Les 153 critères individuels (CRIT-001 à CRIT-153) et les seuils
+fondamentaux BASE-001 à BASE-013 sont définis dans docs/criteria.md.
+Chaque critère obligatoire dispose d’un seuil mesurable ; les seuils de
+performance ont été approuvés par l’auteur le 08/12/2026 :
 
-Chaque critère obligatoire doit disposer
-d'un seuil mesurable avant exécution.
-
-Un seuil non renseigné interdit
-la validation du critère concerné.
+| Palier     |    Mots | Seuil (préparation → publication validée) |
+| ---------- | ------: | ----------------------------------------: |
+| PERF-001   |   1 000 |                                       2 s |
+| PERF-002   |  10 000 |                                       5 s |
+| PERF-003   |  25 000 |                                      10 s |
+| PERF-004   |  50 000 |                                      15 s |
+| PERF-005   | 100 000 |                                      30 s |
+| PERF-006   | 250 000 |                                      90 s |
+| Annulation | 250 000 |                                       2 s |
 
 ## 22. Inventaire des essais
 
-| Identifiant | Type         | Objectif     | Critère associé |
-| ----------- | ------------ | ------------ | --------------- |
-| TEST-001    | À renseigner | À renseigner | CRIT-001        |
+Les essais sont automatisés (Vitest) et regroupés par famille ;
+docs/tests.md en donne l’inventaire, docs/traceability.md la
+correspondance avec les critères. Les 338 variantes du § 17.5 sont
+toutes couvertes par au moins un essai.
 
-Les identifiants doivent être uniques
-dans le périmètre du prototype.
+| Fichier                                                   | Familles                           |
+| --------------------------------------------------------- | ---------------------------------- |
+| native.test.ts                                            | NAT-001 à NAT-008                  |
+| text, unicode, style                                      | TXT, UNI, STY                      |
+| pagination, fonts, tables                                 | PAG, FNT, TBL                      |
+| lists                                                     | CRIT-037 à CRIT-039                |
+| images, metadata, compat                                  | IMG, MET, CMP                      |
+| sources, pdfMutations                                     | RSD, PDF                           |
+| paths, security, confidentiality, limits                  | PATH, SEC, CONF, LIM               |
+| transactions, interruptions, errors, concurrency, service | TRX, INT, ERR, CONC                |
+| scripts/benchmark.ts                                      | PERF, NAT-009, NAT-010, annulation |
+| scripts/reader-check.ps1                                  | EXP-PDF-127 (lecteur externe)      |
 
 ## 23. Essais positifs
 
-Pour chaque essai, renseigner :
-
-- Identifiant.
-- Objectif.
-- Prérequis.
-- Données utilisées.
-- État initial.
-- Procédure.
-- Résultat attendu.
-- Critère associé.
-- Preuve attendue.
+Exportations conformes : manuscrits NAT, variantes valides TXT, UNI,
+STY, PAG, FNT, TBL, IMG, MET, CMP, listes, chemins valides. Pour chacune :
+document fictif construit par le générateur, exportation, validation
+indépendante sans aucun écart, contrôle ciblé (géométrie, marqueurs,
+métadonnées, texte extrait). Preuve : résultat de l’essai et, pour les
+campagnes, fixtures/evidence/.
 
 ## 24. Essais négatifs
 
-Définir les comportements attendus
-en présence de données invalides
-ou de conditions anormales.
-
-Étudier lorsque cela est pertinent :
-
-- Entrées invalides.
-- Données manquantes.
-- Formats incorrects.
-- Valeurs hors limites.
-- Opérations interdites.
-- Fichiers corrompus.
-- Erreurs de dépendances.
+- Sources invalides (RSD) : rejet avant analyse, journal FAILED.
+- Caractères interdits, glyphes sans substitution : exportation bloquée.
+- Ressources absentes, corrompues, trompeuses, hors espace : omises et déclarées.
+- Polices restreintes, tronquées, invalides : refusées.
+- PDF altérés (PDF-001 à PDF-020), contenus actifs (SEC-022 à 024),
+  métadonnées interdites, fuites (CONF) : rejetés par le validateur.
+- Destinations interdites (PATH) : refusées sans aucune écriture.
 
 ## 25. Essais aux limites
 
-Définir les essais portant sur :
-
-- Les valeurs minimales.
-- Les valeurs maximales.
-- Les contenus vides.
-- Les volumes importants.
-- Les caractères particuliers.
-- Les situations inhabituelles.
-
-Les cas non applicables doivent être justifiés.
+MAX-001 à MAX-010 essayés juste sous, à et au-dessus de la borne
+(LIM-001 à LIM-030). Comptes, profondeur et pixels à leur valeur réelle ;
+volumes et nombre de pages par une limite fixée à la taille exacte de
+l’objet produit (même code de comparaison), valeurs de production
+vérifiées. Contenus vides, paragraphes et chapitres vides, mots très
+longs, tableaux trop larges ou trop hauts : TXT, PAG, TBL.
 
 ## 26. Essais de performance
 
-| Mesure       | Unité        | Seuil        | Répétitions  |
-| ------------ | ------------ | ------------ | ------------ |
-| À renseigner | À renseigner | À renseigner | À renseigner |
+| Mesure                            | Unité      | Seuil | Répétitions             |
+| --------------------------------- | ---------- | ----- | ----------------------- |
+| Préparation → publication validée | seconde    | § 21  | 10 à froid + 10 à chaud |
+| Annulation pendant le rendu       | seconde    | 2     | 10                      |
+| Annulation pendant la validation  | seconde    | 2     | 10                      |
+| Fidélité NAT-009 et NAT-010       | conformité | 100 % | 1 par campagne          |
 
-Préciser les conditions de mesure,
-les outils utilisés et les phases
-d'échauffement éventuelles.
-
-Conserver les mesures individuelles
-et les résultats agrégés.
-
-Les seuils doivent provenir du référentiel
-ou d'une décision technique documentée.
+Horloge monotone (performance.now), hors attente humaine ; mesure à
+froid dans un processus Node.js neuf. Mesures individuelles et agrégées
+conservées dans fixtures/evidence/perf-protocole-<plateforme>.json.
+Poste de référence : Windows, 12 cœurs (§ 12).
 
 ## 27. Essais de robustesse
 
-Définir les essais permettant
-d'évaluer la résistance aux erreurs.
-
-Selon le périmètre du prototype :
-
-- Fermeture brutale.
-- Interruption d'une opération.
-- Ressources indisponibles.
-- Espace disque insuffisant.
-- Opérations répétées.
-- Échecs partiels.
-
-Les simulations doivent être isolées
-des données et ressources personnelles.
+Fermeture brutale à douze points (INT), erreurs injectées par un
+système de fichiers défaillant ou des pannes simulées (ERR : lecture,
+écriture, espace disque, verrou, Chromium, validateur, publication,
+nettoyage), modifications concurrentes (CONC) ; dix répétitions par
+variante. Les simulations opèrent dans des dossiers temporaires isolés.
 
 ## 28. Essais de sécurité
 
-Définir les contrôles applicables :
+Validation des entrées (RSD, chemins), échappement HTML et CSS,
+moteur de rendu isolé (JavaScript désactivé, requêtes annulées et
+comptées, navigation et fenêtres refusées, tâche de rendu validée,
+ni Node.js ni IPC), PDF sans contenu actif, aucune transmission externe
+(garde réseau du validateur), fichiers temporaires dans un dossier
+privé supprimé après usage, destinations dans le périmètre autorisé.
 
-- Validation des entrées.
-- Protection des fichiers.
-- Isolation des données.
-- Absence de transmission non autorisée.
-- Gestion des erreurs.
-- Gestion des fichiers temporaires.
-- Respect du périmètre d'exécution.
+Aucune transmission de contenu expérimental vers un service externe,
+y compris pour les données fictives. L’installation des dépendances
+reste distincte de l’exécution des prototypes.
 
-Aucune transmission de contenu expérimental
-vers un service externe n'est autorisée.
+## 29. Procédure d’exécution
 
-Cette interdiction concerne également
-les données fictives et synthétiques.
+Depuis la racine du dépôt, fenêtre non administrateur :
 
-Aucun protocole expérimental ne peut
-déroger aux conventions générales.
+1. `pnpm install` (télécharge le binaire Electron ; sinon
+   `node node_modules/electron/install.js` dans le prototype).
+2. `pnpm run check` — fichiers sensibles, format, analyse statique,
+   typage, tous les essais (POC14A_REPETITIONS=10 par défaut).
+3. `pnpm --filter @roman-studio/poc-14a-pdf-export bench` — PERF.
+4. `pnpm --filter @roman-studio/poc-14a-pdf-export pdf:outputs` puis
+   `powershell.exe -ExecutionPolicy Bypass -File prototypes/poc-14a-pdf-export/scripts/reader-check.ps1`
+   — lecteur externe (Windows).
+5. Contrôle visuel manuel facultatif : ouvrir trois PDF de
+   fixtures/generated/sorties/ dans le lecteur habituel.
 
-L'installation des dépendances reste
-distincte de l'exécution des prototypes.
-
-## 29. Procédure d'exécution
-
-Décrire les commandes et actions
-dans leur ordre exact.
-
-Chaque opération doit être reproductible.
-
-Identifier les actions automatisées
-et les actions manuelles.
+Étapes 2 à 4 automatisées ; étape 5 manuelle.
 
 ## 30. Collecte des preuves
 
-Pour chaque essai, conserver
-les preuves pertinentes :
+- Résultats des essais (sortie Vitest, version du code = commit).
+- fixtures/evidence/perf-*.json : durées, pages, mémoire.
+- fixtures/evidence/lecteur-externe.json : pages lues et rendues.
+- fixtures/generated/sorties/manifeste.json : pages, empreintes, validité.
 
-- Identifiant de l'essai.
-- Date et heure.
-- Version du code.
-- Version du protocole.
-- Version du corpus.
-- Commandes exécutées.
-- Résultat obtenu.
-- Journaux expurgés.
-- Captures fictives si nécessaire.
-- Mesures et empreintes utiles.
+Les preuves ne contiennent aucun texte de manuscrit (comptages, durées,
+empreintes) ; corpus, PDF et preuves sont exclus de Git (CONF-012 à 014).
 
-Aucune preuve ne doit contenir
-de donnée personnelle ou confidentielle.
+## 31. Conditions d’arrêt
 
-## 31. Conditions d'arrêt
-
-Suspendre l'expérimentation en cas de :
-
-- Risque de perte de données.
-- Violation de confidentialité.
-- Prérequis obligatoire absent.
-- Environnement non conforme.
-- Critère obligatoire non défini.
-- Comportement destructif non maîtrisé.
-- Anomalie bloquante.
-
-Documenter la cause de l'arrêt
-avant toute reprise.
+Suspendre l’expérimentation en cas de risque de perte de données,
+violation de confidentialité, prérequis absent, environnement non
+conforme, critère obligatoire non défini, comportement destructif non
+maîtrisé ou anomalie bloquante. Documenter la cause avant toute reprise.
 
 ## 32. Gestion des anomalies
 
-Chaque anomalie doit être enregistrée
-dans le document docs/anomalies.md.
-
-Les résultats négatifs doivent être conservés.
-
-Toute correction doit être suivie
-des essais de régression nécessaires.
+Les anomalies sont consignées dans docs/results.md (section anomalies) ;
+les résultats négatifs sont conservés ; toute correction est suivie de
+la réexécution des familles concernées.
 
 ## 33. Modification du protocole
 
-Le protocole doit être validé
-avant l'exécution des essais.
-
-Toute modification ultérieure doit :
-
-- Être justifiée.
-- Être datée.
-- Être versionnée.
-- Identifier les critères concernés.
-- Conserver les résultats antérieurs.
-- Identifier les essais à recommencer.
-- Faire l'objet d'une nouvelle validation.
-
-Il est interdit d'abaisser silencieusement
-un seuil pour transformer un échec
-en réussite.
+Toute modification ultérieure est justifiée, datée, versionnée,
+identifie les critères et essais concernés et fait l’objet d’une
+nouvelle validation. Il est interdit d’abaisser silencieusement un seuil
+pour transformer un échec en réussite.
 
 ## 34. Conditions de réception
 
-Le prototype peut être validé lorsque :
+Le prototype peut être reçu lorsque : prérequis satisfaits ; essais
+obligatoires exécutés sur le poste de référence Windows ; critères
+obligatoires satisfaits ; preuves disponibles ; anomalies bloquantes
+résolues ; limitations et écarts documentés (docs/results.md) ;
+décision technique formalisée dans la matrice de pilotage et
+approuvée explicitement par l’auteur.
 
-- Les prérequis obligatoires sont satisfaits.
-- Les essais obligatoires sont exécutés.
-- Les critères obligatoires sont satisfaits.
-- Les preuves sont disponibles.
-- Les anomalies bloquantes sont résolues.
-- Les limitations sont documentées.
-- La décision technique est formalisée.
-
-Un essai non exécuté ne constitue pas
-un essai réussi.
-
-Un essai non applicable doit être justifié.
+Un essai non exécuté ne constitue pas un essai réussi.
 
 ## 35. Historique du protocole
 
-| Version | Date         | Modification      | Validation |
-| ------- | ------------ | ----------------- | ---------- |
-| 1.0     | À renseigner | Création initiale | En attente |
+| Version | Date       | Modification                                                                                            | Validation          |
+| ------- | ---------- | ------------------------------------------------------------------------------------------------------- | ------------------- |
+| 0.x     | 06/12/2026 | Construction du périmètre, des corpus, variantes, oracles et prérequis                                  | Auteur              |
+| 1.0     | 08/12/2026 | Sections 1 à 6 et 21 à 36, règles T1 à T7 et G1, seuils de performance, dépendances et écarts approuvés | Auteur (08/12/2026) |
 
 ## 36. Approbation avant expérimentation
 
-| Contrôle                    | Statut      |
-| --------------------------- | ----------- |
-| Périmètre défini            | Non vérifié |
-| Exigences identifiées       | Non vérifié |
-| Prérequis vérifiés          | Non vérifié |
-| Corpus défini               | Non vérifié |
-| Critères mesurables         | Non vérifié |
-| Essais définis              | Non vérifié |
-| Conditions d'arrêt définies | Non vérifié |
-| Protocole approuvé          | Non         |
+| Contrôle                    | Statut  |
+| --------------------------- | ------- |
+| Périmètre défini            | Vérifié |
+| Exigences identifiées       | Vérifié |
+| Prérequis vérifiés          | Vérifié |
+| Corpus défini               | Vérifié |
+| Critères mesurables         | Vérifié |
+| Essais définis              | Vérifié |
+| Conditions d’arrêt définies | Vérifié |
+| Protocole approuvé          | Oui     |
 
-Date d'approbation : à renseigner.
+Date d’approbation : 08/12/2026 (approbation des propositions et
+autorisation d’exécuter les essais, données par l’auteur).
 
-Responsable de l'approbation : à renseigner.
-
-Aucune validation expérimentale
-ne peut être déclarée sur la seule base
-de ce modèle documentaire.
+Responsable de l’approbation : Loïc Lepreux.
 
 ---
 

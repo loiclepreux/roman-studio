@@ -3016,11 +3016,230 @@ Le groupe S02 reste à intégrer.
 
 ### 15.6. Critères de robustesse et de récupération
 
-À rédiger en A.06.07.
+Rédigés en A.06.07 (08/12/2026), avec l’autorisation des essais.
+
+##### R01 — Publication transactionnelle
+
+#### CRIT-143 — Publication conforme à l’autorisation
+
+- Identifiant : CRIT-143
+- Intitulé : Publication conforme à l’autorisation
+- Domaine : R01 — Publication transactionnelle
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-029, CORPUS-030, CORPUS-031, CORPUS-032, CORPUS-033
+- Variantes : TRX-001, TRX-002, TRX-003, TRX-004, TRX-012
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-017
+- Méthode : Exporter vers une destination absente, puis vers une destination existante avec remplacement autorisé, refusé ou non demandé. Comparer l’état du dossier de destination, les empreintes et le journal avant et après.
+- Résultat attendu : Création sans autorisation particulière ; remplacement uniquement s’il est explicitement autorisé ; refus sans aucune écriture ; nettoyage complet après publication.
+- Seuil : 100 % des publications conformes à l’autorisation ; zéro écrasement non autorisé (BASE-007) ; zéro fichier temporaire résiduel.
+- Tolérance : Aucune.
+- Répétitions : Dix exécutions par variante, une sur deux avec destination préexistante lorsque la variante s’y prête.
+- Preuves : Inventaires du dossier de destination, empreintes, journaux d’exportation. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+#### CRIT-144 — Annulation avant publication
+
+- Identifiant : CRIT-144
+- Intitulé : Annulation avant publication
+- Domaine : R01 — Publication transactionnelle
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-029, CORPUS-030, CORPUS-031, CORPUS-032, CORPUS-033
+- Variantes : TRX-005, TRX-006, CONC-009
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-017, ORA-020
+- Méthode : Demander l’annulation pendant la conversion, le rendu et la validation, isolément puis parmi plusieurs exportations simultanées.
+- Résultat attendu : L’exportation annulée se termine à l’état CANCELLED ; aucun fichier publié ni temporaire ; le fichier préexistant est intact ; les autres exportations aboutissent.
+- Seuil : 100 % des annulations effectives hors phase critique ; zéro publication après annulation.
+- Tolérance : Aucune.
+- Répétitions : Dix exécutions par variante, une sur deux avec destination préexistante lorsque la variante s’y prête.
+- Preuves : Journaux, inventaires, empreintes du fichier préexistant. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+#### CRIT-145 — Refus de publication d’un PDF non validé ou altéré
+
+- Identifiant : CRIT-145
+- Intitulé : Refus de publication d’un PDF non validé ou altéré
+- Domaine : R01 — Publication transactionnelle
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-029, CORPUS-030, CORPUS-031, CORPUS-032, CORPUS-033
+- Variantes : TRX-007, TRX-010, TRX-011
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-014, ORA-017
+- Méthode : Provoquer un refus du validateur, un échec du renommage final et une altération du fichier temporaire puis du fichier publié.
+- Résultat attendu : Aucun PDF invalide ne reste publié ; le fichier d’origine est rétabli ; l’échec est explicite.
+- Seuil : Zéro publication de PDF invalide (BASE-008) ; 100 % des fichiers d’origine rétablis.
+- Tolérance : Aucune.
+- Répétitions : Dix exécutions par variante, une sur deux avec destination préexistante lorsque la variante s’y prête.
+- Preuves : Empreintes temporaire, publiée et finale ; journaux. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+#### CRIT-146 — Protection contre les modifications concurrentes de la destination
+
+- Identifiant : CRIT-146
+- Intitulé : Protection contre les modifications concurrentes de la destination
+- Domaine : R01 — Publication transactionnelle
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-029, CORPUS-030, CORPUS-031, CORPUS-032, CORPUS-033
+- Variantes : TRX-008, TRX-009, CONC-006, CONC-007, CONC-008
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-017
+- Méthode : Créer, modifier ou supprimer la destination par un tiers après la confirmation, pendant la génération ou la validation.
+- Résultat attendu : L’exportation s’arrête avec DESTINATION_CHANGED ; la modification du tiers est conservée telle quelle.
+- Seuil : 100 % des modifications concurrentes détectées ; zéro écrasement d’un fichier modifié par un tiers.
+- Tolérance : Aucune.
+- Répétitions : Dix exécutions par variante, une sur deux avec destination préexistante lorsque la variante s’y prête.
+- Preuves : Empreintes de la destination avant, pendant et après ; journaux. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+##### R02 — Interruptions et récupération
+
+#### CRIT-147 — Récupération après interruption brutale
+
+- Identifiant : CRIT-147
+- Intitulé : Récupération après interruption brutale
+- Domaine : R02 — Interruptions et récupération
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-029, CORPUS-030, CORPUS-031, CORPUS-032, CORPUS-033
+- Variantes : INT-001, INT-002, INT-003, INT-004, INT-005, INT-006, INT-007, INT-008, INT-009, INT-010, INT-011, INT-012
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-020
+- Méthode : Arrêter brutalement le processus (code 137) à chacun des douze points, puis exécuter la récupération, y compris une récupération elle-même interrompue.
+- Résultat attendu : État final explicite (COMPLETED, FAILED ou attente de confirmation) ; publication achevée seulement si le fichier publié porte l’empreinte validée ; fichier préexistant jamais perdu ; aucun fichier temporaire, verrou ni dossier de travail résiduel ; nouvelle exportation possible.
+- Seuil : 100 % des interruptions récupérées ; zéro perte ; zéro publication invalide.
+- Tolérance : Aucune.
+- Répétitions : Dix exécutions par point, une sur deux avec destination préexistante.
+- Preuves : Codes de sortie, journaux, inventaires, empreintes. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+##### R03 — Erreurs techniques
+
+#### CRIT-148 — Détection et traitement des erreurs techniques
+
+- Identifiant : CRIT-148
+- Intitulé : Détection et traitement des erreurs techniques
+- Domaine : R03 — Erreurs techniques
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-029, CORPUS-030, CORPUS-031, CORPUS-032, CORPUS-033
+- Variantes : ERR-001, ERR-002, ERR-003, ERR-004, ERR-005, ERR-006, ERR-007, ERR-008, ERR-009, ERR-010, ERR-011, ERR-012
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-017, ORA-020
+- Méthode : Injecter chaque erreur (lecture, ressource, RS-DOC, HTML, Chromium, PDF brut, écriture temporaire, espace disque, verrou, validateur, publication, nettoyage) par un système de fichiers défaillant ou une panne simulée.
+- Résultat attendu : Code d’erreur explicite ; aucune réussite déclarée à tort ; fichier préexistant intact ; aucun résidu ; résidu de nettoyage signalé puis récupéré.
+- Seuil : 100 % des erreurs détectées et correctement qualifiées ; zéro réussite déclarée à tort.
+- Tolérance : Aucune.
+- Répétitions : Dix exécutions par variante, une sur deux avec destination préexistante lorsque la variante s’y prête.
+- Preuves : Codes d’erreur, journaux, inventaires. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+##### R04 — Concurrence
+
+#### CRIT-149 — Isolation des exportations simultanées
+
+- Identifiant : CRIT-149
+- Intitulé : Isolation des exportations simultanées
+- Domaine : R04 — Concurrence
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-029, CORPUS-030, CORPUS-031, CORPUS-032, CORPUS-033
+- Variantes : CONC-001, CONC-002, CONC-003, CONC-010
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-017
+- Méthode : Lancer deux ou trois exportations simultanées vers des destinations distinctes ou identiques, dont une en échec.
+- Résultat attendu : Destinations distinctes : toutes publiées et identiques en contenu ; même destination : une seule publication, l’autre refusée (verrou) ; échec isolé sans effet sur les autres.
+- Seuil : 100 % des exportations isolées ; zéro écrasement croisé.
+- Tolérance : Aucune.
+- Répétitions : Dix exécutions par variante.
+- Preuves : Inventaires, empreintes, textes extraits. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+#### CRIT-150 — Cohérence de la source pendant l’exportation
+
+- Identifiant : CRIT-150
+- Intitulé : Cohérence de la source pendant l’exportation
+- Domaine : R04 — Concurrence
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-029, CORPUS-030, CORPUS-031, CORPUS-032, CORPUS-033
+- Variantes : CONC-004, CONC-005, RSD-019
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-001, ORA-016
+- Méthode : Valider une nouvelle révision ou modifier une ressource avant et pendant l’exportation d’une révision figée.
+- Résultat attendu : Le PDF reproduit exclusivement la révision et les ressources analysées, ou l’exportation est refusée avant génération (SOURCE_CHANGED) ; aucune ressource modifiée par l’exportateur.
+- Seuil : Zéro mélange de révisions ou de ressources.
+- Tolérance : Aucune.
+- Répétitions : Dix exécutions par variante.
+- Preuves : Textes extraits, empreintes des ressources, révisions. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
 
 ### 15.7. Critères de performance
 
-À rédiger en A.06.08.
+Rédigés en A.06.08 (08/12/2026) ; seuils approuvés par l’auteur le 08/12/2026.
+
+##### Q01 — Durées d’exportation
+
+#### CRIT-151 — Durée de bout en bout par taille de manuscrit
+
+- Identifiant : CRIT-151
+- Intitulé : Durée de bout en bout par taille de manuscrit
+- Domaine : Q01 — Durées d’exportation
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-034
+- Variantes : PERF-001, PERF-002, PERF-003, PERF-004, PERF-005, PERF-006
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : —
+- Méthode : Mesurer avec une horloge monotone, de la préparation à la publication validée (analyse, HTML, rendu, métadonnées, validation indépendante, publication), hors attente humaine, sur le poste de référence Windows.
+- Résultat attendu : Toutes les mesures sous le seuil du palier.
+- Seuil : 1 000 / 10 000 / 25 000 / 50 000 / 100 000 / 250 000 mots : au plus 2 / 5 / 10 / 15 / 30 / 90 s pour chaque mesure (maximum, pas médiane), seuils approuvés le 08/12/2026.
+- Tolérance : Aucune ; une mesure au-delà du seuil rend le palier non conforme.
+- Répétitions : Dix mesures à froid (processus neuf) et dix à chaud par palier.
+- Preuves : fixtures/evidence/perf-protocole-win32.json (durées, pages, mémoire ; aucun texte). Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+#### CRIT-152 — Annulation en moins de deux secondes
+
+- Identifiant : CRIT-152
+- Intitulé : Annulation en moins de deux secondes
+- Domaine : Q01 — Durées d’exportation
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : CORPUS-033, CORPUS-034
+- Variantes : TRX-005, TRX-006
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-020
+- Méthode : Demander l’annulation d’une exportation de 250 000 mots pendant le rendu Chromium puis pendant la validation, et mesurer le délai jusqu’au retour à l’état CANCELLED.
+- Résultat attendu : Arrêt du rendu (processus Electron terminé) ou du validateur (worker terminé), nettoyage, état CANCELLED.
+- Seuil : Au plus 2 s pour chaque mesure.
+- Tolérance : Aucune.
+- Répétitions : Dix mesures par phase.
+- Preuves : fixtures/evidence/perf-protocole-win32.json. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
+
+#### CRIT-153 — Fidélité des grands manuscrits de référence
+
+- Identifiant : CRIT-153
+- Intitulé : Fidélité des grands manuscrits de référence
+- Domaine : Q01 — Durées d’exportation
+- Classification : O — Obligatoire
+- Fonctionnalités : voir scope.md (domaines publication, robustesse et performances)
+- Corpus : NAT-009, NAT-010
+- Variantes : PERF-005, PERF-006
+- Prérequis : prérequis généraux applicables (§ 20 du protocole).
+- Oracle : ORA-001 à ORA-015
+- Méthode : Exporter NAT-009 (100 000 mots) et NAT-010 (250 000 mots, composite : illustrations, tableaux, listes, Unicode, bidirectionnel) par le service complet.
+- Résultat attendu : PDF validé sans aucun écart ; nombre d’illustrations égal à l’oracle.
+- Seuil : 100 % de conformité.
+- Tolérance : Aucune.
+- Répétitions : Une exécution par manuscrit dans chaque campagne.
+- Preuves : fixtures/evidence/perf-protocole-win32.json. Preuves conservées localement ; aucune transmission de contenu expérimental.
+- État : Non évalué
 
 ## 16. Consolidation des critères
 
@@ -3045,23 +3264,24 @@ L’audit sémantique général reste prévu en A.09.
 | A.06.04 | Critères de pagination et de conformité PDF | À faire                                |
 | A.06.05 | Critères d’intégrité et de publication      | À faire                                |
 | A.06.06 | Critères de sécurité et de confidentialité  | À faire                                |
-| A.06.07 | Critères de robustesse et de récupération   | À faire                                |
-| A.06.08 | Critères de performance                     | À faire                                |
+| A.06.07 | Critères de robustesse et de récupération   | Intégré — contrôle documentaire requis |
+| A.06.08 | Critères de performance                     | Intégré — contrôle documentaire requis |
 | A.06.09 | Consolidation et intégration documentaire   | À faire                                |
 | A.06.10 | Audit et clôture de A.06                    | À faire                                |
 
 ## 19. Historique documentaire
 
-| Version | Date       | Modification                                                    |
-| ------- | ---------- | --------------------------------------------------------------- |
-| 0.1     | 06/12/2026 | Création du référentiel des critères et intégration de A.06.01. |
+| Version | Date       | Modification                                                           |
+| ------- | ---------- | ---------------------------------------------------------------------- |
+| 0.1     | 06/12/2026 | Création du référentiel des critères et intégration de A.06.01.        |
+| 0.2     | 08/12/2026 | Critères de robustesse (CRIT-143 à 150) et de performance (151 à 153). |
 
 ## 20. État de validation
 
 - Structure des critères : approuvée.
 - Organisation de A.06 : approuvée.
 - Règles communes : intégrées, contrôle requis.
-- Critères individuels rédigés : 142.
+- Critères individuels rédigés : 153.
 - Critères individuels évalués : 0.
 - Essais de validation exécutés : 0.
 - Réception expérimentale : non prononcée.
