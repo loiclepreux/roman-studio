@@ -121,7 +121,11 @@ class Converter {
         this.layout(node);
         return {
           type: 'heading',
-          attrs: { level: Math.min(6, Math.max(1, level)), ...(align ? { textAlign: align } : {}) },
+          attrs: {
+            level: Math.min(6, Math.max(1, level)),
+            ...(align ? { textAlign: align } : {}),
+            ...(node.attrs?.['keepWithNext'] === true ? { keepWithNext: true } : {}),
+          },
           ...this.inlineContent(node),
         };
       }
@@ -171,9 +175,18 @@ class Converter {
     const align = this.align(node);
     this.layout(node);
 
+    const indent = node.attrs?.['indent'];
+    const attrs = {
+      ...(align ? { textAlign: align } : {}),
+      ...(typeof indent === 'number' && Number.isInteger(indent) && indent > 0 && indent <= 10
+        ? { indent }
+        : {}),
+      ...(node.attrs?.['keepWithNext'] === true ? { keepWithNext: true } : {}),
+    };
+
     return {
       type: 'paragraph',
-      ...(align ? { attrs: { textAlign: align } } : {}),
+      ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
       ...this.inlineContent(node),
     };
   }
@@ -271,6 +284,8 @@ function toTiptapParagraph(paragraph: RsParagraph, blockId?: string): JSONConten
   const attrs: Record<string, unknown> = {
     ...(blockId ? { blockId } : {}),
     ...(paragraph.attrs?.textAlign ? { textAlign: paragraph.attrs.textAlign } : {}),
+    ...(paragraph.attrs?.indent ? { indent: paragraph.attrs.indent } : {}),
+    ...(paragraph.attrs?.keepWithNext ? { keepWithNext: true } : {}),
   };
 
   return {
@@ -296,6 +311,7 @@ export function fromRsBlocks(blocks: readonly RsBlockEntry[]): JSONContent {
               blockId: id,
               level: node.attrs.level,
               ...(node.attrs.textAlign ? { textAlign: node.attrs.textAlign } : {}),
+              ...(node.attrs.keepWithNext ? { keepWithNext: true } : {}),
             },
             ...(content ? { content } : {}),
           };

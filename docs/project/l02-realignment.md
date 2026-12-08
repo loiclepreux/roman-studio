@@ -76,6 +76,16 @@ Ces décisions sont reportées dans la feuille « Décisions » de la matrice
 de pilotage (D07 à D11), conformément au plan de pilotage (§ 1 : aucun
 document ne modifie silencieusement un autre).
 
+## 6 bis. Arbitrages proposés par POC-01A (2026-12-08)
+
+| ID     | Question                               | Proposition                                                                  |
+| ------ | -------------------------------------- | ---------------------------------------------------------------------------- |
+| ARB-06 | Rôle de Mammoth                        | Analyse OOXML directe principale ; Mammoth en conversion comparative         |
+| ARB-07 | Tableaux, images, notes hors RS-DOC v1 | Annexe du paquet d'importation (N2) ; RS-DOC v2 dans `packages/shared` (L03) |
+| ARB-08 | Correctif de POC-02                    | Exposant, indice et retrait sémantique acceptés par l'éditeur (additif)      |
+
+Justifications : `prototypes/poc-01a-docx-import/docs/results.md`, § 2.
+
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.

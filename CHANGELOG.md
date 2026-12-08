@@ -8,6 +8,20 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### POC-01A — importation DOCX (2026-12-08)
+
+- Importation locale et non destructive : copie indépendante, ZIP et XML
+  contrôlés, analyse OOXML directe dans un worker, RS-DOC v1 + annexe,
+  rapport JSON versionné, activation transactionnelle après confirmation.
+- Campagnes sous Linux : 10/10 documents de référence identiques à
+  l'oracle après activation ; ZIP 15/15, XML 20/20, sécurité 25/25,
+  limites 21/21 ; transactions, interruptions et erreurs 100/100 chacune ;
+  CRIT-213 à 220 sous les seuils (250 000 mots en 1,9 s).
+- Arbitrages proposés : ARB-06 (Mammoth comparatif), ARB-07 (annexe hors
+  RS-DOC v1), ARB-08 (correctif additif de l'éditeur POC-02).
+- POC-02 : exposant, indice, retrait sémantique et « solidaire du
+  suivant » acceptés par l'éditeur (compatibilité CRIT-144).
+
 ### POC-05 — sauvegarde et restauration (2026-12-08)
 
 - Réceptionné par l'auteur après essais sur le PC Windows de référence ;
