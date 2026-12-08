@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                   |
-| -------------------- | ---------------------------------------- |
-| Projet               | Roman Studio                             |
-| Prototype            | POC-01A                                  |
-| Intitulé             | Importation DOCX                         |
-| Version cible        | V0.1                                     |
-| Lot                  | L02                                      |
-| Version du rapport   | 1.0                                      |
-| Version du protocole | 1.0                                      |
-| Statut               | Essais Windows conformes, à réceptionner |
-| Date                 | 2026-12-08                               |
-| Branche              | `poc-01a-docx-import`                    |
+| Propriété            | Valeur                                 |
+| -------------------- | -------------------------------------- |
+| Projet               | Roman Studio                           |
+| Prototype            | POC-01A                                |
+| Intitulé             | Importation DOCX                       |
+| Version cible        | V0.1                                   |
+| Lot                  | L02                                    |
+| Version du rapport   | 1.0                                    |
+| Version du protocole | 1.0                                    |
+| Statut               | Réceptionné par l'auteur le 2026-12-08 |
+| Date                 | 2026-12-08                             |
+| Branche              | `poc-01a-docx-import`                  |
 
 Les essais ont été lancés sur instruction de l'auteur du 2026-12-08
 (« faire dans l'ordre des documents »), valant autorisation
@@ -21,7 +21,7 @@ expérimentale (§ 20.2, étape 15). Résultats préliminaires obtenus sous
 Linux (2 cœurs, 8 Gio, Node 22.23.5) ; la réception exige l'exécution
 sur le PC Windows de référence et l'approbation de l'auteur (REC-023).
 
-## 2. Décisions techniques à valider
+## 2. Décisions techniques (validées le 2026-12-08 : D13 à D15)
 
 | ID     | Question                          | Proposition et justification                                                                                                                                                                                                                                                                                                      |
 | ------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -122,4 +122,5 @@ principal 725 Mio (le worker n'est pas inclus, CRIT-233 partiel).
 
 Faisabilité de l'importation démontrée sous Linux avec l'analyse OOXML
 directe. Essais exécutés et conformes sur le PC Windows de référence, origine
-Word comprise. Réception soumise aux arbitrages ARB-06 à ARB-08.
+Word comprise. Arbitrages ARB-06 à ARB-08 validés (D13 à D15) ;
+prototype réceptionné par l'auteur le 2026-12-08.

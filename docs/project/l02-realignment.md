@@ -76,7 +76,7 @@ Ces décisions sont reportées dans la feuille « Décisions » de la matrice
 de pilotage (D07 à D11), conformément au plan de pilotage (§ 1 : aucun
 document ne modifie silencieusement un autre).
 
-## 6 bis. Arbitrages proposés par POC-01A (2026-12-08)
+## 6 bis. Arbitrages de POC-01A (validés par l'auteur le 2026-12-08 : D13 à D15)
 
 | ID     | Question                               | Proposition                                                                  |
 | ------ | -------------------------------------- | ---------------------------------------------------------------------------- |

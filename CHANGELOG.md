@@ -10,6 +10,8 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ### POC-01A — importation DOCX (2026-12-08)
 
+- Réceptionné par l'auteur après essais sur le PC Windows de référence
+  (origine Word comprise) ; ARB-06 à ARB-08 validés (D13 à D15).
 - Importation locale et non destructive : copie indépendante, ZIP et XML
   contrôlés, analyse OOXML directe dans un worker, RS-DOC v1 + annexe,
   rapport JSON versionné, activation transactionnelle après confirmation.
