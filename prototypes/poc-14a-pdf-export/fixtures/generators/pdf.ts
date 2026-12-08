@@ -372,3 +372,34 @@ export function restyle(
   };
   return document;
 }
+
+/**
+ * Remplace les octets de l'illustration `index` (ressource déclarée
+ * cohérente : empreinte et taille recalculées), avec chemin et type MIME
+ * éventuellement modifiés (extension trompeuse).
+ */
+export function replaceImage(
+  document: NativeDocument,
+  index: number,
+  bytes: Buffer,
+  options: { extension?: string; mime?: string } = {},
+): NativeDocument {
+  const image = (document.source.annex?.images ?? [])[index] as unknown as
+    { assetId?: string; sha256: string; size: number } | undefined;
+  const resource = document.source.resources?.find((entry) => entry.id === image?.assetId);
+  const file = resource ? document.files.find((entry) => entry.path === resource.path) : undefined;
+  if (!image || !resource || !file) throw new Error('illustration introuvable');
+  const digest = sha(bytes);
+  file.bytes = bytes;
+  if (options.extension) {
+    const path = resource.path.replace(/\.[a-z]+$/u, `.${options.extension}`);
+    file.path = path;
+    resource.path = path;
+  }
+  if (options.mime) resource.mime = options.mime;
+  image.sha256 = digest;
+  image.size = bytes.length;
+  resource.sha256 = digest;
+  resource.size = bytes.length;
+  return document;
+}
