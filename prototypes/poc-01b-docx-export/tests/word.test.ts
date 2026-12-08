@@ -29,6 +29,11 @@ function files(): string[] {
     : [];
 }
 
+/** PowerShell peut écrire une marque d'ordre des octets UTF-8. */
+function withoutBom(text: string): string {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 /** Les jetons attendus apparaissent dans l'ordre (ajouts déclarés tolérés). */
 function subsequence(expected: readonly string[], actual: readonly string[]): number {
   let cursor = 0;
@@ -39,7 +44,7 @@ function subsequence(expected: readonly string[], actual: readonly string[]): nu
 
 describe.skipIf(files().length === 0)('Microsoft Word', () => {
   it('20 documents ouverts sans réparation', () => {
-    const report = JSON.parse(readFileSync(evidence, 'utf8').replace(/^﻿/u, '')) as {
+    const report = JSON.parse(withoutBom(readFileSync(evidence, 'utf8'))) as {
       total: number;
       opened: number;
       word: { version: string };

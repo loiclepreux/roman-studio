@@ -8,6 +8,21 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### POC-01B — exportation DOCX (2026-12-08, essais Windows et réception à faire)
+
+- Exportation locale, validée et non destructive : instantané figé d'une
+  révision, rapport de compatibilité N1–N4 avant confirmation, jeton
+  lié, génération `docx` et validation indépendante (lecteur POC-01A)
+  dans un worker, publication sans écrasement non autorisé.
+- Campagnes sous Linux : 10 documents natifs et 10 réexportations
+  identiques à l'oracle ; TXT 24/24, CMP 16/16, PROF 10/10, RSD 20/20,
+  RES 15/15, PATH 20/20, SEC 25/25, CONF 15/15, LIM 30/30, VAL 12/12,
+  ZIP 20/20 ; TRX, INT, ERR 120/120 chacune, CONC 100/100 ;
+  reproductibilité logique 45/45 ; 250 000 mots en 4,0 s (seuil 90 s).
+- Anomalies A01B-01 à A01B-11 corrigées pendant les essais.
+- Arbitrages proposés : ARB-09 (moteur `docx`), ARB-10 (illustrations),
+  ARB-11 (table S7 `annexes`), ARB-12 (reproductibilité logique).
+
 ### POC-01A — importation DOCX (2026-12-08)
 
 - Réceptionné par l'auteur après essais sur le PC Windows de référence

@@ -86,6 +86,17 @@ document ne modifie silencieusement un autre).
 
 Justifications : `prototypes/poc-01a-docx-import/docs/results.md`, § 2.
 
+## 6 ter. Arbitrages de POC-01B (proposés le 2026-12-08, à valider)
+
+| ID     | Question                    | Proposition                                                                            |
+| ------ | --------------------------- | -------------------------------------------------------------------------------------- |
+| ARB-09 | Moteur de génération        | Bibliothèque `docx` 9.16.2 derrière un adaptateur ; validation par un code distinct    |
+| ARB-10 | Illustrations               | PNG, JPEG, GIF, BMP ; SVG avec repli ; WebP, TIFF, EMF, WMF déclarés non exportés      |
+| ARB-11 | Persistance de l'annexe D14 | Migration S7 `annexes` (révision → annexe) en L03, avec le RS-DOC v2                   |
+| ARB-12 | Reproductibilité            | Logique en L02 ; post-traitement déterministe en L03 si l'empreinte binaire est exigée |
+
+Justifications : `prototypes/poc-01b-docx-export/docs/results.md`, § 2.
+
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.
