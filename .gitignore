@@ -68,6 +68,8 @@ private/
 *.doc
 *.docx
 *.docm
+*.partial
+*.previous
 *.odt
 *.rtf
 *.pdf
