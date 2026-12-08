@@ -72,7 +72,7 @@ l'approbation de l'auteur.
 
 Qualité : TypeScript strict, ESLint (0 avertissement), Prettier.
 251 tests conformes sous Linux. PC Windows de référence (2026-12-08) :
-`pnpm run check` 838/840, puis 840/840 après correction de A01B-12 ;
+`pnpm run check` 838/840 ; après correction de A01B-12, CONC rejoué 10/10 ;
 contrôle Word 20/20 et texte intact après réenregistrement (2/2).
 
 Notes de méthode :
