@@ -186,7 +186,7 @@ describe(`CORPUS-023 — transactions (10 × ${String(REPETITIONS)})`, () => {
         const faulty = new FaultyFileSystem();
         const write = faulty.writeFileAtomic.bind(faulty);
         faulty.writeFileAtomic = async (path, data) => {
-          if (/assets\/images\//u.test(path) && (writes += 1) > 3)
+          if (/assets[\\/]images[\\/]/u.test(path) && (writes += 1) > 3)
             throw Object.assign(new Error('EIO simulée'), { code: 'EIO' });
           return write(path, data);
         };

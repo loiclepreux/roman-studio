@@ -144,7 +144,7 @@ describe(`CORPUS-025 — erreurs techniques (10 × ${String(REPETITIONS)})`, () 
     const before = databaseState(sandbox.database);
     const assetsBefore = readdirSync(join(sandbox.workspace, 'assets', 'images'));
     const fs = new FaultyFileSystem([
-      { operation: 'write', match: /assets\/images\//u, code: 'EACCES' },
+      { operation: 'write', match: /assets[\\/]images[\\/]/u, code: 'EACCES' },
     ]);
     await expect(confirm({ ...sandbox, fs }, prepared.importId)).rejects.toMatchObject({
       code: 'PERMISSION',

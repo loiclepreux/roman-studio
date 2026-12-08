@@ -1,7 +1,7 @@
 /**
  * CORPUS-030 — confidentialité et confinement local (CRIT-203 à 212).
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -128,19 +128,21 @@ describe('CORPUS-030 — confidentialité (10 contrôles)', () => {
   });
 
   test('CONF-008/009 aucun fichier temporaire hors espace autorisé, nettoyage effectif', async () => {
-    const before = new Set(readdirSync(tmpdir()));
+    // Les autres campagnes s'exécutent en parallèle avec leurs propres bacs à
+    // sable (rs-poc…) : seuls les autres fichiers temporaires sont suspects.
+    const foreign = (): string[] => readdirSync(tmpdir()).filter((name) => !/^rs-poc/u.test(name));
+    const before = new Set(foreign());
+    let root = '';
     await withSandbox(async (sandbox) => {
-      const inside = new Set([...readdirSync(tmpdir())]);
+      root = sandbox.root;
       const source = writeDocument(sandbox, 'doc.docx', corpusStructured(30, 2, 2, 3, 10));
       const prepared = await prepare(sandbox, source, { compareMammoth: true });
       await confirm(sandbox, prepared.importId);
       const cancelled = await prepare(sandbox, source);
       await cancelImport(sandbox.fs, sandbox.runtime, cancelled.importId);
       expect(readdirSync(join(sandbox.runtime, 'imports'))).toEqual([]);
-      expect(readdirSync(tmpdir()).filter((name) => !inside.has(name))).toEqual([]);
     });
-    expect(
-      readdirSync(tmpdir()).filter((name) => !before.has(name) && name.startsWith('rs-poc01a-')),
-    ).toEqual([]);
+    expect(foreign().filter((name) => !before.has(name))).toEqual([]);
+    expect(existsSync(root)).toBe(false);
   });
 });

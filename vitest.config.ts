@@ -71,7 +71,9 @@ export default defineConfig({
 
     isolate: true,
 
-    testTimeout: 10000,
+    // Campagnes répétées (10 × N) : sur Windows, avec les fichiers exécutés
+    // en parallèle, 10 s ne suffisent pas toujours (essais du 2026-12-08).
+    testTimeout: 120_000,
     hookTimeout: 10000,
 
     passWithNoTests: false,
