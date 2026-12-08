@@ -399,6 +399,11 @@ function mainStream(
   return { tokens, firstOnPage };
 }
 
+/** Glyphe d'espace (ordinaire, insécable, fine) : ses écarts ne sont pas des tabulations. */
+function isSpaceGlyph(u: string): boolean {
+  return u === ' ' || SPACE_LIKE.has(u);
+}
+
 function sameChar(expected: string, extracted: string): boolean {
   if (expected === extracted) return true;
   if (SPACE_LIKE.has(expected) && (extracted === ' ' || SPACE_LIKE.has(extracted))) return true;
@@ -487,6 +492,20 @@ function align(
       continue;
     }
     if (x.kind === 'gap') {
+      // T3 : une espace (ordinaire ou insécable) peut être rendue par un
+      // simple déplacement, sans glyphe.
+      if (isSpaceGlyph(e.c)) {
+        matched.set(i, x);
+        i += 1;
+        j += 1;
+        continue;
+      }
+      // Justification : l'espace insécable précédente a été étirée.
+      const before = stream[j - 1];
+      if (before?.kind === 'glyph' && before.glyph && isSpaceGlyph(before.glyph.u)) {
+        j += 1;
+        continue;
+      }
       fail('PDF-015', 'Écart horizontal inattendu dans le texte (contenu déplacé ou superposé).');
       return matched;
     }
