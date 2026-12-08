@@ -34,7 +34,6 @@ import {
   Packer,
   Paragraph,
   SectionType,
-  ShadingType,
   Tab,
   Table,
   TableCell,
@@ -88,6 +87,28 @@ const HIGHLIGHT_NAMES: Record<string, string> = {
   '#FFFFFF': 'white',
 };
 
+/** Couleur de surlignage Word la plus proche (distance euclidienne RVB). */
+export function nearestHighlight(color: string): string {
+  const rgb = (value: string): [number, number, number] => [
+    Number.parseInt(value.slice(1, 3), 16),
+    Number.parseInt(value.slice(3, 5), 16),
+    Number.parseInt(value.slice(5, 7), 16),
+  ];
+  const [r, g, b] = rgb(color);
+  let best = 'yellow';
+  let distance = Infinity;
+  for (const [hex, name] of Object.entries(HIGHLIGHT_NAMES)) {
+    if (name === 'black' || name === 'white') continue;
+    const [r2, g2, b2] = rgb(hex);
+    const current = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2;
+    if (current < distance) {
+      distance = current;
+      best = name;
+    }
+  }
+  return best;
+}
+
 const ALIGN = {
   left: AlignmentType.LEFT,
   center: AlignmentType.CENTER,
@@ -130,14 +151,7 @@ function runOptions(marks: readonly Mark[] | undefined): Record<string, unknown>
     else if (mark.type === 'subscript') options['subScript'] = true;
     else if (mark.type === 'highlight') {
       const color = mark.attrs?.color?.toUpperCase() ?? '#FFFF00';
-      const name = HIGHLIGHT_NAMES[color];
-      if (name) options['highlight'] = name;
-      else
-        options['shading'] = {
-          type: ShadingType.CLEAR,
-          fill: color.replace('#', ''),
-          color: 'auto',
-        };
+      options['highlight'] = HIGHLIGHT_NAMES[color] ?? nearestHighlight(color);
     }
   }
   return options;

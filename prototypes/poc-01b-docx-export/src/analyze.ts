@@ -312,7 +312,7 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
             code: 'HIGHLIGHT_ADAPTED',
             level: 'N2',
             severity: 'minor',
-            message: 'Couleur de surlignage remplacée par une trame équivalente.',
+            message: 'Couleur de surlignage remplacée par la couleur Word la plus proche.',
             action: 'Accepter l’adaptation.',
             location: { blockId: id },
           });
