@@ -39,7 +39,7 @@ export interface GenerateInput {
   workDirectory: string;
   signal?: AbortSignal | undefined;
   onPhase?: (phase: 'html' | 'render' | 'metadata') => void;
-  fault?: 'html' | 'render-crash' | undefined;
+  fault?: 'html' | 'render-crash' | 'pdf-corrupt' | undefined;
 }
 
 export interface Generated {
@@ -85,7 +85,12 @@ export async function generatePdf(input: GenerateInput): Promise<Generated> {
     signal: input.signal,
     fault: input.fault === 'render-crash' ? 'crash' : undefined,
   });
-  const raw = await readFile(rawPath);
+  const rendered = await readFile(rawPath);
+  // ERR-006 : PDF brut illisible (panne simulée : fichier tronqué).
+  const raw =
+    input.fault === 'pdf-corrupt'
+      ? rendered.subarray(0, Math.floor(rendered.length / 3))
+      : rendered;
   if (raw.length > input.limits.maxPdfBytes)
     throw new ExportError('LIMIT_EXCEEDED', 'PDF trop volumineux.', { details: ['LIM-PDF'] });
 
@@ -94,7 +99,10 @@ export async function generatePdf(input: GenerateInput): Promise<Generated> {
   try {
     pdf = await PDFDocument.load(raw, { updateMetadata: false, throwOnInvalidObject: true });
   } catch (error) {
-    throw new ExportError('RENDER_FAILED', 'PDF produit illisible.', { cause: error });
+    throw new ExportError('GENERATION_FAILED', 'PDF produit illisible.', {
+      cause: error,
+      details: ['ERR-006'],
+    });
   }
   if (pdf.getPageCount() > input.limits.maxPages)
     throw new ExportError('LIMIT_EXCEEDED', 'Nombre de pages excessif.', {

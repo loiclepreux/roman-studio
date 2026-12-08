@@ -73,6 +73,7 @@ export type SourceSelection =
 export type ServiceFault =
   | 'html'
   | 'render-crash'
+  | 'pdf-corrupt'
   | 'validator-throw'
   | 'validator-crash'
   | 'validator-reject'
@@ -592,11 +593,11 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
       workDirectory: work,
       signal: options.signal,
       fault:
-        options.fault === 'html'
-          ? 'html'
-          : options.fault === 'render-crash'
-            ? 'render-crash'
-            : undefined,
+        options.fault === 'html' ||
+        options.fault === 'render-crash' ||
+        options.fault === 'pdf-corrupt'
+          ? options.fault
+          : undefined,
       onPhase: (phase) => {
         if (phase === 'render') {
           htmlMs = performance.now() - renderStart;

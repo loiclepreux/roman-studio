@@ -99,3 +99,15 @@ export async function produce(
   });
   return { profile, analysis, path, bytes: generated.bytes, validation };
 }
+
+/** Texte extrait du PDF (flux de glyphes pdf.js), sans blancs, page par page. */
+export async function pdfText(path: string): Promise<string> {
+  const { extractAll } = await import('../src/extract.ts');
+  const { doc, pages } = await extractAll(path);
+  await doc.destroy();
+  return pages.map((page) => page.glyphs.map((glyph) => glyph.u).join('')).join('\n');
+}
+
+export function compact(text: string): string {
+  return text.replace(/\s+/gu, '');
+}
