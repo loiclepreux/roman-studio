@@ -47,8 +47,16 @@ const VARIANTS: [string, string, (builder: NativeBuilder) => void][] = [
   ],
   ['TXT-008', 'espace finale significative', (b) => void b.paragraph('Deux espaces en fin.  ')],
   ['TXT-009', 'espaces internes multiples', (b) => void b.paragraph('Un  deux   trois    quatre.')],
-  ['TXT-010', 'espace insécable', (b) => void b.paragraph('Prix\u00A0: 12\u00A0euros, page\u00A04.')],
-  ['TXT-011', 'espace fine insécable', (b) => void b.paragraph('Vraiment\u202F? Oui\u202F! Ah\u202F; bon.')],
+  [
+    'TXT-010',
+    'espace insécable',
+    (b) => void b.paragraph('Prix\u00A0: 12\u00A0euros, page\u00A04.'),
+  ],
+  [
+    'TXT-011',
+    'espace fine insécable',
+    (b) => void b.paragraph('Vraiment\u202F? Oui\u202F! Ah\u202F; bon.'),
+  ],
   ['TXT-012', 'tabulation', (b) => void b.paragraph('Colonne\tsuivante\tdernière.')],
   [
     'TXT-013',
@@ -76,7 +84,11 @@ const VARIANTS: [string, string, (builder: NativeBuilder) => void][] = [
     'ponctuation simple',
     (b) => void b.paragraph('Virgule, point. Deux-points\u00A0: point-virgule\u202F; fin.'),
   ],
-  ['TXT-017', 'ponctuation multiple', (b) => void b.paragraph('Quoi\u202F?!\u202F Non\u202F!!! Vraiment\u202F??')],
+  [
+    'TXT-017',
+    'ponctuation multiple',
+    (b) => void b.paragraph('Quoi\u202F?!\u202F Non\u202F!!! Vraiment\u202F??'),
+  ],
   ['TXT-018', 'points de suspension', (b) => void b.paragraph('Attends… et puis... rien.')],
   ['TXT-019', 'apostrophes droites', (b) => void b.paragraph("L'aube, l'ombre, aujourd'hui.")],
   [
@@ -122,7 +134,8 @@ describe('Fidélité textuelle', () => {
   it(
     'TXT-024 : sélection et extraction du texte (pdf.js getTextContent)',
     async () => {
-      const sentence = 'Texte fictif sélectionnable, accentué : été, œuvre, «\u00A0citation\u00A0».';
+      const sentence =
+        'Texte fictif sélectionnable, accentué : été, œuvre, «\u00A0citation\u00A0».';
       const result = await expectConform(single('TXT-024', (b) => void b.paragraph(sentence)));
       const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
       const { readFileSync } = await import('node:fs');
