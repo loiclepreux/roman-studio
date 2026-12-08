@@ -332,7 +332,8 @@ async function checkSecurity(
 }
 
 interface Token {
-  kind: 'glyph' | 'line' | 'gap';
+  /** `blank` : ligne vide déduite de l'interligne (retours explicites consécutifs). */
+  kind: 'glyph' | 'line' | 'gap' | 'blank';
   glyph?: Glyph;
   page?: number;
 }
@@ -349,7 +350,7 @@ function glyphText(u: string): string {
 /** Flux du texte principal : glyphes, changements de ligne, écarts (tabulations, cellules). */
 function mainStream(
   pages: readonly PageContent[],
-  bands: { top: number; bottom: number },
+  bands: { top: number; bottom: number; lineSpacing: number },
 ): { tokens: Token[]; firstOnPage: Map<number, number> } {
   const tokens: Token[] = [];
   const firstOnPage = new Map<number, number>();
@@ -370,9 +371,20 @@ function mainStream(
       lines.at(-1)?.push(glyph);
       previous = glyph;
     }
+    let above: Glyph | null = null;
     for (const raw of lines) {
       const line = raw;
       if (!firstOnPage.has(page.number)) firstOnPage.set(page.number, tokens.length);
+      const head = raw[0];
+      if (above && head) {
+        // Lignes vides : seuls des retours explicites consécutifs en produisent
+        // dans un paragraphe ; ailleurs, les jetons `blank` sont ignorés.
+        const step = Math.max(above.size, head.size) * bands.lineSpacing;
+        const blanks = Math.round((above.y - head.y) / step) - 1;
+        for (let index = 0; index < Math.min(blanks, 64); index += 1)
+          tokens.push({ kind: 'blank', page: page.number });
+      }
+      if (head) above = head;
       tokens.push({ kind: 'line', page: page.number });
       let last: Glyph | null = null;
       for (const glyph of raw) {
@@ -442,6 +454,10 @@ function align(
         );
       return matched;
     }
+    if (x.kind === 'blank' && e.type !== 'break') {
+      j += 1;
+      continue;
+    }
     if (e.type === 'bound') {
       if (x.kind === 'line' || x.kind === 'gap') {
         i += 1;
@@ -455,7 +471,7 @@ function align(
       return matched;
     }
     if (e.type === 'break') {
-      if (x.kind === 'line') {
+      if (x.kind === 'line' || x.kind === 'blank') {
         i += 1;
         j += 1;
         continue;
@@ -880,7 +896,7 @@ export async function validatePdf(input: ValidateInput): Promise<ValidationResul
       });
 
     // Niveau 2 : texte, ordre, marques.
-    const stream = mainStream(pages, { top, bottom });
+    const stream = mainStream(pages, { top, bottom, lineSpacing: input.profile.lineSpacing });
     const matched = align(expected.tokens, stream.tokens, findings);
     result.counts.characters = expected.tokens.filter((token) => token.type === 'char').length;
     result.counts.blocks = expected.tokens.filter((token) => token.type === 'bound').length;
