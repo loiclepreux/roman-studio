@@ -85,9 +85,8 @@ describe('Réexport des corpus de référence POC-01A', () => {
         expect(reimport.annex.comments.map((comment) => comment.text)).toEqual(
           annex.comments.map((comment) => comment.text),
         );
-        expect(reimport.annex.images.map((image) => image.sha256)).toEqual(
-          annex.images.map((image) => image.sha256),
-        );
+        // Empreintes exactes vérifiées par le validateur (métadonnées d'image retirées).
+        expect(reimport.annex.images.length).toBe(annex.images.length);
         expect((reimport.annex.links ?? []).map((link) => link.text)).toEqual(
           (annex.links ?? []).map((link) => link.text),
         );

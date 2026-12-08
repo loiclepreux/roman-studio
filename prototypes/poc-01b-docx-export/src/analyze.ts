@@ -265,6 +265,47 @@ export function intact(bytes: Buffer, format: ResourceFormat): boolean {
   }
 }
 
+const PNG_PRIVATE = new Set(['tEXt', 'zTXt', 'iTXt', 'eXIf', 'tIME']);
+
+/**
+ * Retire les métadonnées privées sans toucher aux pixels : blocs PNG
+ * textuels, EXIF et date ; segments JPEG APP1 à APP15 et commentaires.
+ * Les autres formats sont renvoyés tels quels.
+ */
+export function stripImageMetadata(bytes: Buffer, format: ResourceFormat): Buffer {
+  if (format === 'png') {
+    const kept: Buffer[] = [bytes.subarray(0, 8)];
+    let offset = 8;
+    while (offset + 12 <= bytes.length) {
+      const length = bytes.readUInt32BE(offset);
+      const end = offset + 12 + length;
+      const type = bytes.subarray(offset + 4, offset + 8).toString('latin1');
+      if (!PNG_PRIVATE.has(type)) kept.push(bytes.subarray(offset, end));
+      offset = end;
+      if (type === 'IEND') break;
+    }
+    return Buffer.concat(kept);
+  }
+  if (format === 'jpeg') {
+    const kept: Buffer[] = [bytes.subarray(0, 2)];
+    let offset = 2;
+    while (offset + 4 <= bytes.length && bytes[offset] === 0xff) {
+      const marker = bytes[offset + 1] ?? 0;
+      if (marker === 0xda || marker === 0xd9) {
+        kept.push(bytes.subarray(offset));
+        return Buffer.concat(kept);
+      }
+      const end = offset + 2 + bytes.readUInt16BE(offset + 2);
+      const isPrivate = (marker >= 0xe1 && marker <= 0xef) || marker === 0xfe;
+      if (!isPrivate) kept.push(bytes.subarray(offset, end));
+      offset = end;
+    }
+    if (offset < bytes.length) kept.push(bytes.subarray(offset));
+    return Buffer.concat(kept);
+  }
+  return bytes;
+}
+
 export interface AnalyzeInput {
   exportId: string;
   source: ValidatedSource;
@@ -552,10 +593,23 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
         location: { resourceId: id },
       });
     }
-    resources.set(id, { id, format, bytes, width: size.width, height: size.height });
+    // Métadonnées graphiques privées (CONF-011) : retirées, pixels inchangés.
+    const cleaned = stripImageMetadata(bytes, format);
+    if (cleaned.length !== bytes.length) {
+      add({
+        code: 'IMAGE_METADATA_REMOVED',
+        level: 'N1',
+        severity: 'info',
+        message:
+          'Métadonnées d’image (EXIF, XMP, textes, commentaires) retirées ; pixels inchangés.',
+        action: 'Aucune.',
+        location: { resourceId: id },
+      });
+    }
+    resources.set(id, { id, format, bytes: cleaned, width: size.width, height: size.height });
     resourceRows.push({
       id,
-      status: 'ok',
+      status: cleaned.length !== bytes.length ? 'adapted' : 'ok',
       format,
       width: size.width,
       height: size.height,

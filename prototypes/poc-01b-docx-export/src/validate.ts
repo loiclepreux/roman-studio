@@ -25,6 +25,7 @@ import {
 } from '../../poc-01a-docx-import/src/config.ts';
 import type { ConvertedBlock, Provenance } from '../../poc-01a-docx-import/src/convert/rsdoc.ts';
 import { isImportError } from '../../poc-01a-docx-import/src/errors.ts';
+import { svgActiveContent } from '../../poc-01a-docx-import/src/resources.ts';
 import { openPackage, readMetadata } from '../../poc-01a-docx-import/src/ooxml/package.ts';
 import { streamsOf, type Streams } from '../../poc-01a-docx-import/src/streams.ts';
 import { openDocxArchive } from '../../poc-01a-docx-import/src/zip/archive.ts';
@@ -359,8 +360,9 @@ export async function validateDocx(input: ValidateInput): Promise<ValidationResu
       try {
         data = await archive.read(entry.name, limits.maxXmlBytes);
       } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
         findings.push({
-          code: 'ZIP-008',
+          code: /CRC/u.test(reason) ? 'ZIP-006' : /compress/iu.test(reason) ? 'ZIP-007' : 'ZIP-008',
           message: `Entrée illisible ${entry.name} : ${error instanceof Error ? error.message : String(error)}`,
         });
         continue;
@@ -373,6 +375,8 @@ export async function validateDocx(input: ValidateInput): Promise<ValidationResu
         findings.push({ code: 'SEC-ACTIVE', message: `Partie active interdite : ${entry.name}` });
       if (/\.(xml|rels)$/iu.test(entry.name))
         texts.push({ part: entry.name, text: data.toString('utf8') });
+      if (/\.svg$/iu.test(entry.name) && svgActiveContent(data))
+        findings.push({ code: 'SEC-ACTIVE', message: `SVG actif : ${entry.name}` });
     }
     if (findings.length > 0) return result;
     if (!archive.byLowerName.has('[content_types].xml'))
