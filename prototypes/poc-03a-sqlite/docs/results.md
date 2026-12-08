@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                                                   |
-| -------------------- | ------------------------------------------------------------------------ |
-| Projet               | Roman Studio                                                             |
-| Prototype            | POC-03A                                                                  |
-| Intitulé             | Intégrité SQLite, révisions immuables et FTS5                            |
-| Version cible        | V0.1                                                                     |
-| Lot                  | L02                                                                      |
-| Version du rapport   | 1.0                                                                      |
-| Version du protocole | 1.0                                                                      |
-| Statut               | Essais conformes, modèle validé (ARB-01) — réception formelle en attente |
-| Date                 | 2026-12-07                                                               |
-| Branche              | `realign/l02-prototypes`                                                 |
+| Propriété            | Valeur                                        |
+| -------------------- | --------------------------------------------- |
+| Projet               | Roman Studio                                  |
+| Prototype            | POC-03A                                       |
+| Intitulé             | Intégrité SQLite, révisions immuables et FTS5 |
+| Version cible        | V0.1                                          |
+| Lot                  | L02                                           |
+| Version du rapport   | 1.0                                           |
+| Version du protocole | 1.0                                           |
+| Statut               | Réceptionné par l'auteur le 2026-12-07        |
+| Date                 | 2026-12-07                                    |
+| Branche              | `realign/l02-prototypes`                      |
 
 Le prototype n'est **pas** déclaré réussi : le protocole exige une
 exécution sur le PC Windows de référence et une validation par l'auteur
@@ -233,7 +233,7 @@ performance à l'échelle de CORPUS-014 grâce au partage des manifestes.
 Le modèle a été validé par l'auteur le 2026-12-07 (ARB-01). Les mesures
 officielles sur le PC de référence et la campagne concurrente complète
 (CAMP-007) sont conformes. Décision proposée : **retenir le modèle**,
-sous réserve de la réception formelle par l'auteur.
+réception prononcée par l'auteur le 2026-12-07.
 
 ## 13. Historique
 

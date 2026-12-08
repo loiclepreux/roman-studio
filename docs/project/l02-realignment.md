@@ -72,14 +72,14 @@ prototypes sur leurs critères et produit des preuves préliminaires.
 | ARB-04 | Schéma RS-DOC commun                               | **Oui** : `packages/shared` créé dès le début du lot L03                               |
 | ARB-05 | Saisie IME asiatique (CRIT-012)                    | **Hors besoin** : CRIT-012 limité aux touches mortes et à la typographie françaises    |
 
-Ces décisions doivent être reportées dans la feuille « Décisions » de la
-matrice de pilotage (D07 à D11), conformément au plan de pilotage (§ 1 :
-aucun document ne modifie silencieusement un autre).
+Ces décisions sont reportées dans la feuille « Décisions » de la matrice
+de pilotage (D07 à D11), conformément au plan de pilotage (§ 1 : aucun
+document ne modifie silencieusement un autre).
 
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.
 2. ~~Essais manuels de POC-02~~ : 8/8 conformes ; sécurité du collage automatisée (12/12). Mesures CRIT-025 à 027 conformes après correction de A02-06 (saisie : médiane 3,4 ms au lieu de 130 ms).
 3. ~~Compléter CAMP-007~~ : 60/60 et 10 processus parallèles conformes.
-4. ~~Arbitrages ARB-01 à ARB-05~~ : rendus le 2026-12-07. Reste la réception formelle de POC-02 et POC-03A.
+4. ~~Arbitrages ARB-01 à ARB-05~~ : rendus le 2026-12-07. POC-02 et POC-03A réceptionnés le 2026-12-07 ; décisions D07 à D11 reportées dans la matrice.
 5. Poursuivre L02 avec POC-05, POC-01A/01B, POC-14A et POC-13 partiel.

@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                                              |
-| -------------------- | ------------------------------------------------------------------- |
-| Projet               | Roman Studio                                                        |
-| Prototype            | POC-02                                                              |
-| Intitulé             | Éditeur de texte et contrat RS-DOC                                  |
-| Version cible        | V0.1                                                                |
-| Lot                  | L02                                                                 |
-| Version du rapport   | 1.0                                                                 |
-| Version du protocole | 1.0                                                                 |
-| Statut               | Essais conformes, arbitrages rendus — réception formelle en attente |
-| Date                 | 2026-12-07                                                          |
-| Branche              | `realign/l02-prototypes`                                            |
+| Propriété            | Valeur                                 |
+| -------------------- | -------------------------------------- |
+| Projet               | Roman Studio                           |
+| Prototype            | POC-02                                 |
+| Intitulé             | Éditeur de texte et contrat RS-DOC     |
+| Version cible        | V0.1                                   |
+| Lot                  | L02                                    |
+| Version du rapport   | 1.0                                    |
+| Version du protocole | 1.0                                    |
+| Statut               | Réceptionné par l'auteur le 2026-12-07 |
+| Date                 | 2026-12-07                             |
+| Branche              | `realign/l02-prototypes`               |
 
 ## 2. Constat initial
 
@@ -139,7 +139,7 @@ et un historique sans perte sur 100 opérations, et de produire le contrat
 RS-DOC de POC-03A. Tous les critères obligatoires évalués sont conformes sur le PC de
 référence ; les arbitrages ARB-02, ARB-03 et ARB-05 sont rendus.
 Décision proposée : **retenir Tiptap/ProseMirror** pour l'éditeur V0.1,
-sous réserve de la réception formelle par l'auteur. Le raccordement au
+réception prononcée par l'auteur le 2026-12-07. Le raccordement au
 stockage (CRIT-018, 038 à 041) relève du lot L03.
 
 ## 8. Historique
