@@ -15,11 +15,11 @@
 | Date                 | 2026-12-08                               |
 | Branche              | `poc-05-backup`                          |
 
-Le prototype n'est **pas** déclaré réussi : le protocole exige une
-exécution sur le PC Windows de référence et une réception par l'auteur
-(plan de pilotage, § 5). Les résultats ci-dessous sont des preuves
-préliminaires obtenues dans un environnement Linux (2 cœurs, 8 Gio,
-Node 22.23.5).
+Le 2026-12-08, l'auteur a exécuté sur le PC Windows de référence
+(Windows 10.0.26300, 12 cœurs, 15,2 Gio, Node 22.23.5) : `pnpm run check`
+(398 tests, dont les 147 de POC-05, tous conformes), la démonstration et
+le banc complet (§ 5). Les mesures Linux (2 cœurs, 8 Gio) sont gardées en
+annexe (§ 5 bis). La réception relève de l'auteur (plan de pilotage, § 5).
 
 ## 2. Références
 
@@ -70,7 +70,26 @@ réduit dans les tests ; les volumes complets sont mesurés par le banc
 pour les corpus 002, 003, 004 et 017.
 ² CRIT-172 (Electron/Windows) non évalué : voir § 7.
 
-## 5. Mesures (CAMP-012, Linux, volumes du protocole)
+## 5. Mesures (CAMP-012, PC Windows de référence, volumes du protocole)
+
+| Critère  | Corpus     | Opération    | Essais | Médiane  | Maximum  | Seuil | Résultat |
+| -------- | ---------- | ------------ | ------ | -------- | -------- | ----- | -------- |
+| CRIT-147 | minimal    | sauvegarde   | 10     | 0,09 s   | 0,16 s   | 5 s   | Conforme |
+| CRIT-148 | minimal    | restauration | 10     | 0,04 s   | 0,05 s   | 5 s   | Conforme |
+| CRIT-149 | standard   | sauvegarde   | 5      | 1,54 s   | 1,63 s   | 15 s  | Conforme |
+| CRIT-151 | standard   | vérification | 5      | 0,31 s   | 0,31 s   | 10 s  | Conforme |
+| CRIT-150 | standard   | restauration | 5      | 0,41 s   | 0,43 s   | 15 s  | Conforme |
+| CRIT-152 | illustré   | sauvegarde   | 3      | 10,87 s  | 14,58 s  | 60 s  | Conforme |
+| CRIT-154 | illustré   | vérification | 3      | 1,34 s   | 1,36 s   | 30 s  | Conforme |
+| CRIT-153 | illustré   | restauration | 3      | 2,15 s   | 6,65 s   | 60 s  | Conforme |
+| CRIT-155 | volumineux | sauvegarde   | 1      | 174,01 s | 174,01 s | 600 s | Conforme |
+| CRIT-157 | volumineux | vérification | 1      | 25,54 s  | 25,54 s  | 300 s | Conforme |
+| CRIT-156 | volumineux | restauration | 1      | 82,08 s  | 82,08 s  | 600 s | Conforme |
+
+Tailles d'archive identiques à Linux (format déterministe). Corpus
+volumineux généré en 225 s.
+
+## 5 bis. Mesures préliminaires (Linux, 2 cœurs, 8 Gio)
 
 | Critère  | Corpus     | Opération    | Essais | Médiane  | Maximum  | Seuil | Résultat |
 | -------- | ---------- | ------------ | ------ | -------- | -------- | ----- | -------- |
@@ -115,9 +134,9 @@ annulation hors phase critique) sont vérifiés par les tests.
 
 ## 7. Limites et points ouverts
 
-1. **PC Windows de référence.** Toutes les campagnes doivent être
-   rejouées sous Windows (verrous de fichiers, renommages, chemins
-   réservés, `fsync` de répertoire sans effet sous Windows).
+1. **PC Windows de référence.** Campagnes et banc exécutés et
+   conformes le 2026-12-08 (`fsync` de répertoire sans effet sous
+   Windows : la durabilité repose sur NTFS).
 2. **CRIT-172 Electron.** Le prototype tourne sous Node 22 ; son
    intégration dans le processus principal Electron reste à vérifier.
 3. **Worker Threads (TECH-012).** Non implémentés : la compression
@@ -132,6 +151,7 @@ annulation hors phase critique) sont vérifiés par les tests.
 
 ## 8. Décision proposée
 
-Faisabilité du format `.rsbackup` démontrée sous Linux. Réception
-soumise à l'exécution des tests et du banc sur le PC Windows de
-référence, puis à la validation de l'auteur.
+Faisabilité du format `.rsbackup` démontrée sur le PC Windows de
+référence. Réception soumise à la validation de l'auteur ; points
+ouverts reportés au lot L03 (intégration Electron, Worker Threads si
+blocage de l'interface, USB/NAS en essais complémentaires).

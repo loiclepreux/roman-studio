@@ -27,7 +27,7 @@ qui reste le référentiel détaillé des exigences.
 | Version stable cible   | V1.0                  |
 | Lot actif              | L02                   |
 | Étape active           | POC-05                |
-| Sous-étape active      | Essais Windows        |
+| Sous-étape active      | Réception             |
 | Branche Git            | main                  |
 | État général           | Prototypage technique |
 | Dernière actualisation | 2026-12-08            |
@@ -1398,7 +1398,7 @@ aux validations nécessaires.
 | -------------- | ------- | ------------------------- | ------------------------------------------- |
 | POC-02         | V0.1    | Réceptionné le 2026-12-07 | `prototypes/poc-02-editor/docs/results.md`  |
 | POC-03A        | V0.1    | Réceptionné le 2026-12-07 | `prototypes/poc-03a-sqlite/docs/results.md` |
-| POC-05         | V0.1    | Réalisé, essais Linux     | `prototypes/poc-05-backup/docs/results.md`  |
+| POC-05         | V0.1    | Essais Windows conformes  | `prototypes/poc-05-backup/docs/results.md`  |
 | POC-01A        | V0.1    | Protocole rédigé          | `prototypes/poc-01a-docx-import/docs/`      |
 | POC-01B        | V0.1    | Protocole rédigé          | `prototypes/poc-01b-docx-export/docs/`      |
 | POC-14A        | V0.1    | Protocole rédigé          | `prototypes/poc-14a-pdf-export/docs/`       |
