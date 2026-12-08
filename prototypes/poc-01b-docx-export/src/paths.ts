@@ -106,49 +106,40 @@ export async function resolveDestination(
     );
   }
   const resolved = resolve(directory);
-  const roots = await Promise.all(
-    allowedRoots.map(async (root) => {
-      try {
-        return await fs.realpath(resolve(root));
-      } catch {
-        return resolve(root);
-      }
-    }),
-  );
-  if (!roots.some((root) => inside(root, resolved) || inside(resolve(root), resolved))) {
-    throw forbidden('PATH-016', 'dossier hors des espaces autorisés');
-  }
+  const root = allowedRoots.map((item) => resolve(item)).find((item) => inside(item, resolved));
+  if (root === undefined) throw forbidden('PATH-016', 'dossier hors des espaces autorisés');
 
-  let real: string;
+  // Liens symboliques et jonctions : chaque composant sous la racine
+  // autorisée est examiné (lstat), sans dépendre de realpath (casse du
+  // lecteur, noms courts Windows).
+  const components = relative(root, resolved).split(sep).filter(Boolean);
+  let current = root;
+  for (const component of components) {
+    current = join(current, component);
+    let stats;
+    try {
+      stats = await fs.lstat(current);
+    } catch (error) {
+      throw new ExportError('DESTINATION_UNAVAILABLE', 'Dossier de destination introuvable.', {
+        cause: error,
+      });
+    }
+    if (stats.isSymbolicLink()) {
+      throw forbidden(
+        process.platform === 'win32' ? 'PATH-018' : 'PATH-017',
+        'lien symbolique ou jonction dans le chemin',
+      );
+    }
+  }
+  const real = resolved;
+  let stats;
   try {
-    real = await fs.realpath(resolved);
+    stats = await fs.stat(real);
   } catch (error) {
     throw new ExportError('DESTINATION_UNAVAILABLE', 'Dossier de destination introuvable.', {
       cause: error,
     });
   }
-  if (real !== resolved) {
-    // Un composant du chemin est un lien symbolique ou une jonction.
-    let rule = 'PATH-017';
-    let current = resolved;
-    while (current !== resolve(current, '..')) {
-      try {
-        const stats = await fs.lstat(current);
-        if (stats.isSymbolicLink()) {
-          rule = process.platform === 'win32' ? 'PATH-018' : 'PATH-017';
-          break;
-        }
-      } catch {
-        break;
-      }
-      current = resolve(current, '..');
-    }
-    if (!roots.some((root) => inside(root, real)))
-      throw forbidden(rule, 'lien vers un emplacement non autorisé');
-    // Lien interne aux espaces autorisés : refusé quand même (chemin ambigu).
-    throw forbidden(rule, 'lien symbolique ou jonction dans le chemin');
-  }
-  const stats = await fs.stat(real);
   if (!stats.isDirectory())
     throw new ExportError('DESTINATION_UNAVAILABLE', 'La destination n’est pas un dossier.');
 

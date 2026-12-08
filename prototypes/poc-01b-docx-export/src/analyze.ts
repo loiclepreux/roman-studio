@@ -5,6 +5,7 @@
  * où la publication est interdite par défaut.
  */
 import { createHash } from 'node:crypto';
+import { crc32 } from 'node:zlib';
 import { existsSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
@@ -228,6 +229,42 @@ function isAnimatedGif(bytes: Buffer): boolean {
   return frames > 1;
 }
 
+/**
+ * Intégrité structurelle sans décodage : CRC de chaque bloc PNG et bloc
+ * IEND, marqueurs JPEG de début et de fin, terminateur GIF, taille BMP.
+ */
+export function intact(bytes: Buffer, format: ResourceFormat): boolean {
+  switch (format) {
+    case 'png': {
+      let offset = 8;
+      while (offset + 12 <= bytes.length) {
+        const length = bytes.readUInt32BE(offset);
+        const end = offset + 12 + length;
+        if (end > bytes.length) return false;
+        const body = bytes.subarray(offset + 4, offset + 8 + length);
+        if (crc32(body) >>> 0 !== bytes.readUInt32BE(offset + 8 + length)) return false;
+        if (body.subarray(0, 4).toString('latin1') === 'IEND') return true;
+        offset = end;
+      }
+      return false;
+    }
+    case 'jpeg':
+      return (
+        bytes.length >= 4 &&
+        bytes[0] === 0xff &&
+        bytes[1] === 0xd8 &&
+        bytes[bytes.length - 2] === 0xff &&
+        bytes[bytes.length - 1] === 0xd9
+      );
+    case 'gif':
+      return bytes.length > 13 && bytes[bytes.length - 1] === 0x3b;
+    case 'bmp':
+      return bytes.length >= 26 && bytes.readUInt32LE(2) === bytes.length;
+    default:
+      return true;
+  }
+}
+
 export interface AnalyzeInput {
   exportId: string;
   source: ValidatedSource;
@@ -422,16 +459,36 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
       omit(id, 'RESOURCE_MIME_MISMATCH', 'Type MIME incohérent avec le contenu.', format);
       continue;
     }
+    if (!DIRECT_FORMATS.has(format) && format !== 'svg') {
+      omit(
+        id,
+        'RESOURCE_CONVERSION_UNAVAILABLE',
+        `Format ${format} : conversion locale non qualifiée, illustration non exportée.`,
+        format,
+      );
+      continue;
+    }
+    if (!intact(bytes, format)) {
+      omit(id, 'RESOURCE_CORRUPTED', 'Image corrompue (structure interne invalide).', format);
+      continue;
+    }
     const size = dimensions(bytes, format);
-    if (!size || size.width <= 0 || size.height <= 0) {
+    if (!size) {
       omit(
         id,
         format === 'svg' ? 'RESOURCE_METADATA_INVALID' : 'RESOURCE_CORRUPTED',
-        format === 'svg'
-          ? 'Dimensions SVG absentes ou invalides.'
-          : 'Image corrompue ou dimensions invalides.',
+        format === 'svg' ? 'Métadonnées SVG absentes ou invalides.' : 'En-tête d’image illisible.',
         format,
       );
+      continue;
+    }
+    if (
+      size.width <= 0 ||
+      size.height <= 0 ||
+      !Number.isFinite(size.width) ||
+      !Number.isFinite(size.height)
+    ) {
+      omit(id, 'RESOURCE_DIMENSIONS_INVALID', 'Dimensions d’image invalides.', format);
       continue;
     }
     if (size.width * size.height > limits.maxImagePixels)
@@ -483,15 +540,6 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
         height: size.height,
         size: bytes.length,
       });
-      continue;
-    }
-    if (!DIRECT_FORMATS.has(format)) {
-      omit(
-        id,
-        'RESOURCE_CONVERSION_UNAVAILABLE',
-        `Format ${format} : conversion locale non qualifiée, illustration non exportée.`,
-        format,
-      );
       continue;
     }
     if (format === 'gif' && isAnimatedGif(bytes)) {
