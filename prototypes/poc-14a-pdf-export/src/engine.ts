@@ -46,6 +46,7 @@ export interface Generated {
   bytes: Buffer;
   render: RenderReport;
   htmlBytes: number;
+  pages: number;
 }
 
 export async function generatePdf(input: GenerateInput): Promise<Generated> {
@@ -132,5 +133,5 @@ export async function generatePdf(input: GenerateInput): Promise<Generated> {
   );
   if (bytes.length > input.limits.maxPdfBytes)
     throw new ExportError('LIMIT_EXCEEDED', 'PDF trop volumineux.', { details: ['LIM-PDF'] });
-  return { bytes, render, htmlBytes };
+  return { bytes, render, htmlBytes, pages: pdf.getPageCount() };
 }

@@ -547,13 +547,7 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
       omit(id, 'RESOURCE_CORRUPTED', 'Image corrompue (structure interne invalide).', format);
       continue;
     }
-    // Décodage structurel (JavaScript pur, borné) : une image indécodable
-    // ferait afficher son texte alternatif. Aucun décodeur natif : un
-    // décodeur natif peut arrêter le processus sur une image hostile.
-    if (!decodable(bytes, format)) {
-      omit(id, 'RESOURCE_CORRUPTED', 'Image indécodable.', format);
-      continue;
-    }
+    // Dimensions lues dans l'en-tête et bornées avant tout décodage (LIM-019 à LIM-021).
     const size = dimensions(bytes, format);
     if (!size) {
       omit(id, 'RESOURCE_CORRUPTED', 'En-tête d’image illisible.', format);
@@ -567,6 +561,13 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
       throw new ExportError('LIMIT_EXCEEDED', 'Image de dimensions excessives.', {
         details: ['LIM-PIXELS'],
       });
+    // Décodage structurel (JavaScript pur, borné) : une image indécodable
+    // ferait afficher son texte alternatif. Aucun décodeur natif : un
+    // décodeur natif peut arrêter le processus sur une image hostile.
+    if (!decodable(bytes, format)) {
+      omit(id, 'RESOURCE_CORRUPTED', 'Image indécodable.', format);
+      continue;
+    }
     const cleaned = stripImageMetadata(bytes, format);
     if (cleaned.length !== bytes.length)
       add({
