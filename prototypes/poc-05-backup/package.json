@@ -1,0 +1,23 @@
+{
+  "name": "@roman-studio/poc-05-backup",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "POC-05 — Sauvegarde et restauration .rsbackup (données fictives)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "node --experimental-strip-types --no-warnings src/index.ts",
+    "bench": "node --experimental-strip-types --no-warnings scripts/benchmark.ts",
+    "bench:small": "node --experimental-strip-types --no-warnings scripts/benchmark.ts --small",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "archiver": "8.0.0",
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/archiver": "8.0.0",
+    "@types/yauzl": "3.4.0"
+  }
+}

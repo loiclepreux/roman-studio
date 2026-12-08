@@ -8,6 +8,17 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### POC-05 — sauvegarde et restauration (2026-12-08)
+
+- Format `.rsbackup` : manifeste strict, empreintes SHA-256, copie SQLite
+  cohérente, publication atomique, rotation GFS 7/4/6.
+- Restauration isolée avec bascule et retour arrière ; reprise après
+  interruption par journal d'opération.
+- Campagnes du protocole sous Linux : 147 tests (220 interruptions,
+  60 scénarios de concurrence, 25 attaques d'archive, 14 pannes de
+  stockage) ; CRIT-147 à 157 sous les seuils.
+- Anomalies A05-01 à A05-05 corrigées (voir `prototypes/poc-05-backup/docs/results.md`).
+
 ### Réception de POC-02 et POC-03A (2026-12-07)
 
 - Prototypes réceptionnés par l'auteur ; matrice : décisions D07 à D11.
