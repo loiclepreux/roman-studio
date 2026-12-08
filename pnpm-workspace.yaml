@@ -3,3 +3,8 @@ packages:
   - 'packages/*'
   - 'modules/*'
   - 'prototypes/*'
+
+# Script d'installation autorisé : téléchargement du binaire Electron
+# (POC-02, POC-14A ; décision de l'auteur du 2026-12-08).
+allowBuilds:
+  electron: true

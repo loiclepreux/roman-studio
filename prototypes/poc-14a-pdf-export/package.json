@@ -1,0 +1,24 @@
+{
+  "name": "@roman-studio/poc-14a-pdf-export",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "POC-14A — Exportation PDF A5 simple, locale et validée (données fictives)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "node --experimental-strip-types --no-warnings src/index.ts",
+    "bench": "node --experimental-strip-types --no-warnings scripts/benchmark.ts",
+    "bench:small": "node --experimental-strip-types --no-warnings scripts/benchmark.ts --small",
+    "pdf:outputs": "node --experimental-strip-types --no-warnings scripts/pdf-outputs.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@fontsource/noto-serif": "5.3.1",
+    "@napi-rs/canvas": "0.1.80",
+    "electron": "45.6.1",
+    "fontkit": "2.0.4",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.6.205",
+    "zod": "4.6.7"
+  }
+}
