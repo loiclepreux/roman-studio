@@ -22,7 +22,9 @@ import {
   prepareExport,
   type ConfirmExportOptions,
   type PreparedExport,
+  type SourceSelection,
 } from '../src/service.ts';
+import type { ProfileInput } from '../src/config.ts';
 import { installNative, type Bench } from './helpers.ts';
 
 export const REPETITIONS = Number(process.env['POC14A_REPETITIONS'] ?? 10);
@@ -70,13 +72,19 @@ export function station(
   };
 }
 
-export function prepareOn(item: Station, fs: FileSystem = item.fs): Promise<PreparedExport> {
+export function prepareOn(
+  item: Station,
+  fs: FileSystem = item.fs,
+  profile: ProfileInput = {},
+  source: SourceSelection = { document: item.document.source },
+): Promise<PreparedExport> {
   return prepareExport({
     fs,
     runtime: item.runtime,
     workspace: item.bench.workspace,
     allowedRoots: [item.output],
-    source: { document: item.document.source },
+    source,
+    profile,
     destination: { directory: item.output, name: item.name },
   });
 }
