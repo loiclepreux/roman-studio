@@ -59,7 +59,15 @@ export function withRealImages(
   transparent: readonly number[] = [],
 ): NativeDocument {
   const images = document.source.annex?.images ?? [];
-  images.forEach((image, index) => {
+  images.forEach((entry, index) => {
+    const image = entry as unknown as {
+      format: string;
+      assetId?: string;
+      width?: number;
+      height?: number;
+      sha256: string;
+      size: number;
+    };
     const format = image.format;
     if (format !== 'png' && format !== 'jpeg') return;
     const resource = document.source.resources?.find((entry) => entry.id === image.assetId);
@@ -165,7 +173,7 @@ export function nat004(seed = 1404): NativeDocument {
           { text: builder.text.words(2), marks: [{ type: 'underline' }] },
           ' ',
           { text: builder.text.words(2), marks: [{ type: 'strike' }] },
-          ` ${builder.text.words(10)} : ${family}`,
+          ` ${builder.text.words(10)}\u00A0: ${family}`,
         ],
         { textAlign: aligns[index % aligns.length] ?? 'left' },
       );
