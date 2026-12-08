@@ -14,10 +14,15 @@ $word.Visible = $false
 $word.DisplayAlerts = 0
 try {
   Get-ChildItem -Path $inputDir -Filter '*.docx' | ForEach-Object {
-    $document = $word.Documents.Open($_.FullName, $false, $true)
-    $target = Join-Path $outputDir $_.Name
-    $document.SaveAs2([ref]$target, [ref]16)
-    $document.Close([ref]0)
+    # Chaînes .NET simples : Word refuse les objets PowerShell enveloppés.
+    $source = [string]$_.FullName
+    $target = [string](Join-Path $outputDir $_.Name)
+    $document = $word.Documents.Open($source, $false, $true)
+    try {
+      $document.SaveAs2($target, 16)
+    } finally {
+      $document.Close(0)
+    }
     Write-Output "Réenregistré par Word : $($_.Name)"
   }
 } finally {

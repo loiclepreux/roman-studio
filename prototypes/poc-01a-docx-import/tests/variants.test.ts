@@ -703,6 +703,10 @@ const soffice = (() => {
   }
 })();
 const WORD_DIRECTORY = fileURLToPath(new URL('../fixtures/generated/word/', import.meta.url));
+const wordFiles = (): string[] =>
+  existsSync(WORD_DIRECTORY)
+    ? readdirSync(WORD_DIRECTORY).filter((name) => name.endsWith('.docx'))
+    : [];
 
 describe('CORPUS-018 — origines documentaires', () => {
   const seeds = [181, 182, 183, 184, 185];
@@ -787,11 +791,11 @@ describe('CORPUS-018 — origines documentaires', () => {
     300_000,
   );
 
-  test.skipIf(!existsSync(WORD_DIRECTORY))(
+  test.skipIf(wordFiles().length === 0)(
     '5 documents réenregistrés par Microsoft Word (PC de référence)',
     async () => {
       await withSandbox(async (sandbox) => {
-        const files = readdirSync(WORD_DIRECTORY).filter((name) => name.endsWith('.docx'));
+        const files = wordFiles();
         expect(files.length).toBeGreaterThanOrEqual(5);
         for (const name of files) {
           const seed = Number(/(\d+)/u.exec(name)?.[1]);

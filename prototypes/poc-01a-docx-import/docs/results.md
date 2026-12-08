@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                   |
-| -------------------- | ---------------------------------------- |
-| Projet               | Roman Studio                             |
-| Prototype            | POC-01A                                  |
-| Intitulé             | Importation DOCX                         |
-| Version cible        | V0.1                                     |
-| Lot                  | L02                                      |
-| Version du rapport   | 1.0                                      |
-| Version du protocole | 1.0                                      |
-| Statut               | En attente d'exécution sur le PC Windows |
-| Date                 | 2026-12-08                               |
-| Branche              | `poc-01a-docx-import`                    |
+| Propriété            | Valeur                                          |
+| -------------------- | ----------------------------------------------- |
+| Projet               | Roman Studio                                    |
+| Prototype            | POC-01A                                         |
+| Intitulé             | Importation DOCX                                |
+| Version cible        | V0.1                                            |
+| Lot                  | L02                                             |
+| Version du rapport   | 1.0                                             |
+| Version du protocole | 1.0                                             |
+| Statut               | Essais Windows conformes, origine Word en cours |
+| Date                 | 2026-12-08                                      |
+| Branche              | `poc-01a-docx-import`                           |
 
 Les essais ont été lancés sur instruction de l'auteur du 2026-12-08
 (« faire dans l'ordre des documents »), valant autorisation
@@ -69,22 +69,27 @@ sur le PC Windows de référence et l'approbation de l'auteur (REC-023).
 | 030       | Confidentialité            | 10/10                                                                      | CRIT-203 à 212                |
 | —         | Compatibilité éditeur      | 10/10 chargés dans le schéma POC-02, aller-retour sans perte               | CRIT-144                      |
 
-Qualité : TypeScript, ESLint (0 avertissement), Prettier ; 191 tests
-POC-01A (1 ignoré : origine Word, voir § 7).
+Qualité : TypeScript, ESLint (0 avertissement), Prettier. PC Windows :
+588 tests conformes sur 590 (2 ignorés : LibreOffice absent du PC,
+conforme sous Linux ; origine Word, voir § 7).
 
-## 5. Mesures (CORPUS-026, Linux, 10 à froid + 10 à chaud)
+## 5. Mesures (CORPUS-026, 10 à froid + 10 à chaud)
+
+PC Windows de référence (Windows 10.0.26300, 12 cœurs, 15,2 Gio, Node 22.23.5), 2026-12-08 :
 
 | Critère  | Mots    | Médiane à froid | Médiane à chaud | Maximum | Seuil | Résultat |
 | -------- | ------- | --------------- | --------------- | ------- | ----- | -------- |
-| CRIT-213 | 1 000   | 0,41 s          | 0,48 s          | 0,65 s  | 2 s   | Conforme |
-| CRIT-214 | 10 000  | 0,66 s          | 0,52 s          | 0,75 s  | 5 s   | Conforme |
-| CRIT-215 | 25 000  | 0,57 s          | 0,72 s          | 0,82 s  | 10 s  | Conforme |
-| CRIT-216 | 50 000  | 0,89 s          | 0,66 s          | 1,10 s  | 15 s  | Conforme |
-| CRIT-217 | 100 000 | 1,04 s          | 0,92 s          | 1,13 s  | 30 s  | Conforme |
-| CRIT-218 | 250 000 | 1,75 s          | 1,71 s          | 1,86 s  | 90 s  | Conforme |
+| CRIT-213 | 1 000   | 0,39 s          | 0,36 s          | 0,44 s  | 2 s   | Conforme |
+| CRIT-214 | 10 000  | 0,47 s          | 0,41 s          | 0,53 s  | 5 s   | Conforme |
+| CRIT-215 | 25 000  | 0,50 s          | 0,47 s          | 0,51 s  | 10 s  | Conforme |
+| CRIT-216 | 50 000  | 0,59 s          | 0,55 s          | 0,64 s  | 15 s  | Conforme |
+| CRIT-217 | 100 000 | 0,74 s          | 0,67 s          | 0,77 s  | 30 s  | Conforme |
+| CRIT-218 | 250 000 | 1,15 s          | 1,08 s          | 1,22 s  | 90 s  | Conforme |
+
+Mesures préliminaires Linux (2 cœurs) : maximum 1,86 s pour 250 000 mots.
 
 CRIT-219 : progression strictement croissante jusqu'à 100 % (120/120).
-CRIT-220 : annulation pendant la conversion, 0,02 s au maximum (seuil 2 s).
+CRIT-220 : annulation pendant la conversion, moins de 0,01 s sous Windows (seuil 2 s).
 
 Complémentaires : 1 000 000 de mots préparés en 6,5 s (CRIT-231) ;
 500 images en 3,8 s (CRIT-232) ; mémoire maximale du processus
