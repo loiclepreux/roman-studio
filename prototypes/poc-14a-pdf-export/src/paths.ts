@@ -127,8 +127,8 @@ export async function resolveDestination(
       'Destination refusée (PATH-014) : ce n’est pas un répertoire.',
       { details: ['PATH-014'] },
     );
-  fs.check('access', resolved);
   try {
+    fs.check('access', resolved);
     await access(resolved, constants.W_OK);
   } catch (error) {
     throw new ExportError(
@@ -143,6 +143,7 @@ export async function resolveDestination(
       throw forbidden('PATH-011', 'le fichier de destination est un lien');
     if (!target.isFile()) throw forbidden('PATH-007', 'la destination n’est pas un fichier');
     try {
+      fs.check('access', path);
       await access(path, constants.W_OK);
     } catch (error) {
       throw new ExportError(

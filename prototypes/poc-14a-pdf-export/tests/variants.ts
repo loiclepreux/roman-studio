@@ -142,22 +142,20 @@ export const AREA = {
 };
 
 /**
- * Exporte `document`, altère le PDF produit avec pdf-lib (mutation
- * contrôlée), puis le soumet de nouveau au validateur indépendant.
+ * Exporte `document`, altère le PDF produit (octets bruts ou objets
+ * pdf-lib), puis le soumet de nouveau au validateur indépendant.
  */
-export async function mutateAndValidate(
+export async function damageAndValidate(
   document: NativeDocument,
-  mutate: (pdf: PDFDocument) => void | Promise<void>,
+  damage: (bytes: Buffer) => Buffer | Promise<Buffer>,
   profile: ProfileInput = {},
 ): Promise<ValidationResult> {
   return withBench(async (bench) => {
     const source = installNative(bench, document);
     const produced = await produce(bench, source, profile);
     expect(produced.validation.valid).toBe(true);
-    const pdf = await PDFDocument.load(produced.bytes, { updateMetadata: false });
-    await mutate(pdf);
     const path = join(bench.root, 'altere.pdf');
-    writeFileSync(path, await pdf.save({ useObjectStreams: false, updateFieldAppearances: false }));
+    writeFileSync(path, await damage(Buffer.from(produced.bytes)));
     return validatePdf({
       path,
       source,
@@ -168,6 +166,29 @@ export async function mutateAndValidate(
       confidential: [bench.root],
     });
   });
+}
+
+/** Mutation au niveau des objets PDF (pdf-lib), enregistrement en table de références classique. */
+export function mutateAndValidate(
+  document: NativeDocument,
+  mutate: (pdf: PDFDocument) => void | Promise<void>,
+  profile: ProfileInput = {},
+): Promise<ValidationResult> {
+  return damageAndValidate(
+    document,
+    async (bytes) => {
+      const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+      await mutate(pdf);
+      return Buffer.from(
+        await pdf.save({
+          useObjectStreams: false,
+          updateFieldAppearances: false,
+          addDefaultPage: false,
+        }),
+      );
+    },
+    profile,
+  );
 }
 
 /** Ajoute au contenu de la page une copie décalée de son propre contenu. */

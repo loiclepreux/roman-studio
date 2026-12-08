@@ -44,6 +44,7 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNumber,
   PDFRawStream,
   PDFString,
   PDFHexString,
@@ -146,10 +147,17 @@ function checkXref(bytes: Buffer, findings: ValidationFinding[]): void {
     visited.add(offset);
     const head = bytes.subarray(offset, offset + 4).toString('latin1');
     if (head !== 'xref') {
-      findings.push({
-        code: 'PDF-006',
-        message: 'Table de références introuvable à la position annoncée.',
-      });
+      // Table présente ailleurs dans le fichier : décalages faussés, un
+      // lecteur devrait reconstruire la table (réparation, PDF-020).
+      const elsewhere = offset < bytes.length && bytes.lastIndexOf('\nxref') > 0;
+      findings.push(
+        elsewhere
+          ? {
+              code: 'PDF-020',
+              message: 'Table de références décalée : PDF nécessitant une réparation.',
+            }
+          : { code: 'PDF-006', message: 'Table de références introuvable à la position annoncée.' },
+      );
       return;
     }
     const cursor = offset + 4;
@@ -167,10 +175,17 @@ function checkXref(bytes: Buffer, findings: ValidationFinding[]): void {
         if (entry[3] === 'n') {
           const at = Number(entry[1]);
           const found = bytes.subarray(at, at + 32).toString('latin1');
-          if (!new RegExp(`^${String(object)} ${String(Number(entry[2]))} obj`, 'u').test(found)) {
+          const header = `${String(object)} ${String(Number(entry[2]))} obj`;
+          if (!found.startsWith(header)) {
+            // En-tête d'objet mal formé à sa place : objet invalide (PDF-007) ;
+            // objet intact situé ailleurs : décalage, réparation nécessaire (PDF-020).
+            const malformed = /^\d+ \d+ \S/u.test(found);
+            const moved = !malformed && bytes.indexOf(`\n${header}`) >= 0;
             findings.push({
-              code: 'PDF-007',
-              message: `Objet ${String(object)} absent de la position annoncée (réparation nécessaire).`,
+              code: moved ? 'PDF-020' : 'PDF-007',
+              message: moved
+                ? `Objet ${String(object)} hors de la position annoncée (réparation nécessaire).`
+                : `Objet ${String(object)} invalide à la position annoncée.`,
             });
             return;
           }
@@ -185,14 +200,15 @@ function checkXref(bytes: Buffer, findings: ValidationFinding[]): void {
   }
 }
 
-function decodeStream(stream: PDFRawStream): Buffer {
+/** Flux décodé (FlateDecode) ; `null` si la compression est corrompue (PDF-008). */
+function decodeStream(stream: PDFRawStream): Buffer | null {
   const filter = stream.dict.get(PDFName.of('Filter'));
   const contents = Buffer.from(stream.getContents());
   if (filter instanceof PDFName && filter.asString() === '/FlateDecode') {
     try {
       return inflateSync(contents);
     } catch {
-      return contents;
+      return null;
     }
   }
   return contents;
@@ -290,9 +306,20 @@ async function checkSecurity(
       )
         findings.push({ code: 'SEC-024', message: `Objet interdit ${subtype.asString()}.` });
     }
-    if (object instanceof PDFRawStream)
-      scan(decodeStream(object).toString('latin1'), `flux ${String(ref.objectNumber)}`);
+    if (object instanceof PDFRawStream) {
+      const decoded = decodeStream(object);
+      if (decoded === null)
+        findings.push({
+          code: 'PDF-008',
+          message: `Flux ${String(ref.objectNumber)} corrompu (décompression impossible).`,
+        });
+      else scan(decoded.toString('latin1'), `flux ${String(ref.objectNumber)}`);
+    }
   }
+  // Arbre de pages : le compte déclaré doit égaler les feuilles réellement présentes.
+  const declared = pdf.catalog.Pages().get(PDFName.of('Count'));
+  if (!(declared instanceof PDFNumber) || declared.asNumber() !== pdf.getPageCount())
+    findings.push({ code: 'PDF-009', message: 'Arbre de pages incohérent.' });
   if (pdf.catalog.get(PDFName.of('Metadata')))
     findings.push({ code: 'MET-XMP', message: 'Métadonnées XMP présentes (non autorisées).' });
   const info = pdf.context.lookup(pdf.context.trailerInfo.Info);
@@ -453,6 +480,72 @@ function sameChar(expected: string, extracted: string): boolean {
   if (SPACE_LIKE.has(expected) && (extracted === ' ' || SPACE_LIKE.has(extracted))) return true;
   if (expected === '\u2011' && (extracted === '\u2010' || extracted === '-')) return true;
   return expected.normalize('NFC') === extracted.normalize('NFC');
+}
+
+/** Caractères attendus visibles à partir de `from` (au plus `limit`), sans blancs. */
+function expectedText(
+  expected: readonly ExpectedToken[],
+  from: number,
+  to: number,
+  limit: number,
+): string {
+  let out = '';
+  for (let index = Math.max(0, from); index < Math.min(to, expected.length); index += 1) {
+    const token = expected[index];
+    if (token?.type === 'char' && token.c.trim() !== '') out += token.c.normalize('NFC');
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** Glyphes visibles du flux extrait à partir de `from` (au plus `limit`), sans blancs. */
+function streamText(stream: readonly Token[], from: number, limit: number): string {
+  let out = '';
+  for (let index = from; index < stream.length && out.length < limit; index += 1) {
+    const token = stream[index];
+    if (token?.kind === 'glyph' && token.glyph && token.glyph.u.trim() !== '')
+      out += token.glyph.u.normalize('NFC');
+  }
+  return out;
+}
+
+/**
+ * Nature d'un écart textuel (ORA-001, ORA-002) :
+ * - PDF-016 : un caractère substitué, la suite concorde (correspondance Unicode) ;
+ * - PDF-014 : le texte extrait reprend un passage déjà rencontré (duplication) ;
+ * - PDF-015 : le texte attendu est sauté puis retrouvé plus loin (ordre) ;
+ * - PDF-013 : texte attendu absent.
+ */
+function classifyMismatch(
+  expected: readonly ExpectedToken[],
+  i: number,
+  stream: readonly Token[],
+  j: number,
+): string {
+  // Substitution cohérente (même caractère toujours remplacé par le même glyphe).
+  const wanted = (expected[i] as ExpectedChar | undefined)?.c.normalize('NFC') ?? '';
+  const got = streamText(stream, j, 1);
+  const nextExpected = [...expectedText(expected, i + 1, expected.length, 12)];
+  const nextStream = [...streamText(stream, j + 1, 12)];
+  if (
+    nextExpected.length >= 6 &&
+    nextExpected.length === nextStream.length &&
+    nextExpected.every(
+      (character, index) =>
+        character === nextStream[index] || (character === wanted && nextStream[index] === got),
+    )
+  )
+    return 'PDF-016';
+  const window = streamText(stream, j, 24);
+  if (window.length < 12) return 'PDF-013';
+  if (expectedText(expected, 0, i, Number.POSITIVE_INFINITY).includes(window)) return 'PDF-014';
+  if (expectedText(expected, i, expected.length, Number.POSITIVE_INFINITY).includes(window)) {
+    const skipped = expectedText(expected, i, expected.length, 24);
+    return streamText(stream, j, Number.POSITIVE_INFINITY).includes(skipped)
+      ? 'PDF-015'
+      : 'PDF-013';
+  }
+  return 'PDF-013';
 }
 
 /** Correspondance oracle ↔ flux extrait (règles T1 à T5). */
@@ -636,13 +729,8 @@ function align(
       j += 1;
       continue;
     }
-    const before = expected.slice(Math.max(0, i - 1), i + 1);
     fail(
-      before.length > 0 &&
-        expected[i - 1]?.type === 'char' &&
-        u === (expected[i - 1] as ExpectedChar).c
-        ? 'PDF-014'
-        : 'PDF-013',
+      classifyMismatch(expected, i, stream, j),
       `Écart textuel au caractère attendu n° ${String(i)} (attendu U+${(e.c.codePointAt(0) ?? 0).toString(16).toUpperCase()}, obtenu U+${(u.codePointAt(0) ?? 0).toString(16).toUpperCase()}).`,
     );
     return matched;
@@ -714,9 +802,13 @@ export async function validatePdf(input: ValidateInput): Promise<ValidationResul
     return finish();
   }
   if (!bytes.subarray(0, 8).toString('latin1').startsWith('%PDF-1.')) {
+    // Structure PDF reconnaissable sans signature (PDF-003) ou fichier d'une autre nature (PDF-005).
+    const pdfLike =
+      bytes.subarray(0, 4).toString('latin1') === '%PDF' ||
+      (bytes.indexOf(' 0 obj') >= 0 && bytes.lastIndexOf('%%EOF') >= 0);
     findings.push({
-      code: bytes.subarray(0, 4).toString('latin1') === '%PDF' ? 'PDF-003' : 'PDF-005',
-      message: 'Signature PDF absente ou incorrecte.',
+      code: pdfLike ? 'PDF-003' : 'PDF-005',
+      message: pdfLike ? 'Signature PDF absente ou incorrecte.' : 'Le fichier n’est pas un PDF.',
     });
     return finish();
   }
@@ -727,7 +819,13 @@ export async function validatePdf(input: ValidateInput): Promise<ValidationResul
   checkXref(bytes, findings);
   if (findings.length > 0) return finish();
   const pageCount = await checkSecurity(bytes, input, findings);
-  if (findings.some((finding) => finding.code === 'PDF-007')) return finish();
+  if (findings.some((finding) => ['PDF-007', 'PDF-008', 'PDF-009'].includes(finding.code)))
+    return finish();
+  // Arbre de pages vide : PDF.js reconstruirait des pages orphelines (réparation).
+  if (pageCount === 0) {
+    findings.push({ code: 'PDF-010', message: 'PDF sans page.' });
+    return finish();
+  }
   let doc: PDFDocumentProxy;
   try {
     doc = await openPdf(new Uint8Array(bytes));
