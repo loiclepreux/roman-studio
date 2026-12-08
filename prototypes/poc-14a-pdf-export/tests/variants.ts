@@ -2,12 +2,18 @@
  * Outils des familles de variantes : un document fictif par variante,
  * exporté puis contrôlé par le validateur indépendant.
  */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { PDFArray, PDFDocument, PDFName } from 'pdf-lib';
 import { expect } from 'vitest';
 
 import type { NativeDocument } from '../fixtures/generators/pdf.ts';
 import { analyzeCompatibility, type CompatibilityReport } from '../src/analyze.ts';
 import { DEFAULT_LIMITS, mmToPt, PAGE, profileSchema, type ProfileInput } from '../src/config.ts';
 import { extractPage, openPdf, type Glyph } from '../src/extract.ts';
+import { exportedImageCount } from '../src/service.ts';
+import { validatePdf, type ValidationResult } from '../src/validate.ts';
 import { installNative, pdfText, produce, withBench, type Produced } from './helpers.ts';
 
 export interface Checked extends Produced {
@@ -125,3 +131,53 @@ export const AREA = {
   right: mmToPt(PAGE.widthMm - PAGE.margins.right),
   center: mmToPt(PAGE.widthMm) / 2,
 };
+
+/**
+ * Exporte `document`, altère le PDF produit avec pdf-lib (mutation
+ * contrôlée), puis le soumet de nouveau au validateur indépendant.
+ */
+export async function mutateAndValidate(
+  document: NativeDocument,
+  mutate: (pdf: PDFDocument) => void | Promise<void>,
+  profile: ProfileInput = {},
+): Promise<ValidationResult> {
+  return withBench(async (bench) => {
+    const source = installNative(bench, document);
+    const produced = await produce(bench, source, profile);
+    expect(produced.validation.valid).toBe(true);
+    const pdf = await PDFDocument.load(produced.bytes, { updateMetadata: false });
+    await mutate(pdf);
+    const path = join(bench.root, 'altere.pdf');
+    writeFileSync(path, await pdf.save({ useObjectStreams: false, updateFieldAppearances: false }));
+    return validatePdf({
+      path,
+      source,
+      profile: produced.profile,
+      report: produced.analysis.report,
+      exportedImages: exportedImageCount(source, produced.analysis),
+      limits: DEFAULT_LIMITS,
+      confidential: [bench.root],
+    });
+  });
+}
+
+/** Ajoute au contenu de la page une copie décalée de son propre contenu. */
+export function duplicateContent(
+  pdf: PDFDocument,
+  pageIndex: number,
+  dx: number,
+  dy: number,
+): void {
+  const page = pdf.getPage(pageIndex);
+  const contents = page.node.get(PDFName.of('Contents'));
+  const refs = contents instanceof PDFArray ? contents.asArray() : [contents];
+  const open = pdf.context.register(
+    pdf.context.stream(`q 1 0 0 1 ${String(dx)} ${String(dy)} cm\n`),
+  );
+  const close = pdf.context.register(pdf.context.stream('\nQ\n'));
+  const before = pdf.context.register(pdf.context.stream('q\n'));
+  page.node.set(
+    PDFName.of('Contents'),
+    pdf.context.obj([before, ...refs, close, open, ...refs, close]),
+  );
+}

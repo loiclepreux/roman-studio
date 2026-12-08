@@ -416,6 +416,38 @@ function isSpaceGlyph(u: string): boolean {
   return u === ' ' || SPACE_LIKE.has(u);
 }
 
+const COMBINING = /^\p{M}+$/u;
+
+/** Deux glyphes visibles dont les boîtes (chasse) se recouvrent nettement. */
+function overlappingGlyphs(page: PageContent, top: number, bottom: number): boolean {
+  const glyphs = page.glyphs
+    .filter(
+      (glyph) =>
+        glyph.y < page.height - top &&
+        glyph.y > bottom &&
+        glyph.u.trim() !== '' &&
+        !COMBINING.test(glyph.u) &&
+        glyph.w > 0.1 * glyph.size &&
+        !glyph.invisible,
+    )
+    .sort((a, b) => a.x - b.x);
+  for (let index = 0; index < glyphs.length; index += 1) {
+    const a = glyphs[index] as Glyph;
+    for (let next = index + 1; next < glyphs.length; next += 1) {
+      const b = glyphs[next] as Glyph;
+      if (b.x >= a.x + a.w) break;
+      const horizontal = Math.min(a.x + a.w, b.x + b.w) - b.x;
+      const size = Math.min(a.size, b.size);
+      const dy = Math.abs(a.y - b.y);
+      // Même ligne de base : le crénage rapproche des glyphes (« r, ») ;
+      // seule une superposition quasi totale est retenue.
+      const share = dy < 0.05 ? 0.9 : 0.5;
+      if (horizontal > share * Math.min(a.w, b.w) && dy < 0.6 * size) return true;
+    }
+  }
+  return false;
+}
+
 function sameChar(expected: string, extracted: string): boolean {
   if (expected === extracted) return true;
   if (SPACE_LIKE.has(expected) && (extracted === ' ' || SPACE_LIKE.has(extracted))) return true;
@@ -855,6 +887,13 @@ export async function validatePdf(input: ValidateInput): Promise<ValidationResul
             message: `Page ${String(page.number)} : illustration hors de la zone imprimable.`,
           });
       }
+      // Chevauchement de glyphes : boîtes qui se recouvrent sur plus de la
+      // moitié du plus étroit (hors signes combinants et glyphes sans chasse).
+      if (overlappingGlyphs(page, top, bottom))
+        findings.push({
+          code: 'PAG-023',
+          message: `Page ${String(page.number)} : glyphes superposés.`,
+        });
       // Chevauchement : lignes distinctes trop proches.
       const baselines = [
         ...new Set(
