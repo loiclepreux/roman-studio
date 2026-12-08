@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { resolve, sep } from 'node:path';
 
 import { z } from 'zod';
 
@@ -236,6 +236,8 @@ export interface AnalyzeInput {
   workspace: string;
   limits: ExportLimits;
   destination: { name: string; exists: boolean; sha256: string | null };
+  /** Empreinte du chemin résolu de destination (liée au jeton, absente du rapport). */
+  destinationKey?: string;
 }
 
 export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysis> {
@@ -727,6 +729,8 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
   ];
 
   const core = {
+    exportId: input.exportId,
+    destinationKey: input.destinationKey ?? null,
     source: document.revision.id,
     sha: source.sha256,
     profile: input.profileSha256,
@@ -761,5 +765,3 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
   };
   return { report: reportSchema.parse(report), resources };
 }
-
-export { join };
