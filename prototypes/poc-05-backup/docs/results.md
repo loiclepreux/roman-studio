@@ -2,24 +2,24 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                   |
-| -------------------- | ---------------------------------------- |
-| Projet               | Roman Studio                             |
-| Prototype            | POC-05                                   |
-| Intitulé             | Sauvegarde et restauration des données   |
-| Version cible        | V0.1                                     |
-| Lot                  | L02                                      |
-| Version du rapport   | 1.0                                      |
-| Version du protocole | 1.0                                      |
-| Statut               | En attente d'exécution sur le PC Windows |
-| Date                 | 2026-12-08                               |
-| Branche              | `poc-05-backup`                          |
+| Propriété            | Valeur                                 |
+| -------------------- | -------------------------------------- |
+| Projet               | Roman Studio                           |
+| Prototype            | POC-05                                 |
+| Intitulé             | Sauvegarde et restauration des données |
+| Version cible        | V0.1                                   |
+| Lot                  | L02                                    |
+| Version du rapport   | 1.0                                    |
+| Version du protocole | 1.0                                    |
+| Statut               | Réceptionné par l'auteur le 2026-12-08 |
+| Date                 | 2026-12-08                             |
+| Branche              | `poc-05-backup`                        |
 
 Le 2026-12-08, l'auteur a exécuté sur le PC Windows de référence
 (Windows 10.0.26300, 12 cœurs, 15,2 Gio, Node 22.23.5) : `pnpm run check`
 (398 tests, dont les 147 de POC-05, tous conformes), la démonstration et
 le banc complet (§ 5). Les mesures Linux (2 cœurs, 8 Gio) sont gardées en
-annexe (§ 5 bis). La réception relève de l'auteur (plan de pilotage, § 5).
+annexe (§ 5 bis). Prototype réceptionné par l'auteur le 2026-12-08 (décision D12).
 
 ## 2. Références
 
@@ -152,6 +152,6 @@ annulation hors phase critique) sont vérifiés par les tests.
 ## 8. Décision proposée
 
 Faisabilité du format `.rsbackup` démontrée sur le PC Windows de
-référence. Réception soumise à la validation de l'auteur ; points
+référence. Réceptionné par l'auteur le 2026-12-08 (D12) ; points
 ouverts reportés au lot L03 (intégration Electron, Worker Threads si
 blocage de l'interface, USB/NAS en essais complémentaires).

@@ -10,6 +10,8 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ### POC-05 — sauvegarde et restauration (2026-12-08)
 
+- Réceptionné par l'auteur après essais sur le PC Windows de référence ;
+  décision D12 reportée dans la matrice de pilotage.
 - Format `.rsbackup` : manifeste strict, empreintes SHA-256, copie SQLite
   cohérente, publication atomique, rotation GFS 7/4/6.
 - Restauration isolée avec bascule et retour arrière ; reprise après
