@@ -86,6 +86,8 @@ export interface CommonOptions {
   allowedRoots: readonly string[];
   limits?: ExportLimits;
   crashAt?: string;
+  /** Dossier des polices (essais) ; paquet @fontsource par défaut. */
+  fontDirectory?: string;
 }
 
 export interface PrepareExportOptions extends CommonOptions {
@@ -244,6 +246,7 @@ export async function prepareExport(options: PrepareExportOptions): Promise<Prep
       destination: { name: destination.name, exists: existing !== null, sha256: existing },
       destinationKey: sha256(destination.path),
       readResource: (path) => fs.readFile(path),
+      ...(options.fontDirectory ? { fontDirectory: options.fontDirectory } : {}),
     });
     crashIfRequested('analyze', options.crashAt);
     if (options.signal?.aborted) throw new ExportError('CANCELLED', 'Exportation annulée.');
@@ -569,6 +572,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
       },
       destinationKey: sha256(destination.path),
       readResource: (path) => fs.readFile(path),
+      ...(options.fontDirectory ? { fontDirectory: options.fontDirectory } : {}),
     });
     if (analysis.report.confirmationToken !== prepared.report.confirmationToken)
       throw new ExportError(

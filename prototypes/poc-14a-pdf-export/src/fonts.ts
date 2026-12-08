@@ -31,6 +31,8 @@ export interface FontFace {
 
 export interface FontCatalog {
   faces: FontFace[];
+  /** Variantes Noto Serif absentes (« 700-italic »…) : synthétisées par le moteur, déclarées (FNT-007). */
+  missingVariants: string[];
   /** Points de code couverts par la variante normale (toutes plages). */
   covers(codePoint: number, weight?: 400 | 700, style?: 'normal' | 'italic'): boolean;
   css(): string;
@@ -75,19 +77,40 @@ export function inspectFont(bytes: Buffer, label: string): FontkitFont {
   return font;
 }
 
-let cached: FontFace[] | null = null;
+const cache = new Map<string, { faces: FontFace[]; missing: string[] }>();
 
-function notoFaces(): FontFace[] {
-  if (cached) return cached;
-  const directory = packageDirectory();
+/**
+ * Faces Noto Serif du dossier `directory` (paquet @fontsource par
+ * défaut). La variante normale est obligatoire (FNT-001) ; une autre
+ * variante absente est signalée (FNT-007).
+ */
+function notoFaces(directory: string): { faces: FontFace[]; missing: string[] } {
+  const known = cache.get(directory);
+  if (known) return known;
   const faces: FontFace[] = [];
+  const missing: string[] = [];
   for (const variant of VARIANTS) {
-    const css = readFileSync(join(directory, variant.css), 'utf8');
+    const key = `${String(variant.weight)}-${variant.style}`;
+    const cssPath = join(directory, variant.css);
+    if (!existsSync(cssPath)) {
+      if (key === '400-normal')
+        throw new ExportError('FONT_INVALID', 'Police principale Noto Serif indisponible.', {
+          details: ['FONT_MISSING'],
+        });
+      missing.push(key);
+      continue;
+    }
+    const css = readFileSync(cssPath, 'utf8');
     for (const block of css.split('@font-face').slice(1)) {
       const file = /url\(\.\/files\/([^)]+\.woff2)\)/u.exec(block)?.[1];
       if (!file) continue;
       const range = /unicode-range:\s*([^;]+);/u.exec(block)?.[1]?.trim() ?? null;
-      const bytes = readFileSync(join(directory, 'files', file));
+      const path = join(directory, 'files', file);
+      if (!existsSync(path))
+        throw new ExportError('FONT_INVALID', `Fichier de police absent (${file}).`, {
+          details: ['FONT_MISSING'],
+        });
+      const bytes = readFileSync(path);
       const font = inspectFont(bytes, file);
       faces.push({
         family: FONT_FAMILY,
@@ -101,8 +124,9 @@ function notoFaces(): FontFace[] {
       });
     }
   }
-  cached = faces;
-  return faces;
+  const result = { faces, missing };
+  cache.set(directory, result);
+  return result;
 }
 
 function inRange(range: string | null, codePoint: number): boolean {
@@ -115,8 +139,12 @@ function inRange(range: string | null, codePoint: number): boolean {
   });
 }
 
-export function loadFontCatalog(extraFont: string | null = null): FontCatalog {
-  const faces = [...notoFaces()];
+export function loadFontCatalog(
+  extraFont: string | null = null,
+  options: { directory?: string } = {},
+): FontCatalog {
+  const noto = notoFaces(options.directory ?? packageDirectory());
+  const faces = [...noto.faces];
   if (extraFont !== null) {
     if (!existsSync(extraFont))
       throw new ExportError('FONT_INVALID', 'Police complémentaire introuvable.', {
@@ -150,6 +178,7 @@ export function loadFontCatalog(extraFont: string | null = null): FontCatalog {
   }
   return {
     faces,
+    missingVariants: [...noto.missing],
     covers(codePoint, weight = 400, style = 'normal') {
       return coverage.get(`${String(weight)}-${style}`)?.has(codePoint) ?? false;
     },

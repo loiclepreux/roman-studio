@@ -941,6 +941,11 @@ export async function validatePdf(input: ValidateInput): Promise<ValidationResul
     result.counts.blocks = expected.tokens.filter((token) => token.type === 'bound').length;
     const pageOf = new Map(pages.map((page) => [page.number, page]));
     let markErrors = 0;
+    const synthesized = new Set(
+      input.report.limitations
+        .filter((limitation) => limitation.code === 'FONT_VARIANT_MISSING')
+        .map((limitation) => limitation.location.item ?? ''),
+    );
     expected.tokens.forEach((token, index) => {
       if (token.type !== 'char' || token.generated || token.c.trim() === '') return;
       const glyph = matched.get(index)?.glyph;
@@ -948,8 +953,12 @@ export async function validatePdf(input: ValidateInput): Promise<ValidationResul
       if (!glyph || !page) return;
       const errors: string[] = [];
       if (/NotoSerif/u.test(glyph.font)) {
-        if (glyph.bold !== token.bold) errors.push('gras');
-        if (glyph.italic !== token.italic) errors.push('italique');
+        // Variante absente déclarée (FNT-007) : graisse ou italique synthétisés.
+        const variant = `${token.bold ? '700' : '400'}-${token.italic ? 'italic' : 'normal'}`;
+        if (!synthesized.has(variant)) {
+          if (glyph.bold !== token.bold) errors.push('gras');
+          if (glyph.italic !== token.italic) errors.push('italique');
+        }
       }
       if (token.underline && !hasRect(page, glyph, 'underline')) errors.push('souligné');
       if (token.strike && !hasRect(page, glyph, 'strike')) errors.push('barré');

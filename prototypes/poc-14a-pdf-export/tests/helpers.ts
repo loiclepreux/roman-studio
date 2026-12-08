@@ -66,6 +66,7 @@ export async function produce(
   source: ValidatedSource,
   profileInput: ProfileInput = {},
   name = 'sortie.pdf',
+  options: { fontDirectory?: string } = {},
 ): Promise<Produced> {
   const profile = profileSchema.parse(profileInput);
   const analysis = await analyzeCompatibility({
@@ -76,6 +77,7 @@ export async function produce(
     workspace: bench.workspace,
     limits: DEFAULT_LIMITS,
     destination: { name, exists: false, sha256: null },
+    ...options,
   });
   const work = mkdtempSync(join(bench.root, 'travail-'));
   const generated = await generatePdf({

@@ -20,14 +20,20 @@ export interface Checked extends Produced {
   text: string;
 }
 
+/** Options d'essai : dossier de polices substitué (FNT-001, FNT-007). */
+export interface VariantOptions {
+  fontDirectory?: string;
+}
+
 /** Exporte `document` et renvoie le résultat (validation comprise) et le texte extrait. */
 export async function exportOf(
   document: NativeDocument,
   profile: ProfileInput = {},
+  options: VariantOptions = {},
 ): Promise<Checked> {
   return withBench(async (bench) => {
     const source = installNative(bench, document);
-    const produced = await produce(bench, source, profile);
+    const produced = await produce(bench, source, profile, 'sortie.pdf', options);
     return { ...produced, text: await pdfText(produced.path) };
   });
 }
@@ -36,8 +42,9 @@ export async function exportOf(
 export async function expectConform(
   document: NativeDocument,
   profile: ProfileInput = {},
+  options: VariantOptions = {},
 ): Promise<Checked> {
-  const result = await exportOf(document, profile);
+  const result = await exportOf(document, profile, options);
   expect(result.analysis.report.blockingReasons).toEqual([]);
   expect(
     result.validation.findings,
@@ -57,6 +64,7 @@ export const VARIANT_TIMEOUT = 120_000;
 export async function analyzeOnly(
   document: NativeDocument,
   profile: ProfileInput = {},
+  options: VariantOptions = {},
 ): Promise<CompatibilityReport> {
   return withBench(async (bench) => {
     const source = installNative(bench, document);
@@ -69,6 +77,7 @@ export async function analyzeOnly(
       workspace: bench.workspace,
       limits: DEFAULT_LIMITS,
       destination: { name: 'sortie.pdf', exists: false, sha256: null },
+      ...options,
     });
     return analysis.report;
   });

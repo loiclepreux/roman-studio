@@ -116,6 +116,8 @@ export interface AnalyzeInput {
   destination: { name: string; exists: boolean; sha256: string | null };
   destinationKey?: string;
   readResource?: (path: string) => Promise<Buffer>;
+  /** Dossier des polices Noto Serif (essais FNT-001, FNT-007) ; paquet @fontsource par défaut. */
+  fontDirectory?: string;
 }
 
 const MIME_OF: Partial<Record<ResourceFormat, string>> = {
@@ -242,21 +244,49 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
 
   // Polices (CORPUS-010) : police complémentaire contrôlée, glyphes couverts.
   let fonts: FontCatalog;
+  const fontOptions = input.fontDirectory ? { directory: input.fontDirectory } : {};
   try {
-    fonts = loadFontCatalog(profile.extraFont);
+    fonts = loadFontCatalog(profile.extraFont, fontOptions);
   } catch (error) {
     const code =
       error instanceof ExportError ? (error.details[0] ?? 'FONT_INVALID') : 'FONT_INVALID';
-    add({
-      code,
-      level: 'N4',
-      severity: 'blocking',
-      message: 'Police complémentaire refusée (illisible, absente ou incorporation interdite).',
-      action: 'Retirer ou remplacer la police complémentaire.',
-      location: { item: 'extraFont' },
-    });
-    fonts = loadFontCatalog(null);
+    try {
+      fonts = loadFontCatalog(null, fontOptions);
+      add({
+        code,
+        level: 'N4',
+        severity: 'blocking',
+        message: 'Police complémentaire refusée (illisible, absente ou incorporation interdite).',
+        action: 'Retirer ou remplacer la police complémentaire.',
+        location: { item: 'extraFont' },
+      });
+    } catch {
+      // Police principale indisponible (FNT-001) : exportation impossible.
+      add({
+        code: 'FONT_MISSING',
+        level: 'N4',
+        severity: 'blocking',
+        message: 'Police principale Noto Serif indisponible ou incomplète.',
+        action: 'Réinstaller l’application.',
+        location: { item: 'police principale' },
+      });
+      fonts = {
+        faces: [],
+        missingVariants: [],
+        covers: () => false,
+        css: () => '',
+      };
+    }
   }
+  for (const variant of fonts.missingVariants)
+    add({
+      code: 'FONT_VARIANT_MISSING',
+      level: 'N3',
+      severity: 'minor',
+      message: `Variante de police ${variant} absente : graisse ou italique synthétisés.`,
+      action: 'Accepter le rendu synthétisé ou réinstaller la police.',
+      location: { item: variant },
+    });
 
   // Texte : caractères interdits, glyphes, styles.
   const uncovered = new Set<string>();
