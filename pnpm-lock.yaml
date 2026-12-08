@@ -278,6 +278,15 @@ importers:
         specifier: 9.16.2
         version: 9.16.2
 
+  prototypes/poc-01b-docx-export:
+    dependencies:
+      docx:
+        specifier: 9.16.2
+        version: 9.16.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   prototypes/poc-02-editor:
     dependencies:
       '@tiptap/core':

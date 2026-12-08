@@ -1,0 +1,20 @@
+{
+  "name": "@roman-studio/poc-01b-docx-export",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "POC-01B — Exportation DOCX locale, validée et non destructive (données fictives)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "node --experimental-strip-types --no-warnings src/index.ts",
+    "bench": "node --experimental-strip-types --no-warnings scripts/benchmark.ts",
+    "bench:small": "node --experimental-strip-types --no-warnings scripts/benchmark.ts --small",
+    "word:outputs": "node --experimental-strip-types --no-warnings scripts/word-outputs.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "docx": "9.16.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {}
+}
