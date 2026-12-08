@@ -76,7 +76,9 @@ Chaque correction a été suivie de la réexécution des familles concernées.
 | ANO-12 | Police principale ou variante absente non gérée (FNT-001, FNT-007)                                | Police principale obligatoire ; variante absente déclarée et tolérée  |
 | ANO-13 | Garde des fichiers sensibles sans règle PDF (CONF-013)                                            | `check:sensitive` refuse tout PDF suivi par Git                       |
 
-Aucune anomalie ouverte.
+| ANO-14 | Windows : émojis composés rendus par la police de secours du système sans table ToUnicode (glyphe U+0000) ; UNI-018 et NAT-004 refusés à tort | Règle T8 : admis seulement pour des caractères déclarés dans le rapport ; message GLYPH_FALLBACK précisé (texte non copiable) ; essai de reproduction unmapped.test.ts |
+
+Aucune anomalie ouverte. ANO-14 reste à confirmer par la campagne Windows.
 
 ## 4. Limitations et écarts déclarés
 
@@ -91,6 +93,9 @@ Aucune anomalie ouverte.
 - Volumes MAX-001, 005, 006, 008, 009 et pages MAX-010 : comparaison
   éprouvée par une limite égale à la taille produite ; valeurs de
   production vérifiées (pas de document réel de 128 Mio ou 10 000 pages).
+- Émojis composés sous Windows : rendus, mais leur texte n’est pas
+  copiable depuis le PDF (police de secours sans ToUnicode), déclaré
+  par GLYPH_FALLBACK.
 - Comparaison bidirectionnelle par segment visuel (UAX 9 simplifié) :
   suffisante pour le texte mixte du corpus, non prouvée pour des
   imbrications bidirectionnelles complexes.

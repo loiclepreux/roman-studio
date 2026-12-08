@@ -363,7 +363,7 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
         code: 'GLYPH_FALLBACK',
         level: 'N2',
         severity: 'minor',
-        message: `${String(uncovered.size)} caractère(s) sans glyphe Noto Serif : police de secours locale autorisée.`,
+        message: `${String(uncovered.size)} caractère(s) sans glyphe Noto Serif : police de secours locale autorisée ; selon le système, le texte de ces caractères (émojis composés) peut ne pas être copiable depuis le PDF.`,
         action: 'Vérifier le rendu de ces caractères.',
         location: { item: 'glyphes' },
       });

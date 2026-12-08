@@ -80,6 +80,8 @@ export interface ValidationResult {
     images: number;
     blankPages: number;
     fonts: string[];
+    /** Glyphes sans correspondance Unicode admis par la règle T8. */
+    unmappedGlyphs?: number;
   };
   durationMs: number;
 }
@@ -383,7 +385,7 @@ async function checkSecurity(
   return pdf.getPageCount();
 }
 
-interface Token {
+export interface Token {
   /** `blank` : ligne vide déduite de l'interligne (retours explicites consécutifs). */
   kind: 'glyph' | 'line' | 'gap' | 'blank';
   glyph?: Glyph;
@@ -573,11 +575,56 @@ function classifyMismatch(
   return 'PDF-013';
 }
 
+/** Glyphe sans correspondance Unicode exploitable (table ToUnicode absente). */
+function unmapped(u: string): boolean {
+  return [...u].every((character) => character === '\u0000');
+}
+
+const NEUTRAL_IN_CLUSTER = /^[\p{Cf}\p{M}\uFE0E\uFE0F]$/u;
+
+/**
+ * Suite de graphèmes attendus, à partir de `i`, dont chacun contient au
+ * moins un caractère déclaré sans glyphe (rapport : uncoveredCharacters)
+ * et ne contient rien d'autre que des caractères déclarés ou neutres
+ * (ZWJ, sélecteurs de variante, signes combinants).
+ */
+function declaredRun(
+  expected: readonly ExpectedToken[],
+  i: number,
+  declared: ReadonlySet<number>,
+): { end: number; codePoints: number } {
+  let text = '';
+  const owners: number[] = [];
+  for (let index = i; index < expected.length && text.length < 256; index += 1) {
+    const token = expected[index];
+    if (token?.type !== 'char' || token.generated) break;
+    for (const _ of token.c) owners.push(index);
+    text += token.c;
+  }
+  let consumed = 0;
+  let codePoints = 0;
+  for (const { segment } of new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(text)) {
+    const points = [...segment];
+    const ok =
+      points.some((point) => declared.has(point.codePointAt(0) ?? 0)) &&
+      points.every(
+        (point) => declared.has(point.codePointAt(0) ?? 0) || NEUTRAL_IN_CLUSTER.test(point),
+      );
+    if (!ok) break;
+    consumed += points.length;
+    codePoints += points.length;
+  }
+  const end = consumed === 0 ? i : (owners[consumed - 1] ?? i) + 1;
+  return { end, codePoints };
+}
+
 /** Correspondance oracle ↔ flux extrait (règles T1 à T5). */
-function align(
+export function align(
   expected: readonly ExpectedToken[],
   stream: readonly Token[],
   findings: ValidationFinding[],
+  declared: ReadonlySet<number> = new Set(),
+  counts: { unmapped: number } = { unmapped: 0 },
 ): Map<number, Token> {
   const matched = new Map<number, Token>();
   // Le flux extrait est mis en NFC par groupes de glyphes d'une même ligne.
@@ -645,6 +692,21 @@ function align(
       return matched;
     }
     // Caractère attendu.
+    // T8 : glyphes sans correspondance Unicode (police de secours du
+    // système, émojis composés) ; admis seulement pour une suite de
+    // graphèmes entièrement déclarés sans glyphe Noto Serif.
+    if (x.kind === 'glyph' && unmapped(x.glyph?.u ?? '')) {
+      const run = declaredRun(expected, i, declared);
+      let k = j;
+      while (stream[k]?.kind === 'glyph' && unmapped(stream[k]?.glyph?.u ?? '')) k += 1;
+      if (run.end > i && k - j <= run.codePoints) {
+        for (let index = i; index < run.end; index += 1) matched.set(index, x);
+        counts.unmapped += k - j;
+        i = run.end;
+        j = k;
+        continue;
+      }
+    }
     if (x.kind === 'line') {
       // T4 : retour de mise en page ; une espace attendue peut y être absorbée.
       if (e.c === ' ') {
@@ -1059,7 +1121,12 @@ export async function validatePdf(input: ValidateInput): Promise<ValidationResul
 
     // Niveau 2 : texte, ordre, marques.
     const stream = mainStream(pages, { top, bottom, lineSpacing: input.profile.lineSpacing });
-    const matched = align(expected.tokens, stream.tokens, findings);
+    const declared = new Set(
+      input.report.uncoveredCharacters.map((code) => Number.parseInt(code.slice(2), 16)),
+    );
+    const unmappedCounts = { unmapped: 0 };
+    const matched = align(expected.tokens, stream.tokens, findings, declared, unmappedCounts);
+    result.counts.unmappedGlyphs = unmappedCounts.unmapped;
     result.counts.characters = expected.tokens.filter((token) => token.type === 'char').length;
     result.counts.blocks = expected.tokens.filter((token) => token.type === 'bound').length;
     const pageOf = new Map(pages.map((page) => [page.number, page]));

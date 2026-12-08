@@ -13,29 +13,29 @@ La matrice est produite mécaniquement : pour chaque critère, les variantes de 
 
 ## 2. Couverture des 338 variantes
 
-| Famille | Variantes | Couvertes | Fichiers d’essai          |
-| ------- | --------: | --------: | ------------------------- |
-| TXT     |        24 |        24 | `text.test.ts`            |
-| UNI     |        20 |        20 | `unicode.test.ts`         |
-| STY     |        16 |        16 | `style.test.ts`           |
-| PAG     |        24 |        24 | `pagination.test.ts`      |
-| FNT     |        15 |        15 | `fonts.test.ts`           |
-| TBL     |        16 |        16 | `tables.test.ts`          |
-| IMG     |        15 |        15 | `images.test.ts`          |
-| MET     |        10 |        10 | `metadata.test.ts`        |
-| CMP     |        16 |        16 | `compat.test.ts`          |
-| RSD     |        20 |        20 | `sources.test.ts`         |
-| PDF     |        20 |        20 | `pdfMutations.test.ts`    |
-| PATH    |        20 |        20 | `paths.test.ts`           |
-| SEC     |        25 |        25 | `security.test.ts`        |
-| CONF    |        15 |        15 | `confidentiality.test.ts` |
-| LIM     |        30 |        30 | `limits.test.ts`          |
-| TRX     |        12 |        12 | `transactions.test.ts`    |
-| INT     |        12 |        12 | `interruptions.test.ts`   |
-| ERR     |        12 |        12 | `errors.test.ts`          |
-| CONC    |        10 |        10 | `concurrency.test.ts`     |
-| PERF    |         6 |         6 | `scripts/benchmark.ts`    |
-| Total   |       338 |       338 |                           |
+| Famille | Variantes | Couvertes | Fichiers d’essai                      |
+| ------- | --------: | --------: | ------------------------------------- |
+| TXT     |        24 |        24 | `text.test.ts`                        |
+| UNI     |        20 |        20 | `unicode.test.ts`, `unmapped.test.ts` |
+| STY     |        16 |        16 | `style.test.ts`                       |
+| PAG     |        24 |        24 | `pagination.test.ts`                  |
+| FNT     |        15 |        15 | `fonts.test.ts`                       |
+| TBL     |        16 |        16 | `tables.test.ts`                      |
+| IMG     |        15 |        15 | `images.test.ts`                      |
+| MET     |        10 |        10 | `metadata.test.ts`                    |
+| CMP     |        16 |        16 | `compat.test.ts`                      |
+| RSD     |        20 |        20 | `sources.test.ts`                     |
+| PDF     |        20 |        20 | `pdfMutations.test.ts`                |
+| PATH    |        20 |        20 | `paths.test.ts`                       |
+| SEC     |        25 |        25 | `security.test.ts`                    |
+| CONF    |        15 |        15 | `confidentiality.test.ts`             |
+| LIM     |        30 |        30 | `limits.test.ts`                      |
+| TRX     |        12 |        12 | `transactions.test.ts`                |
+| INT     |        12 |        12 | `interruptions.test.ts`               |
+| ERR     |        12 |        12 | `errors.test.ts`                      |
+| CONC    |        10 |        10 | `concurrency.test.ts`                 |
+| PERF    |         6 |         6 | `scripts/benchmark.ts`                |
+| Total   |       338 |       338 |                                       |
 
 Variantes sans essai automatisé : aucune.
 
@@ -61,7 +61,7 @@ Critères rédigés : 153. Critères dont toutes les variantes sont couvertes : 
 | CRIT-014 | Confirmation avant remplacement                                    |         5 | `transactions`                                                           | —             |
 | CRIT-015 | Annulation avant génération                                        |         1 | `transactions`                                                           | —             |
 | CRIT-016 | Prévisualisation du PDF                                            |         2 | `compat`                                                                 | —             |
-| CRIT-017 | Conservation intégrale du texte                                    |        42 | `text`, `unicode`                                                        | —             |
+| CRIT-017 | Conservation intégrale du texte                                    |        42 | `text`, `unicode`, `unmapped`                                            | —             |
 | CRIT-018 | Conservation de l’ordre logique                                    |         3 | `text`                                                                   | —             |
 | CRIT-019 | Conservation des paragraphes                                       |         8 | `text`                                                                   | —             |
 | CRIT-020 | Conservation des paragraphes vides significatifs                   |         2 | `text`                                                                   | —             |
@@ -105,14 +105,14 @@ Critères rédigés : 153. Critères dont toutes les variantes sont couvertes : 
 | CRIT-058 | Confirmation des limitations acceptables                           |         3 | `compat`                                                                 | —             |
 | CRIT-059 | Production d’un rapport structuré                                  |        16 | `compat`                                                                 | —             |
 | CRIT-060 | Conservation locale du rapport                                     |         4 | `compat`                                                                 | —             |
-| CRIT-061 | Conservation des caractères accentués                              |        20 | `unicode`                                                                | —             |
-| CRIT-062 | Conservation des caractères Unicode pris en charge                 |        20 | `unicode`                                                                | —             |
-| CRIT-063 | Conservation des apostrophes typographiques                        |        20 | `unicode`                                                                | —             |
-| CRIT-064 | Conservation des guillemets français                               |        20 | `unicode`                                                                | —             |
-| CRIT-065 | Conservation des tirets typographiques                             |        20 | `unicode`                                                                | —             |
-| CRIT-066 | Gestion des caractères combinés                                    |        20 | `unicode`                                                                | —             |
+| CRIT-061 | Conservation des caractères accentués                              |        20 | `unicode`, `unmapped`                                                    | —             |
+| CRIT-062 | Conservation des caractères Unicode pris en charge                 |        20 | `unicode`, `unmapped`                                                    | —             |
+| CRIT-063 | Conservation des apostrophes typographiques                        |        20 | `unicode`, `unmapped`                                                    | —             |
+| CRIT-064 | Conservation des guillemets français                               |        20 | `unicode`, `unmapped`                                                    | —             |
+| CRIT-065 | Conservation des tirets typographiques                             |        20 | `unicode`, `unmapped`                                                    | —             |
+| CRIT-066 | Gestion des caractères combinés                                    |        20 | `unicode`, `unmapped`                                                    | —             |
 | CRIT-067 | Gestion des polices indisponibles                                  |        15 | `fonts`                                                                  | —             |
-| CRIT-068 | Détection des glyphes manquants                                    |        35 | `fonts`, `unicode`                                                       | —             |
+| CRIT-068 | Détection des glyphes manquants                                    |        35 | `fonts`, `unicode`, `unmapped`                                           | —             |
 | CRIT-069 | Incorporation des polices autorisées                               |        15 | `fonts`                                                                  | —             |
 | CRIT-070 | Vérification des restrictions d’incorporation                      |        15 | `fonts`                                                                  | —             |
 | CRIT-071 | Conservation du gras                                               |         3 | `style`                                                                  | —             |
