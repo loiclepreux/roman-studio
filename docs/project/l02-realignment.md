@@ -86,7 +86,7 @@ document ne modifie silencieusement un autre).
 
 Justifications : `prototypes/poc-01a-docx-import/docs/results.md`, § 2.
 
-## 6 ter. Arbitrages de POC-01B (proposés le 2026-12-08, à valider)
+## 6 ter. Arbitrages de POC-01B (validés par l'auteur le 2026-12-08 : D16 à D19)
 
 | ID     | Question                    | Proposition                                                                            |
 | ------ | --------------------------- | -------------------------------------------------------------------------------------- |
@@ -103,4 +103,5 @@ Justifications : `prototypes/poc-01b-docx-export/docs/results.md`, § 2.
 2. ~~Essais manuels de POC-02~~ : 8/8 conformes ; sécurité du collage automatisée (12/12). Mesures CRIT-025 à 027 conformes après correction de A02-06 (saisie : médiane 3,4 ms au lieu de 130 ms).
 3. ~~Compléter CAMP-007~~ : 60/60 et 10 processus parallèles conformes.
 4. ~~Arbitrages ARB-01 à ARB-05~~ : rendus le 2026-12-07. POC-02 et POC-03A réceptionnés le 2026-12-07 ; décisions D07 à D11 reportées dans la matrice.
-5. Poursuivre L02 avec POC-05 (réalisé le 2026-12-08, essais Windows à exécuter), POC-01A/01B, POC-14A et POC-13 partiel.
+5. ~~POC-05, POC-01A et POC-01B~~ : réceptionnés le 2026-12-08 (D12 à D19).
+6. Poursuivre L02 avec POC-14A (PDF simple), puis POC-13 partiel.

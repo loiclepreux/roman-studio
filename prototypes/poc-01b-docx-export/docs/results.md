@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                           |
-| -------------------- | ------------------------------------------------ |
-| Projet               | Roman Studio                                     |
-| Prototype            | POC-01B                                          |
-| Intitulé             | Exportation DOCX                                 |
-| Version cible        | V0.1                                             |
-| Lot                  | L02                                              |
-| Version du rapport   | 1.0                                              |
-| Version du protocole | 1.0                                              |
-| Statut               | Essais Windows conformes ; réception à prononcer |
-| Date                 | 2026-12-08                                       |
-| Branche              | `poc-01b-docx-export`                            |
+| Propriété            | Valeur                                 |
+| -------------------- | -------------------------------------- |
+| Projet               | Roman Studio                           |
+| Prototype            | POC-01B                                |
+| Intitulé             | Exportation DOCX                       |
+| Version cible        | V0.1                                   |
+| Lot                  | L02                                    |
+| Version du rapport   | 1.0                                    |
+| Version du protocole | 1.0                                    |
+| Statut               | Réceptionné par l'auteur le 2026-12-08 |
+| Date                 | 2026-12-08                             |
+| Branche              | `poc-01b-docx-export`                  |
 
 Les essais ont été lancés sur instruction de l'auteur du 2026-12-08
 (« continuons la suite du projet »), valant autorisation expérimentale
@@ -22,7 +22,7 @@ Node 22.23.5) ; la réception exige l'exécution sur le PC Windows de
 référence, l'ouverture des 20 documents dans Microsoft Word et
 l'approbation de l'auteur.
 
-## 2. Arbitrages proposés (à valider : ARB-09 à ARB-12)
+## 2. Décisions techniques (validées le 2026-12-08 : D16 à D19)
 
 | ID     | Question                              | Proposition et justification                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -154,5 +154,5 @@ de référence (Word 20/20) : texte, structure,
 annotations et illustrations retrouvés à l'identique par un validateur
 indépendant ; aucune publication invalide, aucun écrasement non
 autorisé, aucune perte de fichier préexistant sur 460 exécutions
-transactionnelles. Réception subordonnée à l'approbation de l'auteur et aux arbitrages
-ARB-09 à ARB-12.
+transactionnelles. Arbitrages ARB-09 à ARB-12 validés (D16 à D19) ; prototype réceptionné
+par l'auteur le 2026-12-08.
