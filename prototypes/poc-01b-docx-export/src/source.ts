@@ -314,8 +314,8 @@ export function snapshotFromDatabase(
   database: DatabaseSync,
   selection: { projectId: string; manuscriptId: string; revisionId: string },
 ): SourceDocument {
-  for (const [key, value] of Object.entries(selection)) {
-    if (!uuid.safeParse(value).success) {
+  for (const key of ['projectId', 'manuscriptId', 'revisionId'] as const) {
+    if (!uuid.safeParse(selection[key]).success) {
       throw invalid(
         key === 'projectId' ? 'RSD-006' : key === 'manuscriptId' ? 'RSD-007' : 'RSD-008',
         'identifiant invalide',

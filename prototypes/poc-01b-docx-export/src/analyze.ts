@@ -316,6 +316,8 @@ export interface AnalyzeInput {
   destination: { name: string; exists: boolean; sha256: string | null };
   /** Empreinte du chemin résolu de destination (liée au jeton, absente du rapport). */
   destinationKey?: string;
+  /** Lecture des ressources (adaptateur de fichiers injectable, ERR-002). */
+  readResource?: (path: string) => Promise<Buffer>;
 }
 
 export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysis> {
@@ -464,7 +466,7 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
     }
     let bytes: Buffer;
     try {
-      bytes = await readFile(path);
+      bytes = await (input.readResource ?? readFile)(path);
     } catch (error) {
       const code = (error as { code?: string }).code;
       omit(

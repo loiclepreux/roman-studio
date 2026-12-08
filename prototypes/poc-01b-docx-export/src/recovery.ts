@@ -17,6 +17,7 @@ import type { FileSystem } from '../../poc-05-backup/src/fileSystem.ts';
 import {
   crashIfRequested,
   exportDirectory,
+  processAlive,
   readJournal,
   TERMINAL_STATES,
   transition,
@@ -85,6 +86,8 @@ async function recoverOne(
     return actions.length > 0 ? { exportId, from, to: from, actions } : null;
   }
   if (from === 'AWAITING_CONFIRMATION') return null;
+  // Opération en cours dans un processus vivant (CONC-008) : jamais interrompue.
+  if (from !== 'RECOVERY' && journal.owner && processAlive(journal.owner.pid)) return null;
 
   const actions: string[] = [];
   if (from === 'PREPARING' || from === 'ANALYZING') {

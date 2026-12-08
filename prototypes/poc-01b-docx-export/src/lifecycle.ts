@@ -86,6 +86,8 @@ export const journalSchema = z.strictObject({
   confirmation: z.strictObject({ overwrite: z.boolean(), at: z.string() }).optional(),
   cancelRequested: z.boolean().optional(),
   publication: publicationSchema.optional(),
+  /** Processus propriétaire de l'opération en cours (la récupération ne l'interrompt pas). */
+  owner: z.strictObject({ pid: z.number().int() }).optional(),
   /** Verrou de destination (une exportation à la fois par fichier). */
   lock: z.string().optional(),
   result: z.strictObject({ sha256: z.string().length(64), size: z.number().int() }).optional(),
@@ -175,6 +177,16 @@ export const CRASH_POINTS = {
   'INT-011': 'publish-after',
   'INT-012': 'recovery',
 } as const;
+
+/** Processus encore vivant (signal 0 : test d'existence sans effet). */
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
 
 export function crashIfRequested(point: string, crashAt: string | undefined): void {
   if (crashAt === point) process.exit(137);

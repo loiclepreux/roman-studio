@@ -22,7 +22,15 @@ import type { ValidatedSource } from './source.ts';
 import { validateDocx } from './validate.ts';
 
 export type WorkerFault =
-  'engine-throw' | 'engine-crash' | 'validator-throw' | 'validator-crash' | 'network';
+  | 'engine-throw'
+  | 'engine-crash'
+  | 'engine-divergent'
+  | 'validator-throw'
+  | 'validator-crash'
+  | 'network';
+
+/** Pannes simulées du service (essais TRX et ERR). */
+export type ServiceFault = WorkerFault | 'partial-tamper';
 
 export type WorkerInput =
   | {
@@ -77,6 +85,23 @@ function restore(resources: Map<string, PreparedResource>): Map<string, Prepared
   );
 }
 
+/** Moteur défaillant simulé (TRX-008) : un caractère du premier paragraphe change. */
+function divergent(source: ValidatedSource): ValidatedSource {
+  const nodes = new Map(source.nodes);
+  for (const id of source.order) {
+    const node = nodes.get(id);
+    const first = node?.type === 'paragraph' ? node.content?.[0] : undefined;
+    if (node?.type === 'paragraph' && first?.type === 'text') {
+      nodes.set(id, {
+        ...node,
+        content: [{ ...first, text: `${first.text}¤` }, ...(node.content ?? []).slice(1)],
+      });
+      break;
+    }
+  }
+  return { ...source, nodes };
+}
+
 async function run(): Promise<void> {
   if (!port) return;
   const checkpoint = (point: string): void => port.postMessage({ type: 'checkpoint', point });
@@ -93,7 +118,11 @@ async function run(): Promise<void> {
     if (input.fault === 'engine-throw') throw new Error('panne simulée du moteur');
     let reported = false;
     const buffer = await generateDocx(
-      { source: input.source, profile: input.profile, resources: restore(input.resources) },
+      {
+        source: input.fault === 'engine-divergent' ? divergent(input.source) : input.source,
+        profile: input.profile,
+        resources: restore(input.resources),
+      },
       {
         progress: (fraction) => {
           port.postMessage({ type: 'progress', fraction });

@@ -61,7 +61,7 @@ import {
   type ValidatedSource,
 } from './source.ts';
 import type { ValidationResult } from './validate.ts';
-import type { WorkerFault, WorkerInput } from './worker.ts';
+import type { ServiceFault, WorkerFault, WorkerInput } from './worker.ts';
 
 export type SourceSelection =
   | { database: DatabaseSync; projectId: string; manuscriptId: string; revisionId: string }
@@ -99,7 +99,7 @@ export interface ConfirmExportOptions extends CommonOptions {
   /** Base du projet : vérifie que la révision source est intacte. */
   database?: DatabaseSync;
   signal?: AbortSignal;
-  fault?: WorkerFault;
+  fault?: ServiceFault;
   onState?: (state: ExportState) => void;
   onProgress?: (fraction: number) => void;
 }
@@ -185,6 +185,7 @@ export async function prepareExport(options: PrepareExportOptions): Promise<Prep
     history: ['PREPARING'],
     createdAt: new Date().toISOString(),
     profileSha256: profileDigest(profile),
+    owner: { pid: process.pid },
     destination: {
       directory: destination.directory,
       name: destination.name,
@@ -219,6 +220,7 @@ export async function prepareExport(options: PrepareExportOptions): Promise<Prep
       limits,
       destination: { name: destination.name, exists: state.exists, sha256: state.sha256 },
       destinationKey: sha256(destination.path),
+      readResource: (path) => fs.readFile(path),
     });
     crashIfRequested('analyze', options.crashAt);
     if (options.signal?.aborted) throw new ExportError('CANCELLED', 'Exportation annulée.');
@@ -486,7 +488,9 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
       { details: ['TRX-004'] },
     );
 
-  const prepared = await readPrepared(fs, directory, journal, limits);
+  const prepared = await readPrepared(fs, directory, journal, limits).catch((error: unknown) => {
+    throw toExportError(error, 'SOURCE_INVALID', 'Éléments préparés illisibles.');
+  });
   if (options.token !== prepared.report.confirmationToken)
     throw new ExportError(
       'CONFIRMATION_INVALID',
@@ -529,6 +533,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
     await advance('CONVERTING', {
       confirmation: { overwrite, at: new Date().toISOString() },
       lock,
+      owner: { pid: process.pid },
     });
 
     // Révision source : toujours présente et identique (CONC-003, CONC-004).
@@ -561,6 +566,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
         sha256: journal.destination.sha256,
       },
       destinationKey: sha256(destination.path),
+      readResource: (path) => fs.readFile(path),
     });
     if (analysis.report.confirmationToken !== prepared.report.confirmationToken) {
       throw new ExportError(
@@ -571,13 +577,15 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
     const resources: Map<string, PreparedResource> = analysis.resources;
 
     await advance('GENERATING');
+    const workerFault: WorkerFault | undefined =
+      options.fault === 'partial-tamper' ? undefined : options.fault;
     const generated = await runWorker(
       {
         mode: 'generate',
         source: prepared.source,
         profile: prepared.profile,
         resources,
-        ...(options.fault ? { fault: options.fault } : {}),
+        ...(workerFault ? { fault: workerFault } : {}),
       },
       { signal: options.signal, crashAt: options.crashAt, onProgress: options.onProgress },
     );
@@ -616,7 +624,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
         resources,
         limits,
         confidential: [options.runtime, options.workspace, destination.directory],
-        ...(options.fault ? { fault: options.fault } : {}),
+        ...(workerFault ? { fault: workerFault } : {}),
       },
       { signal: options.signal, crashAt: options.crashAt },
     );
@@ -629,6 +637,7 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
         'Le document produit ne correspond pas à la source.',
         { details: validation.findings.map((finding) => finding.code) },
       );
+    if (options.fault === 'partial-tamper') await fsp.appendFile(partial, 'altération');
     if (validation.sha256 !== digest || (await fileDigest(fs, partial)) !== digest) {
       throw new ExportError('VALIDATION_FAILED', 'Empreinte du fichier temporaire incorrecte.', {
         details: ['TRX-009'],
@@ -690,8 +699,14 @@ export async function confirmExport(options: ConfirmExportOptions): Promise<Comp
       try {
         await fs.rename(destination.path, previous);
       } catch (error) {
-        const failure = toExportError(error, 'IO_ERROR', 'Remplacement impossible.');
-        throw failure.code === 'PERMISSION' || failure.code === 'IO_ERROR'
+        // Windows signale un document ouvert dans Word par EBUSY ou EPERM.
+        const errno = (error as NodeJS.ErrnoException).code;
+        const failure = toExportError(
+          error,
+          'IO_ERROR',
+          'Remplacement impossible ; fichier inchangé.',
+        );
+        throw errno === 'EBUSY' || (errno === 'EPERM' && process.platform === 'win32')
           ? new ExportError(
               'LOCKED',
               'Le fichier de destination est verrouillé ; il n’a pas été modifié.',
@@ -767,9 +782,22 @@ async function abandon(
   warnings: string[],
 ): Promise<void> {
   const publication = journal.publication;
+  const patch = {
+    error: { code: failure.code, details: [...failure.details] },
+    ...(warnings.length > 0 ? { warnings } : {}),
+  };
+  // Publication effective et vérifiable (empreinte validée à la destination) :
+  // elle n'est jamais défaite ; la récupération achèvera le journal.
+  if (journal.state === 'PUBLISHING' && publication) {
+    const current = await fileDigest(fs, publication.destination).catch(() => null);
+    if (current === publication.sha256) {
+      await transition(fs, directory, journal, 'RECOVERY', patch).catch(() => undefined);
+      return;
+    }
+  }
   if (publication?.previous && (await fs.exists(publication.previous).catch(() => false))) {
     const current = await fileDigest(fs, publication.destination).catch(() => null);
-    if (current === null || current === publication.sha256) {
+    if (current === null) {
       await fs
         .rename(publication.previous, publication.destination)
         .catch(() => warnings.push('Rétablissement différé : récupération nécessaire.'));
@@ -785,10 +813,7 @@ async function abandon(
       : cleanupFailed && journal.state !== 'AWAITING_CONFIRMATION'
         ? 'RECOVERY'
         : 'FAILED';
-  const patch = {
-    error: { code: failure.code, details: [...failure.details] },
-    ...(warnings.length > 0 ? { warnings } : {}),
-  };
+  if (warnings.length > 0) patch.warnings = warnings;
   if (journal.state === 'AWAITING_CONFIRMATION' && target === 'RECOVERY') return;
   await transition(fs, directory, journal, target, patch).catch(() => undefined);
 }
