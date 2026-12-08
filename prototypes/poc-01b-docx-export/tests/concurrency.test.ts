@@ -47,7 +47,7 @@ const paragraph = (
 
 /** Manuscrit réel dans une base d'espace de travail (POC-03A / POC-05). */
 async function manuscript(bench: Bench) {
-  await createWorkspace(fs, join(bench.root, 'espace'));
+  (await createWorkspace(fs, join(bench.root, 'espace'))).close();
   const workspace = join(bench.root, 'espace');
   const database = openWorkspaceDatabase(workspace);
   const projectId = new ProjectService(database).createProject('Projet fictif').id;

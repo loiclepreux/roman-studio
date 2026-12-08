@@ -16,7 +16,6 @@ New-Item -ItemType Directory -Force -Path $resavedDir | Out-Null
 New-Item -ItemType Directory -Force -Path $evidenceDir | Out-Null
 Get-ChildItem -Path $resavedDir -Filter '*.docx' | Remove-Item -Force
 
-$missing = [Type]::Missing
 $word = New-Object -ComObject Word.Application
 $word.Visible = $false
 $word.DisplayAlerts = 0
@@ -29,10 +28,10 @@ try {
     $target = [string](Join-Path $resavedDir $_.Name)
     $entry = [ordered]@{ name = $_.Name; opened = $false; paragraphs = 0; characters = 0; error = $null }
     try {
-      # Open(FileName, ConfirmConversions, ReadOnly, AddToRecentFiles, PasswordDocument,
-      #      PasswordTemplate, Revert, WritePasswordDocument, WritePasswordTemplate,
-      #      Format, Encoding, Visible, OpenAndRepair, DocumentDirection, NoEncodingDialog)
-      $document = $word.Documents.Open($source, $false, $true, $false, $missing, $missing, $false, $missing, $missing, $missing, $missing, $false, $false, $missing, $true)
+      # Open(FileName, ConfirmConversions, ReadOnly) : forme courte validée avec POC-01A.
+      # OpenAndRepair vaut faux par défaut et les alertes sont coupées :
+      # un document qu'il faudrait réparer lève une erreur au lieu de s'ouvrir.
+      $document = $word.Documents.Open($source, $false, $true)
       try {
         $entry.opened = $true
         $entry.paragraphs = [int]$document.Paragraphs.Count
