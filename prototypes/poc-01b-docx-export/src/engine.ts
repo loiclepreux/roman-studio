@@ -172,14 +172,12 @@ export async function generateDocx(input: EngineInput, hooks: EngineHooks = {}):
   let footnoteNumber = 0;
   let endnoteNumber = 0;
   const noteParagraphs = (text: string): Paragraph[] =>
-    text
-      .split('\n')
-      .map(
-        (line) =>
-          new Paragraph({
-            children: line === '' ? [] : [new TextRun({ children: textChildren(line) })],
-          }),
-      );
+    text.split('\n').map(
+      (line) =>
+        new Paragraph({
+          children: line === '' ? [] : [new TextRun({ children: textChildren(line) })],
+        }),
+    );
   for (const note of annex?.notes ?? []) {
     if (!note.position) continue;
     if (note.kind === 'footnote') {

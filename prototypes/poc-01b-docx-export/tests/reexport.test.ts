@@ -24,6 +24,7 @@ import { analyzeCompatibility } from '../src/analyze.ts';
 import { DEFAULT_LIMITS, profileSchema } from '../src/config.ts';
 import { generateDocx } from '../src/engine.ts';
 import { snapshotFromDatabase, validateSource } from '../src/source.ts';
+import { validateDocx } from '../src/validate.ts';
 
 describe('Réexport des corpus de référence POC-01A', () => {
   for (const [name, make] of Object.entries(REFERENCE_DOCUMENTS)) {
@@ -59,6 +60,18 @@ describe('Réexport des corpus de référence POC-01A', () => {
           output,
           await generateDocx({ source, profile, resources: analysis.resources }),
         );
+
+        const validation = await validateDocx({
+          path: output,
+          source,
+          profile,
+          report: analysis.report,
+          resources: analysis.resources,
+          limits: DEFAULT_LIMITS,
+          confidential: [sandbox.root],
+        });
+        expect(validation.findings).toEqual([]);
+        expect(validation.valid).toBe(true);
 
         const reimport = (await analyzeDocx(output, IMPORT_LIMITS)).variants.final;
         const got = streamsOf(reimport);
