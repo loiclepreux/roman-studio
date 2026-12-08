@@ -356,9 +356,18 @@ export async function validateDocx(input: ValidateInput): Promise<ValidationResu
       if (entry.directory) continue;
       if (entry.method !== 8 && entry.method !== 0)
         findings.push({ code: 'ZIP-012', message: `Compression interdite : ${entry.name}` });
+      const xmlPart = /\.(xml|rels)$/iu.test(entry.name);
+      const limit = xmlPart ? limits.maxXmlBytes : limits.maxResourceBytes;
+      if (entry.size > limit) {
+        findings.push({
+          code: 'ZIP-020',
+          message: `Partie au-delà de la limite autorisée : ${entry.name}`,
+        });
+        continue;
+      }
       let data: Buffer;
       try {
-        data = await archive.read(entry.name, limits.maxXmlBytes);
+        data = await archive.read(entry.name, limit);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         findings.push({
