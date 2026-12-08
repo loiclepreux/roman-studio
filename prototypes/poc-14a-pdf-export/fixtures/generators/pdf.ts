@@ -12,6 +12,12 @@ import { createHash } from 'node:crypto';
 import { createCanvas } from '@napi-rs/canvas';
 
 import { UNICODE_FAMILIES } from '../../../poc-01a-docx-import/fixtures/generators/corpus.ts';
+import { manifestDigest } from '../../../poc-01b-docx-export/src/source.ts';
+import {
+  canonicalJson,
+  createRsBlock,
+  type BlockNode,
+} from '../../../poc-03a-sqlite/src/domain/rsBlock.ts';
 import {
   NativeBuilder,
   type NativeDocument,
@@ -337,3 +343,32 @@ export const NAT_TARGETS: Record<string, number> = {
   'NAT-009': 100000,
   'NAT-010': 250000,
 };
+
+/**
+ * Applique des marques au premier bloc dont le texte vaut `text`
+ * (cellules de tableau, que le constructeur produit sans marques) ;
+ * empreinte du bloc et manifeste recalculés.
+ */
+export function restyle(
+  document: NativeDocument,
+  text: string,
+  marks: { type: 'bold' | 'italic' | 'underline' | 'strike' }[],
+): NativeDocument {
+  const entry = document.source.blocks.find((block) => {
+    const content = (block.block as { node: { content?: { type: string; text?: string }[] } }).node
+      .content;
+    return content?.length === 1 && content[0]?.text === text;
+  });
+  if (!entry) throw new Error('bloc introuvable');
+  const node = structuredClone((entry.block as { node: unknown }).node) as {
+    content: { type: string; text: string; marks?: unknown[] }[];
+  };
+  (node.content[0] as { marks?: unknown[] }).marks = marks;
+  entry.block = createRsBlock(entry.id, node as unknown as BlockNode);
+  entry.hash = sha(Buffer.from(canonicalJson(entry.block)));
+  document.source.manifest = {
+    blockCount: document.source.blocks.length,
+    sha256: manifestDigest(document.source.blocks),
+  };
+  return document;
+}

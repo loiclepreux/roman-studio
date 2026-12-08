@@ -9,7 +9,8 @@
  *   (marqueur généré, invisible, distinct du texte source) ;
  * - listes : marqueurs générés (« 1. », « • ») ;
  * - tableaux : cellules en ordre de lecture ; tableau imbriqué aplati
- *   dans sa cellule ; fusions conservées (colspan, rowspan) ;
+ *   dans sa cellule ; fusions conservées (colspan, rowspan) ; tableau
+ *   dont une ligne ne tient pas sur une page linéarisé (TBL-014) ;
  * - illustrations PNG/JPEG en figure après le bloc qui les ancre ;
  * - sauts de section : saut de page ; sections continues ignorées ;
  * - notes non exportées, commentaires exclus, liens en texte simple.
@@ -17,7 +18,7 @@
 import { blockPlainText, type BlockNode } from '../../poc-03a-sqlite/src/domain/rsBlock.ts';
 import type { Annex } from '../../poc-01a-docx-import/src/analyze.ts';
 import { assetIdOf, type ValidatedSource } from '../../poc-01b-docx-export/src/source.ts';
-import type { ExportProfile } from './config.ts';
+import { mmToPt, PAGE, type ExportProfile } from './config.ts';
 
 export type Mark =
   'bold' | 'italic' | 'underline' | 'strike' | 'superscript' | 'subscript' | 'highlight';
@@ -46,7 +47,9 @@ export type Unit =
   | { kind: 'scene'; text: string }
   | { kind: 'pageBreak' }
   | { kind: 'image'; assetId: string; width: number; height: number; alt: string }
-  | { kind: 'table'; rows: TableCellModel[][]; grid: number };
+  | { kind: 'table'; rows: TableCellModel[][]; grid: number }
+  /** Tableau dont une ligne dépasse la hauteur d'une page : cellules en ordre de lecture (TBL-014). */
+  | { kind: 'linearTable'; cells: TableCellModel[] };
 
 export interface TableCellModel {
   colspan: number;
@@ -95,6 +98,46 @@ export function listMarkers(levels: readonly number[], ordered: boolean, start: 
       ? `${String(counters[level])}.`
       : (BULLETS[Math.min(level, BULLETS.length - 1)] ?? '•');
   });
+}
+
+const PRINTABLE_HEIGHT = mmToPt(PAGE.heightMm - PAGE.margins.top - PAGE.margins.bottom);
+const PRINTABLE_WIDTH = mmToPt(PAGE.widthMm - PAGE.margins.left - PAGE.margins.right);
+
+/**
+ * Hauteur estimée d'une cellule (points), volontairement majorée :
+ * chasse moyenne 0,55 em, une ligne au moins par unité, illustrations
+ * à leur hauteur bornée.
+ */
+function cellHeight(cell: TableCellModel, grid: number, profile: ExportProfile): number {
+  const width = Math.max(20, (PRINTABLE_WIDTH * cell.colspan) / grid - 6);
+  const line = profile.bodySize * profile.lineSpacing;
+  let height = 4;
+  for (const unit of cell.units) {
+    if (unit.kind === 'image') {
+      height += Math.min(mmToPt(150), unit.height * 0.75) + 8;
+      continue;
+    }
+    const inlines = 'inlines' in unit ? unit.inlines : [];
+    const characters = inlines.reduce(
+      (sum, inline) => sum + ('text' in inline ? inline.text.length : 0),
+      0,
+    );
+    const breaks = inlines.filter((inline) => 'break' in inline).length;
+    const lines = Math.max(1, Math.ceil((characters * 0.55 * profile.bodySize) / width)) + breaks;
+    height += lines * line + profile.paragraphSpacingPt;
+  }
+  return height;
+}
+
+/** Une ligne au moins dépasse 80 % de la hauteur imprimable. */
+export function hasTallRow(
+  rows: readonly TableCellModel[][],
+  grid: number,
+  profile: ExportProfile,
+): boolean {
+  return rows.some((row) =>
+    row.some((cell) => cellHeight(cell, grid, profile) > 0.8 * PRINTABLE_HEIGHT),
+  );
 }
 
 export function buildModel(input: ModelInput): Unit[] {
@@ -250,6 +293,7 @@ export function buildModel(input: ModelInput): Unit[] {
       }
       rows.push(cells);
     });
+    if (hasTallRow(rows, grid, profile)) return { kind: 'linearTable', cells: rows.flat() };
     return { kind: 'table', rows, grid };
   };
 

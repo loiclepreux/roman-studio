@@ -117,6 +117,8 @@ function unitHtml(unit: Unit, images: ReadonlyMap<string, HtmlImage>): string {
         .join('');
       return `<table>${columns}<tbody>${body}</tbody></table>`;
     }
+    case 'linearTable':
+      return `<div class="linear">${unit.cells.map((cell) => `<div class="cell">${cell.units.map((inner) => unitHtml(inner, images)).join('') || '<p class="p empty">&#160;</p>'}</div>`).join('')}</div>`;
   }
 }
 
@@ -165,6 +167,9 @@ table{width:100%;table-layout:fixed;border-collapse:collapse;margin:4pt 0}
 tr{break-inside:avoid}
 td{border:0.5pt solid #000;padding:2pt 3pt;vertical-align:top;overflow-wrap:anywhere}
 td p.p{text-indent:0;text-align:left}
+.linear{margin:4pt 0}
+.linear .cell{border-left:0.5pt solid #000;padding:1pt 0 1pt 3pt;margin:0 0 2pt 0}
+.linear p.p{text-indent:0;text-align:left}
 u{text-decoration:underline}
 s{text-decoration:line-through}
 mark{color:inherit}`;

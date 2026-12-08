@@ -31,6 +31,7 @@ import {
 } from './config.ts';
 import { ExportError } from './errors.ts';
 import { loadFontCatalog, type FontCatalog } from './fonts.ts';
+import { buildModel } from './model.ts';
 
 const level = z.enum(['N1', 'N2', 'N3', 'N4']);
 const severity = z.enum(['blocking', 'major', 'minor', 'info']);
@@ -744,6 +745,22 @@ export async function analyzeCompatibility(input: AnalyzeInput): Promise<Analysi
         message: 'Sections continues sans effet en PDF simple.',
         action: 'Accepter l’adaptation.',
         location: { item: 'sections' },
+      });
+  }
+
+  // Tableaux dont une ligne dépasse une page : linéarisés (TBL-014).
+  if (annex && annex.tables.length > 0) {
+    const linear = buildModel({ source, profile, images }).filter(
+      (unit) => unit.kind === 'linearTable',
+    ).length;
+    if (linear > 0)
+      add({
+        code: 'TABLE_LINEARIZED',
+        level: 'N3',
+        severity: 'major',
+        message: `${String(linear)} tableau(x) dont une ligne dépasse une page : cellules exportées les unes sous les autres.`,
+        action: 'Accepter la limitation ou raccourcir les cellules.',
+        location: { item: 'tables' },
       });
   }
 
