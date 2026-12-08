@@ -1,4 +1,4 @@
-# CORPUS-018, origine « Word » : réenregistre les 5 documents fictifs avec
+﻿# CORPUS-018, origine « Word » : réenregistre les 5 documents fictifs avec
 # Microsoft Word (automatisation locale, aucune macro, aucun réseau).
 # Entrée : fixtures/generated/word-input/  Sortie : fixtures/generated/word/
 # Usage : powershell.exe -ExecutionPolicy Bypass -File scripts/word-resave.ps1

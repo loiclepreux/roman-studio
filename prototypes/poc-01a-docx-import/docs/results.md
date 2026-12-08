@@ -2,18 +2,18 @@
 
 ## 1. Identification
 
-| Propriété            | Valeur                                          |
-| -------------------- | ----------------------------------------------- |
-| Projet               | Roman Studio                                    |
-| Prototype            | POC-01A                                         |
-| Intitulé             | Importation DOCX                                |
-| Version cible        | V0.1                                            |
-| Lot                  | L02                                             |
-| Version du rapport   | 1.0                                             |
-| Version du protocole | 1.0                                             |
-| Statut               | Essais Windows conformes, origine Word en cours |
-| Date                 | 2026-12-08                                      |
-| Branche              | `poc-01a-docx-import`                           |
+| Propriété            | Valeur                                   |
+| -------------------- | ---------------------------------------- |
+| Projet               | Roman Studio                             |
+| Prototype            | POC-01A                                  |
+| Intitulé             | Importation DOCX                         |
+| Version cible        | V0.1                                     |
+| Lot                  | L02                                      |
+| Version du rapport   | 1.0                                      |
+| Version du protocole | 1.0                                      |
+| Statut               | Essais Windows conformes, à réceptionner |
+| Date                 | 2026-12-08                               |
+| Branche              | `poc-01a-docx-import`                    |
 
 Les essais ont été lancés sur instruction de l'auteur du 2026-12-08
 (« faire dans l'ordre des documents »), valant autorisation
@@ -47,31 +47,31 @@ sur le PC Windows de référence et l'approbation de l'auteur (REC-023).
 
 ## 4. Campagnes
 
-| Corpus    | Objet                      | Résultat                                                                   | Critères                      |
-| --------- | -------------------------- | -------------------------------------------------------------------------- | ----------------------------- |
-| 001 à 010 | Documents de référence     | **10/10** identiques à l'oracle après activation                           | CRIT-028 à 049, REC-002 à 005 |
-| 011       | Variantes textuelles       | 20/20                                                                      | CRIT-037 à 047                |
-| 012       | Héritage des styles        | 5 documents, marques identiques à l'oracle                                 | CRIT-064 à 081                |
-| 013       | Modifications suivies      | 10/10, deux représentations, politique exigée                              | CRIT-124 à 126                |
-| 014       | Éléments complexes         | 10 zones, 20 formes, 20 équations, 5 OLE, 10 contrôles, 20 champs          | CRIT-127 à 132                |
-| 015       | Relations et ressources    | 50 ressources, 20 références multiples, 20 externes                        | CRIT-100 à 103                |
-| 016       | Métadonnées                | 5/5                                                                        | CRIT-021                      |
-| 017       | Détection structurelle     | 10/10, aucune structure imposée                                            | CRIT-050 à 063                |
-| 018       | Origines documentaires     | OOXML 5/5, bibliothèque `docx` 5/5, LibreOffice 5/5, **Word : à exécuter** | CRIT-049                      |
-| 019       | Archives ZIP invalides     | **15/15**                                                                  | CRIT-026                      |
-| 020       | Composants XML invalides   | **20/20**                                                                  | CRIT-027                      |
-| 021       | Sécurité                   | **25/25**                                                                  | CRIT-185 à 201                |
-| 022       | Limites techniques         | **21/21**                                                                  | CRIT-202                      |
-| 023       | Transactions               | **100/100**                                                                | CRIT-161 à 172                |
-| 024       | Interruptions (arrêt réel) | **100/100**                                                                | CRIT-177, 178, 183            |
-| 025       | Erreurs techniques         | **100/100**                                                                | CRIT-173 à 184                |
-| 029       | Reproductibilité           | 5 graines : binaire et logique identiques                                  | CRIT-226                      |
-| 030       | Confidentialité            | 10/10                                                                      | CRIT-203 à 212                |
-| —         | Compatibilité éditeur      | 10/10 chargés dans le schéma POC-02, aller-retour sans perte               | CRIT-144                      |
+| Corpus    | Objet                      | Résultat                                                                                    | Critères                      |
+| --------- | -------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------- |
+| 001 à 010 | Documents de référence     | **10/10** identiques à l'oracle après activation                                            | CRIT-028 à 049, REC-002 à 005 |
+| 011       | Variantes textuelles       | 20/20                                                                                       | CRIT-037 à 047                |
+| 012       | Héritage des styles        | 5 documents, marques identiques à l'oracle                                                  | CRIT-064 à 081                |
+| 013       | Modifications suivies      | 10/10, deux représentations, politique exigée                                               | CRIT-124 à 126                |
+| 014       | Éléments complexes         | 10 zones, 20 formes, 20 équations, 5 OLE, 10 contrôles, 20 champs                           | CRIT-127 à 132                |
+| 015       | Relations et ressources    | 50 ressources, 20 références multiples, 20 externes                                         | CRIT-100 à 103                |
+| 016       | Métadonnées                | 5/5                                                                                         | CRIT-021                      |
+| 017       | Détection structurelle     | 10/10, aucune structure imposée                                                             | CRIT-050 à 063                |
+| 018       | Origines documentaires     | OOXML 5/5, bibliothèque `docx` 5/5, LibreOffice 5/5 (Linux), **Word 5/5 (PC de référence)** | CRIT-049                      |
+| 019       | Archives ZIP invalides     | **15/15**                                                                                   | CRIT-026                      |
+| 020       | Composants XML invalides   | **20/20**                                                                                   | CRIT-027                      |
+| 021       | Sécurité                   | **25/25**                                                                                   | CRIT-185 à 201                |
+| 022       | Limites techniques         | **21/21**                                                                                   | CRIT-202                      |
+| 023       | Transactions               | **100/100**                                                                                 | CRIT-161 à 172                |
+| 024       | Interruptions (arrêt réel) | **100/100**                                                                                 | CRIT-177, 178, 183            |
+| 025       | Erreurs techniques         | **100/100**                                                                                 | CRIT-173 à 184                |
+| 029       | Reproductibilité           | 5 graines : binaire et logique identiques                                                   | CRIT-226                      |
+| 030       | Confidentialité            | 10/10                                                                                       | CRIT-203 à 212                |
+| —         | Compatibilité éditeur      | 10/10 chargés dans le schéma POC-02, aller-retour sans perte                                | CRIT-144                      |
 
 Qualité : TypeScript, ESLint (0 avertissement), Prettier. PC Windows :
 588 tests conformes sur 590 (2 ignorés : LibreOffice absent du PC,
-conforme sous Linux ; origine Word, voir § 7).
+conforme sous Linux ; origine Word exécutée ensuite : 5/5).
 
 ## 5. Mesures (CORPUS-026, 10 à froid + 10 à chaud)
 
@@ -108,9 +108,8 @@ principal 725 Mio (le worker n'est pas inclus, CRIT-233 partiel).
 ## 7. Limites et points ouverts
 
 1. **PC Windows de référence** : campagnes et mesures à rejouer.
-2. **Origine Word (CORPUS-018)** : 5 documents à faire réenregistrer par
-   Microsoft Word (`word:inputs` puis `scripts/word-resave.ps1`) ; le
-   test correspondant s'exécute dès que les fichiers existent.
+2. **Origine Word (CORPUS-018)** : 5/5 documents réenregistrés par
+   Microsoft Word importés à l'identique (2026-12-08).
 3. **CORPUS-028** : les ressources synthétiques se compressent très
    bien ; le volume de 128 Mio n'est pas atteint (mesure à refaire avec
    des images moins compressibles si l'auteur le souhaite).
@@ -122,5 +121,5 @@ principal 725 Mio (le worker n'est pas inclus, CRIT-233 partiel).
 ## 8. Décision proposée
 
 Faisabilité de l'importation démontrée sous Linux avec l'analyse OOXML
-directe. Réception soumise aux arbitrages ARB-06 à ARB-08, à l'origine
-Word et à l'exécution sur le PC Windows de référence.
+directe. Essais exécutés et conformes sur le PC Windows de référence, origine
+Word comprise. Réception soumise aux arbitrages ARB-06 à ARB-08.
