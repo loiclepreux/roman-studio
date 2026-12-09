@@ -27,6 +27,13 @@ import { isExportError } from '../src/errors.ts';
 import { confirmExport, prepareExport, type CompletedExport } from '../src/service.ts';
 
 const SMALL = process.argv.includes('--small');
+/** `--palier PERF-001` … `PERF-006`, `NAT` ou `ANNULATION` : une seule partie de la campagne. */
+const PALIER = process.argv.includes('--palier')
+  ? (process.argv[process.argv.indexOf('--palier') + 1] ?? '')
+  : null;
+if (PALIER !== null && !/^(PERF-00[1-6]|NAT|ANNULATION)$/u.test(PALIER))
+  throw new Error('Palier attendu : PERF-001 à PERF-006, NAT ou ANNULATION.');
+const selected = (part: string): boolean => PALIER === null || PALIER === part;
 const ONE = process.argv.indexOf('--one');
 const SELF = fileURLToPath(import.meta.url);
 const fs = new NodeFileSystem();
@@ -157,7 +164,9 @@ print(
 print();
 
 try {
-  for (const [variant, words, threshold] of SMALL ? SIZES.slice(0, 3) : SIZES) {
+  for (const [variant, words, threshold] of (SMALL ? SIZES.slice(0, 3) : SIZES).filter(([id]) =>
+    selected(id),
+  )) {
     const document = novelOfWords(words);
     const sourceFile = join(root, `source-${String(words)}.json`);
     writeFileSync(sourceFile, JSON.stringify(document));
@@ -170,7 +179,9 @@ try {
         { encoding: 'utf8', maxBuffer: 1 << 20 },
       );
       if (child.status !== 0)
-        throw new Error(`Mesure à froid impossible : ${child.stderr.slice(0, 400)}`);
+        throw new Error(
+          `Mesure à froid impossible (code ${String(child.status)}, signal ${String(child.signal)}, erreur ${String(child.error?.message)}) ; sortie : ${child.stdout.slice(0, 200)} ; erreurs : ${child.stderr.slice(0, 400)}`,
+        );
       cold.push((JSON.parse(child.stdout) as { ms: number }).ms);
     }
     const warm: number[] = [];
@@ -211,7 +222,7 @@ try {
   }
 
   // Fidélité sur les plus grands manuscrits de référence (exportation validée complète).
-  for (const id of SMALL ? ['NAT-007'] : ['NAT-009', 'NAT-010']) {
+  for (const id of !selected('NAT') ? [] : SMALL ? ['NAT-007'] : ['NAT-009', 'NAT-010']) {
     const document = corpus(id);
     install(place, document);
     const { ms, result } = await measure(place, document.source);
@@ -234,7 +245,7 @@ try {
 
   // Annulation hors phase critique : pendant le rendu et pendant la validation.
   const big = novelOfWords(SMALL ? 25_000 : 250_000, 2602);
-  for (const phase of ['GENERATING', 'VALIDATING'] as const) {
+  for (const phase of selected('ANNULATION') ? (['GENERATING', 'VALIDATING'] as const) : []) {
     const delays: number[] = [];
     for (let run = 0; run < (SMALL ? 2 : 10); run += 1) {
       const name = `annulation-${phase}-${String(run)}.pdf`;
@@ -284,7 +295,10 @@ try {
 
   const evidence = join(fileURLToPath(new URL('..', import.meta.url)), 'fixtures', 'evidence');
   mkdirSync(evidence, { recursive: true });
-  const file = join(evidence, `perf-${SMALL ? 'reduit' : 'protocole'}-${platform()}.json`);
+  const file = join(
+    evidence,
+    `perf-${SMALL ? 'reduit' : 'protocole'}-${platform()}${PALIER ? `-${PALIER}` : ''}.json`,
+  );
   writeFileSync(
     file,
     `${JSON.stringify({ machine: { platform: platform(), release: release(), cpus: cpus().length, memoryGiB: Math.round(totalmem() / 1024 ** 3), node: process.version }, small: SMALL, rows }, null, 2)}\n`,
