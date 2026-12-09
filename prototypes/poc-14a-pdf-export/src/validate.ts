@@ -402,7 +402,7 @@ function glyphText(u: string): string {
 }
 
 /** Flux du texte principal : glyphes, changements de ligne, écarts (tabulations, cellules). */
-function mainStream(
+export function mainStream(
   pages: readonly PageContent[],
   bands: { top: number; bottom: number; lineSpacing: number },
 ): { tokens: Token[]; firstOnPage: Map<number, number> } {
@@ -416,6 +416,13 @@ function mainStream(
     for (const glyph of page.glyphs) {
       if (glyph.y >= page.height - bands.top || glyph.y <= bands.bottom) continue;
       const size = Math.max(previous?.size ?? 0, glyph.size);
+      // Glyphe de chasse nulle sur la même ligne de base (morceau d'émoji
+      // composé placé en arrière sous Windows, signe combinant) : il reste
+      // sur la ligne courante et n'en déplace pas l'extrémité.
+      if (previous && glyph.w < 0.01 && Math.abs(glyph.y - previous.y) <= 0.6 * size) {
+        lines.at(-1)?.push(glyph);
+        continue;
+      }
       if (
         !previous ||
         glyph.x < previous.x + previous.w - 1 ||
@@ -441,16 +448,20 @@ function mainStream(
       if (head) above = head;
       tokens.push({ kind: 'line', page: page.number });
       let last: Glyph | null = null;
+      let reach = Number.NEGATIVE_INFINITY;
       for (const glyph of raw) {
-        // Écarts mesurés dans l'ordre visuel (tabulations, cellules d'une même ligne).
+        if (glyph.w < 0.01) continue;
+        // Écarts mesurés dans l'ordre visuel depuis l'extrémité déjà atteinte
+        // (tabulations, cellules d'une même ligne).
         if (
           last &&
-          glyph.x - (last.x + last.w) > 0.2 * Math.max(last.size, glyph.size) &&
+          glyph.x - reach > 0.2 * Math.max(last.size, glyph.size) &&
           last.u !== ' ' &&
           glyph.u !== ' '
         )
           gaps.add(glyph);
         last = glyph;
+        reach = Math.max(reach, glyph.x + glyph.w);
       }
       for (const glyph of line) {
         if (gaps.has(glyph)) tokens.push({ kind: 'gap', page: page.number });

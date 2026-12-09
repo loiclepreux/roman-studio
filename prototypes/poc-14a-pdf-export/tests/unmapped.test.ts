@@ -13,8 +13,8 @@ import { describe, expect, it } from 'vitest';
 
 import { single } from '../fixtures/generators/pdf.ts';
 import type { ExpectedToken } from '../src/expected.ts';
-import type { Glyph } from '../src/extract.ts';
-import { align, type Token, type ValidationFinding } from '../src/validate.ts';
+import type { Glyph, PageContent } from '../src/extract.ts';
+import { align, mainStream, type Token, type ValidationFinding } from '../src/validate.ts';
 import { mutateAndValidate, VARIANT_TIMEOUT } from './variants.ts';
 
 const char = (c: string): ExpectedToken => ({
@@ -108,6 +108,70 @@ describe('Règle T8 : glyphes sans correspondance Unicode', () => {
     expect(
       run(`${flag} ${thumb}.`, ['\u{1F44D}', '', ' ', '\u{1F3F3}', '', '.'], declared),
     ).not.toEqual([]);
+  });
+
+  it('relevé Windows exact (UNI-018) : famille en 3 glyphes, le 3ᵉ de chasse nulle placé en arrière', () => {
+    // Abscisses et chasses relevées par scripts/dump-glyphs.ts sur le poste de référence.
+    const rows: [string, number, number][] = [
+      ['F', 56.92, 6.49],
+      ['a', 62.97, 6.19],
+      ['m', 69.16, 10.39],
+      ['i', 79.55, 3.52],
+      ['l', 83.06, 3.41],
+      ['l', 86.47, 3.41],
+      ['e', 89.88, 5.88],
+      [' ', 95.76, 2.86],
+      ['', 100.9, 4.52],
+      ['', 106.16, 5.8],
+      ['', 103.45, 0],
+      [',', 112.4, 2.75],
+      [' ', 115.15, 2.86],
+      ['d', 118.01, 6.75],
+      ['r', 124.76, 5.18],
+      ['a', 129.72, 6.19],
+      ['p', 135.91, 6.75],
+      ['e', 142.66, 5.88],
+      ['a', 148.54, 6.19],
+      ['u', 154.73, 6.98],
+      [' ', 161.71, 2.86],
+      ['\u{1F3F3}\uFE0F\u200D\u{1F308}', 164.57, 15.1],
+      [',', 179.67, 2.75],
+      [' ', 182.41, 2.86],
+      ['p', 185.27, 6.75],
+      ['o', 192.02, 6.34],
+      ['u', 198.37, 6.98],
+      ['c', 205.35, 5.41],
+      ['e', 210.76, 5.88],
+      [' ', 216.64, 2.86],
+      ['\u{1F44D}\u{1F3FD}', 219.5, 15.1],
+      ['.', 234.6, 2.75],
+    ];
+    const page = {
+      number: 1,
+      width: 419.53,
+      height: 595.28,
+      rotate: 0,
+      glyphs: rows.map(([u, x, w]) => ({ u, x, y: 500, w, size: 11 }) as Glyph),
+      rects: [],
+      images: [],
+    } as unknown as PageContent;
+    const { tokens } = mainStream([page], { top: 51, bottom: 57, lineSpacing: 1.4 });
+    const text = `Famille ${FAMILY}, drapeau \u{1F3F3}\uFE0F\u200D\u{1F308}, pouce \u{1F44D}\u{1F3FD}.`;
+    const findings: ValidationFinding[] = [];
+    const counts = { unmapped: 0 };
+    align(
+      [...text].map(char),
+      tokens,
+      findings,
+      new Set([...DECLARED, 0x1f3f3, 0x1f308, 0x1f44d, 0x1f3fd]),
+      counts,
+    );
+    expect(findings).toEqual([]);
+    expect(counts.unmapped).toBe(3);
+    // Sans déclaration dans le rapport, le même relevé reste refusé.
+    const refused: ValidationFinding[] = [];
+    align([...text].map(char), tokens, refused, new Set());
+    expect(refused).not.toEqual([]);
   });
 
   it('refusé si les caractères ne sont pas déclarés dans le rapport', () => {
