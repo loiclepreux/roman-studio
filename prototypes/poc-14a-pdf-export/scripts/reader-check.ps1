@@ -10,9 +10,9 @@ param([string]$Root = (Join-Path $PSScriptRoot '..'))
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
-[void][Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
-[void][Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime]
-[void][Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+[void][Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
+[void][Windows.Data.Pdf.PdfDocument,Windows.Data.Pdf,ContentType=WindowsRuntime]
+[void][Windows.Storage.Streams.InMemoryRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
 
 $methods = [System.WindowsRuntimeSystemExtensions].GetMethods()
 $asTaskOperation = $methods | Where-Object {
