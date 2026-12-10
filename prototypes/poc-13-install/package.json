@@ -1,0 +1,35 @@
+{
+  "name": "@roman-studio/poc-13-install",
+  "version": "0.1.0",
+  "private": true,
+  "description": "POC-13 partiel — Installation, désinstallation et réinstallation sans perte (données fictives)",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "npx --yes electron-builder@26.18.0 --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
+  },
+  "build": {
+    "appId": "fr.romanstudio.poc13",
+    "productName": "Roman Studio POC-13",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

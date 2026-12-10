@@ -373,6 +373,12 @@ importers:
         specifier: 3.4.0
         version: 3.4.0
 
+  prototypes/poc-13-install:
+    devDependencies:
+      electron:
+        specifier: 45.6.1
+        version: 45.6.1
+
   prototypes/poc-14a-pdf-export:
     dependencies:
       '@fontsource/noto-serif':
