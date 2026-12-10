@@ -1,7 +1,7 @@
 {
   "name": "@roman-studio/poc-13-install",
   "productName": "Roman Studio POC-13",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "POC-13 partiel — Installation, désinstallation et réinstallation sans perte (données fictives)",
   "author": "Loic Lepreux",

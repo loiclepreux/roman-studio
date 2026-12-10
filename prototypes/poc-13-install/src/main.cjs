@@ -1,5 +1,5 @@
 /**
- * POC-13 partiel — essai 2 : l'application écrit des données fictives hors
+ * POC-13 partiel — application d'essai : elle écrit des données fictives hors
  * de son dossier d'installation, puis les retrouve après désinstallation et
  * réinstallation.
  *
@@ -9,8 +9,13 @@
  * Un fichier existant n'est jamais réécrit (ouverture en mode « wx ») :
  * l'application se contente de le relire et de comparer son empreinte
  * SHA-256 au contenu d'origine.
+ *
+ * Mode rapport (essai 3, cycles automatiques) : lancée avec
+ * --rapport=<chemin>, l'application n'ouvre aucune fenêtre, écrit le
+ * résultat en JSON dans <chemin> puis se ferme (code 0 si tout est conforme,
+ * 1 sinon).
  */
-/* global require */
+/* global require, process */
 /* eslint-disable @typescript-eslint/no-require-imports -- processus principal Electron, chargé en CommonJS */
 'use strict';
 const { app, BrowserWindow } = require('electron');
@@ -37,11 +42,16 @@ const PROJET = `${JSON.stringify(
 )}\n`;
 const REGLAGES = `${JSON.stringify({ format: 'poc13-reglages', version: 1, theme: 'clair' }, null, 2)}\n`;
 
+const OPTION_RAPPORT = '--rapport=';
+const cheminRapport = process.argv
+  .find((argument) => argument.startsWith(OPTION_RAPPORT))
+  ?.slice(OPTION_RAPPORT.length);
+
 function sha256(texte) {
   return crypto.createHash('sha256').update(texte).digest('hex');
 }
 
-function verifier(fichier, contenu) {
+function verifier(nom, fichier, contenu) {
   fs.mkdirSync(path.dirname(fichier), { recursive: true });
   let etat = 'retrouvé';
   try {
@@ -53,41 +63,67 @@ function verifier(fichier, contenu) {
     }
   }
   const empreinte = sha256(fs.readFileSync(fichier));
-  const conforme = empreinte === sha256(contenu) ? 'oui' : 'NON';
-  return `${fichier}\n  état : ${etat} — identique à l'origine : ${conforme}\n  SHA-256 : ${empreinte}`;
+  return { nom, fichier, etat, conforme: empreinte === sha256(contenu), sha256: empreinte };
 }
 
-function rapport() {
-  const projet = path.join(
-    app.getPath('documents'),
-    'Roman Studio POC-13',
-    'projet-fictif-01.json',
-  );
-  const reglages = path.join(app.getPath('userData'), 'reglages-fictifs.json');
-  return [
-    `POC-13 essai 2 — version ${app.getVersion()}`,
-    `Installé dans : ${app.getAppPath()}`,
-    '',
-    verifier(projet, PROJET),
-    '',
-    verifier(reglages, REGLAGES),
-  ].join('\n');
-}
-
-function createWindow() {
-  let text;
+function examiner() {
   try {
-    text = rapport();
+    const fichiers = [
+      verifier(
+        'projet',
+        path.join(app.getPath('documents'), 'Roman Studio POC-13', 'projet-fictif-01.json'),
+        PROJET,
+      ),
+      verifier('reglages', path.join(app.getPath('userData'), 'reglages-fictifs.json'), REGLAGES),
+    ];
+    return {
+      version: app.getVersion(),
+      installe: app.getAppPath(),
+      ok: fichiers.every((f) => f.conforme),
+      fichiers,
+    };
   } catch (erreur) {
-    text = `POC-13 essai 2 — ERREUR : ${erreur.message}`;
+    return {
+      version: app.getVersion(),
+      installe: app.getAppPath(),
+      ok: false,
+      erreur: erreur.message,
+    };
   }
+}
+
+function texte(resultat) {
+  const lignes = [`POC-13 — version ${resultat.version}`, `Installé dans : ${resultat.installe}`];
+  if (resultat.erreur) {
+    lignes.push('', `ERREUR : ${resultat.erreur}`);
+  }
+  for (const f of resultat.fichiers ?? []) {
+    lignes.push(
+      '',
+      f.fichier,
+      `  état : ${f.etat} — identique à l'origine : ${f.conforme ? 'oui' : 'NON'}`,
+      `  SHA-256 : ${f.sha256}`,
+    );
+  }
+  return lignes.join('\n');
+}
+
+function afficher(resultat) {
   const window = new BrowserWindow({
     width: 900,
     height: 360,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
-  window.loadURL(`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`);
+  window.loadURL(`data:text/plain;charset=utf-8,${encodeURIComponent(texte(resultat))}`);
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  const resultat = examiner();
+  if (cheminRapport) {
+    fs.writeFileSync(cheminRapport, `${JSON.stringify(resultat, null, 2)}\n`);
+    app.exit(resultat.ok ? 0 : 1);
+    return;
+  }
+  afficher(resultat);
+});
 app.on('window-all-closed', () => app.quit());
