@@ -107,6 +107,16 @@ Justifications : `prototypes/poc-01b-docx-export/docs/results.md`, § 2.
 
 Justifications : `prototypes/poc-14a-pdf-export/docs/results.md`, § 5 et 6.
 
+## 6 quinquies. Décisions de réception de POC-13 partiel (validées par l'auteur le 2026-12-10 : D23 à D25)
+
+| ID  | Objet                     | Décision                                                                                                          |
+| --- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| D23 | Installateur Windows      | Electron Builder, NSIS par utilisateur, sans droits administrateur ; la désinstallation ne supprime aucune donnée |
+| D24 | Emplacement des données   | Toujours hors du dossier d'installation : projets dans Documents, réglages dans %APPDATA%                         |
+| D25 | Reports au POC-13 complet | Signature, mise à jour et retour arrière, Windows propre en machine virtuelle ; ANO-13-03 à qualifier             |
+
+Justifications : `prototypes/poc-13-install/docs/results.md`, § 6 à 8.
+
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.
@@ -115,4 +125,5 @@ Justifications : `prototypes/poc-14a-pdf-export/docs/results.md`, § 5 et 6.
 4. ~~Arbitrages ARB-01 à ARB-05~~ : rendus le 2026-12-07. POC-02 et POC-03A réceptionnés le 2026-12-07 ; décisions D07 à D11 reportées dans la matrice.
 5. ~~POC-05, POC-01A et POC-01B~~ : réceptionnés le 2026-12-08 (D12 à D19).
 6. ~~POC-14A (PDF simple)~~ : réceptionné le 2026-12-09 (D20 à D22).
-7. Poursuivre L02 avec POC-13 partiel.
+7. ~~POC-13 partiel (installation Windows)~~ : réceptionné le 2026-12-10 (D23 à D25).
+8. Clôturer le lot L02 et préparer le lot L03.

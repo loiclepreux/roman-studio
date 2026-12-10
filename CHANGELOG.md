@@ -8,6 +8,19 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### POC-13 partiel — installation Windows (2026-12-10)
+
+- Réceptionné par l'auteur après essais sur le PC Windows de référence :
+  installation NSIS par utilisateur sans droits administrateur,
+  désinstallation et réinstallation sans perte ; 10 cycles automatiques
+  conformes sur 10 (script `cycles.ps1`), désinstallation avec
+  l'application ouverte et réinstallation par-dessus conformes.
+  Décisions D23 à D25.
+- Données fictives hors du dossier d'installation (Documents et
+  %APPDATA%), jamais réécrites, contrôlées par empreinte SHA-256.
+- Reporté au POC-13 complet : signature, mise à jour et retour arrière,
+  Windows propre en machine virtuelle.
+
 ### POC-14A — exportation PDF A5 simple (2026-12-09)
 
 - Réceptionné par l'auteur après essais sur le PC Windows de référence :

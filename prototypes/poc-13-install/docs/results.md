@@ -9,8 +9,8 @@
 | Intitulé           | Installation, désinstallation et réinstallation sans perte |
 | Version cible      | V0.1                                                       |
 | Lot                | L02                                                        |
-| Version du rapport | 0.1                                                        |
-| Statut             | En validation (décisions proposées, § 8)                   |
+| Version du rapport | 1.0                                                        |
+| Statut             | Réceptionné par l'auteur le 2026-12-10 (D23 à D25)         |
 | Date               | 2026-12-10                                                 |
 | Branche            | `poc-13-install`                                           |
 
@@ -118,12 +118,12 @@ virtuelle), installateur non signé, icône par défaut, menu Electron par
 défaut, emplacement des projets fixé (le choix par l'assistant initial
 relève de REQ-FUN-076.03).
 
-## 8. Décisions proposées (à valider par l'auteur)
+## 8. Décisions de réception (validées par l'auteur le 2026-12-10)
 
-| Id  | Décision proposée                                                                                                                                                                                                |
+| Id  | Décision                                                                                                                                                                                                         |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D23 | Retenir Electron Builder avec installateur NSIS par utilisateur (`oneClick`, `perMachine: false`), sans droits administrateur, `deleteAppDataOnUninstall: false` : la désinstallation ne supprime aucune donnée. |
 | D24 | Données toujours hors du dossier d'installation : projets dans Documents (emplacement à choisir par l'assistant initial plus tard), réglages dans `%APPDATA%\Roman Studio`.                                      |
 | D25 | Reporter au POC-13 complet (V1.0) : signature (ANO-13-02), mise à jour et retour arrière, Windows propre en machine virtuelle ; qualifier ANO-13-03 à la prochaine installation manuelle.                        |
 
-La matrice de pilotage n'est pas modifiée avant la décision de l'auteur.
+Décisions reportées dans la matrice de pilotage le 2026-12-10.
