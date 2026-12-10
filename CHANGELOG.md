@@ -8,6 +8,19 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### POC-14A — exportation PDF A5 simple (2026-12-09)
+
+- Réceptionné par l'auteur après essais sur le PC Windows de référence :
+  `pnpm run check` 1 146 essais réussis ; PERF-001 à PERF-006 conformes
+  (250 000 mots en 29,9 s, seuil 90 s) ; annulation en 0,05 s ; 10 PDF
+  de référence (1 864 pages) ouverts et rendus par Windows.Data.Pdf.
+  Décisions D20 à D22.
+- Chaîne HTML/CSS paginée → Chromium isolé (Electron) → pdf-lib ;
+  validateur indépendant (pdf.js, pdf-lib) avant toute publication ;
+  cycle de vie et récupération de POC-01B réutilisés.
+- 338 variantes et 153 critères couverts ; anomalies ANO-01 à ANO-17
+  corrigées, dont trois propres au rendu des émojis composés sous Windows.
+
 ### POC-01B — exportation DOCX (2026-12-08)
 
 - Réceptionné par l'auteur après essais sur le PC Windows de référence :

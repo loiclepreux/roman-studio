@@ -97,6 +97,16 @@ Justifications : `prototypes/poc-01a-docx-import/docs/results.md`, § 2.
 
 Justifications : `prototypes/poc-01b-docx-export/docs/results.md`, § 2.
 
+## 6 quater. Décisions de réception de POC-14A (validées par l'auteur le 2026-12-09 : D20 à D22)
+
+| ID  | Objet                 | Décision                                                                                                  |
+| --- | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| D20 | Moteur d'exportation  | HTML/CSS paginé → Chromium isolé (Electron) → pdf-lib ; Noto Serif incorporée, police de secours déclarée |
+| D21 | Validation des PDF    | Validateur indépendant (pdf.js, pdf-lib), règles T1 à T8 et G1, exécuté avant toute publication           |
+| D22 | Limitations acceptées | Notes, liens, tableaux imbriqués, émojis composés non copiables sous Windows ; PERF-001 sous surveillance |
+
+Justifications : `prototypes/poc-14a-pdf-export/docs/results.md`, § 5 et 6.
+
 ## 7. Prochaines étapes
 
 1. ~~Exécuter `pnpm run check` et `bench` sur le PC Windows~~ : fait le 2026-12-07, conforme.
@@ -104,4 +114,5 @@ Justifications : `prototypes/poc-01b-docx-export/docs/results.md`, § 2.
 3. ~~Compléter CAMP-007~~ : 60/60 et 10 processus parallèles conformes.
 4. ~~Arbitrages ARB-01 à ARB-05~~ : rendus le 2026-12-07. POC-02 et POC-03A réceptionnés le 2026-12-07 ; décisions D07 à D11 reportées dans la matrice.
 5. ~~POC-05, POC-01A et POC-01B~~ : réceptionnés le 2026-12-08 (D12 à D19).
-6. Poursuivre L02 avec POC-14A (PDF simple), puis POC-13 partiel.
+6. ~~POC-14A (PDF simple)~~ : réceptionné le 2026-12-09 (D20 à D22).
+7. Poursuivre L02 avec POC-13 partiel.

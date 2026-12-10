@@ -26,11 +26,11 @@ qui reste le référentiel détaillé des exigences.
 | Version active         | V0.1                  |
 | Version stable cible   | V1.0                  |
 | Lot actif              | L02                   |
-| Étape active           | POC-14A               |
+| Étape active           | POC-13 partiel        |
 | Sous-étape active      | Préparation           |
 | Branche Git            | main                  |
 | État général           | Prototypage technique |
-| Dernière actualisation | 2026-12-08            |
+| Dernière actualisation | 2026-12-09            |
 | Application utilisable | Non                   |
 | Version distribuée     | Aucune                |
 
@@ -1401,7 +1401,7 @@ aux validations nécessaires.
 | POC-05         | V0.1    | Réceptionné le 2026-12-08 | `prototypes/poc-05-backup/docs/results.md`       |
 | POC-01A        | V0.1    | Réceptionné le 2026-12-08 | `prototypes/poc-01a-docx-import/docs/results.md` |
 | POC-01B        | V0.1    | Réceptionné le 2026-12-08 | `prototypes/poc-01b-docx-export/docs/results.md` |
-| POC-14A        | V0.1    | Protocole rédigé          | `prototypes/poc-14a-pdf-export/docs/`            |
+| POC-14A        | V0.1    | Réceptionné le 2026-12-09 | `prototypes/poc-14a-pdf-export/docs/results.md`  |
 | POC-13 partiel | V0.1    | Non commencé              | —                                                |
 
 POC-02 et POC-03A ont été réceptionnés par l'auteur le 2026-12-07,

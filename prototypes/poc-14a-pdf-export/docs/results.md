@@ -4,7 +4,7 @@
 - Prototype : POC-14A — exportation PDF A5 simple.
 - Version documentaire : 1.0.
 - Date : 09/12/2026.
-- Statut : **campagnes Linux et Windows complètes, tous les essais conformes ; réception soumise à la décision de l’auteur.**
+- Statut : **réceptionné par l’auteur le 09/12/2026 (décisions D20 à D22).**
 
 ## 1. Synthèse
 
@@ -148,10 +148,9 @@ les mesures de la campagne ont abouti.
   suffisante pour le texte mixte du corpus, non prouvée pour des
   imbrications bidirectionnelles complexes.
 
-## 6. Décisions proposées à la réception
+## 6. Décisions de réception (validées par l’auteur le 09/12/2026)
 
-Pour décision explicite de l’auteur, puis report dans la matrice de
-pilotage :
+Reportées dans la matrice de pilotage (D20 à D22) :
 
 - adoption de la chaîne HTML/CSS → Chromium isolé (Electron) → pdf-lib
   pour l’exportation PDF ;
