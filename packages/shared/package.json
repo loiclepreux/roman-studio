@@ -1,0 +1,18 @@
+{
+  "name": "@roman-studio/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Contrats partagés de Roman Studio (RS-DOC), sans dépendance à Node ni à l'interface",
+  "type": "module",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/rsBlock.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}
