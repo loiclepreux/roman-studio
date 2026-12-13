@@ -9,7 +9,7 @@
 | Date      | 2026-12-12                                                   |
 | Branche   | `l02-closure`                                                |
 | Référence | Cahier des charges V5.0, plan de pilotage V0.3, matrice V0.3 |
-| Statut    | Proposé, en attente de réception par l'auteur                |
+| Statut    | Réceptionné par l'auteur le 2026-12-12                       |
 
 ## 2. Critère de réception du lot
 
@@ -77,7 +77,8 @@ le socle à partir de L03.
 
 ## 7. Décision de réception
 
-À rendre par l'auteur.
+Lot L02 réceptionné par l'auteur le 2026-12-12 (D26), sans réserve bloquante.
+Les points du § 5 sont reportés aux lots indiqués.
 
 ## 8. Prochaine étape
 

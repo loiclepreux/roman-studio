@@ -20,19 +20,19 @@ qui reste le référentiel détaillé des exigences.
 
 ## 2. Identification du projet
 
-| Propriété              | Valeur                |
-| ---------------------- | --------------------- |
-| Projet                 | Roman Studio          |
-| Version active         | V0.1                  |
-| Version stable cible   | V1.0                  |
-| Lot actif              | L02                   |
-| Étape active           | Clôture du lot L02    |
-| Sous-étape active      | Préparation           |
-| Branche Git            | main                  |
-| État général           | Prototypage technique |
-| Dernière actualisation | 2026-12-10            |
-| Application utilisable | Non                   |
-| Version distribuée     | Aucune                |
+| Propriété              | Valeur                 |
+| ---------------------- | ---------------------- |
+| Projet                 | Roman Studio           |
+| Version active         | V0.1                   |
+| Version stable cible   | V1.0                   |
+| Lot actif              | L03                    |
+| Étape active           | Préparation du lot L03 |
+| Sous-étape active      | Préparation            |
+| Branche Git            | main                   |
+| État général           | Prototypage technique  |
+| Dernière actualisation | 2026-12-12             |
+| Application utilisable | Non                    |
+| Version distribuée     | Aucune                 |
 
 ## 3. Documents de référence
 
@@ -146,8 +146,8 @@ Elle ne constitue pas une livraison officielle.
 | Lot | Intitulé                               | Statut      |
 | --- | -------------------------------------- | ----------- |
 | L01 | Initialisation de l'environnement      | Réceptionné |
-| L02 | Prototypes techniques                  | En cours    |
-| L03 | Socle applicatif et noyau              | Planifié    |
+| L02 | Prototypes techniques                  | Réceptionné |
+| L03 | Socle applicatif et noyau              | En cours    |
 | L04 | Persistance et intégrité des données   | Planifié    |
 | L05 | Interface et design system             | Planifié    |
 | L06 | Projets, manuscrits et éditeur         | Planifié    |
@@ -156,7 +156,8 @@ Elle ne constitue pas une livraison officielle.
 | L09 | Exportation et distribution            | Planifié    |
 | L10 | Réception de la version V0.1           | Planifié    |
 
-Nombre de lots réceptionnés : 1 sur 10.
+Nombre de lots réceptionnés : 2 sur 10.
+Bilan de clôture du lot L02 : `docs/project/l02-closure.md`.
 
 ## 9. Avancement du lot L01
 
