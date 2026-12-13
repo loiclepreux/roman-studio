@@ -250,6 +250,19 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/database:
+    dependencies:
+      '@roman-studio/core':
+        specifier: workspace:*
+        version: link:../core
+      '@roman-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/shared:
     dependencies:
       zod:

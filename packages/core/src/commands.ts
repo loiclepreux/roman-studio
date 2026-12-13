@@ -41,11 +41,33 @@ export interface CommandJournal {
   record(entry: CommandJournalEntry): void;
 }
 
+/**
+ * Port « unité de travail » (décision 4 du 2026-12-13, L03.03).
+ *
+ * Tout ce que fait le travail (modification, mémorisation du commandId,
+ * événements de l'outbox) est validé ensemble ou annulé ensemble : une
+ * exception annule tout (REQ-FUN-010.02).
+ */
+export interface UnitOfWork {
+  run<T>(work: () => Promise<T>): Promise<T>;
+}
+
+/** Unité de travail sans stockage transactionnel (adaptateurs en mémoire). */
+export const immediateUnitOfWork: UnitOfWork = {
+  run: (work) => work(),
+};
+
 export interface CommandBusOptions {
   readonly idempotency: IdempotencyStore;
   readonly journal: CommandJournal;
+  readonly unitOfWork?: UnitOfWork;
   readonly now?: () => number;
 }
+
+type Outcome =
+  | { readonly kind: 'executed'; readonly response: Response<unknown> }
+  | { readonly kind: 'replayed'; readonly response: Response<unknown> }
+  | { readonly kind: 'conflict' };
 
 function requestIdOf(raw: unknown): string {
   if (raw !== null && typeof raw === 'object' && 'requestId' in raw) {
@@ -80,6 +102,8 @@ export class CommandBus {
 
   readonly #journal: CommandJournal;
 
+  readonly #unitOfWork: UnitOfWork;
+
   readonly #now: () => number;
 
   readonly #inFlight = new Map<
@@ -91,6 +115,7 @@ export class CommandBus {
     this.#registry = registry;
     this.#idempotency = options.idempotency;
     this.#journal = options.journal;
+    this.#unitOfWork = options.unitOfWork ?? immediateUnitOfWork;
     this.#now = options.now ?? (() => performance.now());
   }
 
@@ -147,72 +172,68 @@ export class CommandBus {
       expectedRevision: envelope.data.expectedRevision,
     };
 
-    const run = async (): Promise<Response<unknown>> => {
-      try {
-        return { ok: true, data: await definition.execute(envelope.data.payload, context) };
-      } catch (error) {
-        return { ok: false, error: toErrorPayload(error, requestId) };
-      }
-    };
+    const execute = () => definition.execute(envelope.data.payload, context);
 
     if (commandId === undefined) {
-      return finish(await run());
+      try {
+        const data = await this.#unitOfWork.run(execute);
+        return finish({ ok: true, data });
+      } catch (error) {
+        return fail(error);
+      }
     }
 
     const key = commandId;
     const payloadHash = valueHash(envelope.data.payload);
+    const conflict = () =>
+      new AppError('CONFLICT', 'Identifiant de commande déjà utilisé pour une autre requête.');
 
-    try {
+    const pending = this.#inFlight.get(key);
+
+    if (pending !== undefined) {
+      if (pending.command !== command || pending.payloadHash !== payloadHash) {
+        return fail(conflict());
+      }
+
+      return finish(await pending.response, 'replayed');
+    }
+
+    // Lecture du commandId, exécution et mémorisation dans la même
+    // transaction : une panne ne peut pas séparer la modification de sa
+    // trace d'idempotence. Seules les réussites sont mémorisées.
+    const transaction = this.#unitOfWork.run<Outcome>(async () => {
       const stored = await this.#idempotency.get(key);
 
       if (stored !== undefined) {
-        if (stored.command !== command || stored.payloadHash !== payloadHash) {
-          return fail(
-            new AppError(
-              'CONFLICT',
-              'Identifiant de commande déjà utilisé pour une autre requête.',
-            ),
-          );
-        }
-
-        return finish(stored.response, 'replayed');
+        return stored.command === command && stored.payloadHash === payloadHash
+          ? { kind: 'replayed', response: stored.response }
+          : { kind: 'conflict' };
       }
 
-      const pending = this.#inFlight.get(key);
+      const response: Response<unknown> = { ok: true, data: await execute() };
+      await this.#idempotency.put(key, { command, payloadHash, response });
+      return { kind: 'executed', response };
+    });
 
-      if (pending !== undefined) {
-        if (pending.command !== command || pending.payloadHash !== payloadHash) {
-          return fail(
-            new AppError(
-              'CONFLICT',
-              'Identifiant de commande déjà utilisé pour une autre requête.',
-            ),
-          );
-        }
+    const settled = transaction.then(
+      (outcome): Response<unknown> =>
+        outcome.kind === 'conflict'
+          ? { ok: false, error: toErrorPayload(conflict(), requestId) }
+          : outcome.response,
+      (error: unknown): Response<unknown> => ({
+        ok: false,
+        error: toErrorPayload(error, requestId),
+      }),
+    );
 
-        return finish(await pending.response, 'replayed');
-      }
+    this.#inFlight.set(key, { command, payloadHash, response: settled });
 
-      const execution = (async () => {
-        const response = await run();
+    try {
+      const outcome = await transaction.catch(() => undefined);
 
-        // Seules les réussites sont mémorisées : un échec peut être retenté.
-        if (response.ok) {
-          await this.#idempotency.put(key, { command, payloadHash, response });
-        }
-
-        return response;
-      })();
-
-      this.#inFlight.set(key, { command, payloadHash, response: execution });
-
-      try {
-        return finish(await execution);
-      } finally {
-        this.#inFlight.delete(key);
-      }
-    } catch (error) {
-      return fail(error);
+      return finish(await settled, outcome?.kind === 'replayed' ? 'replayed' : undefined);
+    } finally {
+      this.#inFlight.delete(key);
     }
   }
 }

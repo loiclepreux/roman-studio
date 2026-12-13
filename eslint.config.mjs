@@ -126,7 +126,7 @@ export default [
     // l'interface ou d'Electron ; les contrats partagés ne dépendent pas de
     // Node.js (REQ-FUN-007.03).
     name: 'roman-studio/boundaries-core',
-    files: ['packages/core/src/**/*.ts'],
+    files: ['packages/core/src/**/*.ts', 'packages/database/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

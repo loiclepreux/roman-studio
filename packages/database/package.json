@@ -1,0 +1,22 @@
+{
+  "name": "@roman-studio/database",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Persistance SQLite du noyau de Roman Studio : connexion, migrations, transactions, idempotence et outbox",
+  "type": "module",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@roman-studio/core": "workspace:*",
+    "@roman-studio/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "zod": "4.6.7"
+  }
+}
