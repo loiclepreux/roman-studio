@@ -120,5 +120,49 @@ export default [
     },
   },
 
+  {
+    // Frontières d'import (décision du 2026-12-13, L03.02 ; REQ-FUN-009.02,
+    // 011.02) : ni le noyau ni les contrats partagés ne dépendent de
+    // l'interface ou d'Electron ; les contrats partagés ne dépendent pas de
+    // Node.js (REQ-FUN-007.03).
+    name: 'roman-studio/boundaries-core',
+    files: ['packages/core/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['electron', 'electron/*', 'react', 'react/*', 'react-dom', 'react-dom/*'],
+              message: "Le noyau ne dépend ni de l'interface ni d'Electron.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
+    name: 'roman-studio/boundaries-shared',
+    files: ['packages/shared/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['electron', 'electron/*', 'react', 'react/*', 'react-dom', 'react-dom/*'],
+              message: "Les contrats partagés ne dépendent ni de l'interface ni d'Electron.",
+            },
+            {
+              group: ['node:*'],
+              message: 'Les contrats partagés ne dépendent pas de Node.js.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   eslintConfigPrettier,
 ];

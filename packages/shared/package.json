@@ -7,7 +7,7 @@
   "author": "Loic Lepreux",
   "license": "UNLICENSED",
   "exports": {
-    ".": "./src/rsBlock.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json"

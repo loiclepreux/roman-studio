@@ -1,0 +1,19 @@
+{
+  "name": "@roman-studio/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Noyau applicatif de Roman Studio : commandes, modules, tâches, erreurs et ports (sans Electron ni React)",
+  "type": "module",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@roman-studio/shared": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
