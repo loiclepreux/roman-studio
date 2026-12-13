@@ -2,9 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/** Dossier temporaire supprimé après usage, même en cas d'échec. */
+/**
+ * Dossier temporaire supprimé après usage, même en cas d'échec.
+ *
+ * Préfixe « rs-poc » obligatoire : le contrôle de confidentialité de
+ * POC-01A (CONF-008/009, prototype réceptionné et figé) signale tout autre
+ * dossier temporaire créé pendant son exécution par une campagne parallèle.
+ */
 export async function withTempDirectory<T>(work: (directory: string) => Promise<T>): Promise<T> {
-  const directory = mkdtempSync(join(tmpdir(), 'roman-studio-db-'));
+  const directory = mkdtempSync(join(tmpdir(), 'rs-poc-l03-database-'));
 
   try {
     return await work(directory);
