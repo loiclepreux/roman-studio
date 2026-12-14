@@ -8,7 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { isAppError } from '@roman-studio/core';
 
-import { isolatedArguments, isolatedEnvironment, runIsolated } from '../src/main/isolatedWorker.ts';
+import {
+  isolatedArguments,
+  isolatedEnvironment,
+  runIsolated,
+  unpackedPath,
+} from '../src/main/isolatedWorker.ts';
 import { inspectText } from '../src/worker/inspect.ts';
 
 const APP_DIRECTORY = fileURLToPath(new URL('..', import.meta.url));
@@ -113,6 +118,19 @@ describe('Lancement isolé (REQ-FUN-007.04)', () => {
       '--allow-fs-read=/app/worker.js',
       '/app/worker.js',
     ]);
+  });
+
+  it('application installée : le worker est lancé hors de app.asar', () => {
+    expect(unpackedPath('/opt/rs/resources/app.asar/out/main/inspect.js')).toBe(
+      '/opt/rs/resources/app.asar.unpacked/out/main/inspect.js',
+    );
+    expect(unpackedPath('C:\\Roman Studio\\resources\\app.asar\\out\\main\\inspect.js')).toBe(
+      'C:\\Roman Studio\\resources\\app.asar.unpacked\\out\\main\\inspect.js',
+    );
+    expect(unpackedPath('/depot/apps/desktop/out/main/inspect.js')).toBe(
+      '/depot/apps/desktop/out/main/inspect.js',
+    );
+    expect(unpackedPath('/x/app.asarx/inspect.js')).toBe('/x/app.asarx/inspect.js');
   });
 
   it('environnement minimal, jamais hérité', () => {

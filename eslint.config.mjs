@@ -109,7 +109,11 @@ export default [
 
   {
     name: 'roman-studio/node-tooling',
-    files: ['*.config.{js,mjs,cjs,ts,mts,cts}', 'scripts/**/*.{js,mjs,cjs,ts,mts,cts}'],
+    files: [
+      '*.config.{js,mjs,cjs,ts,mts,cts}',
+      'scripts/**/*.{js,mjs,cjs,ts,mts,cts}',
+      'apps/*/scripts/**/*.{js,mjs,cjs,ts,mts,cts}',
+    ],
     languageOptions: {
       globals: {
         ...globals.node,

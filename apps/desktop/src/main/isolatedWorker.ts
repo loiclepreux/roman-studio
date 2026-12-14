@@ -24,6 +24,16 @@ import { AppError } from '@roman-studio/core';
 export const WORKER_TIMEOUT_MS = 30_000;
 export const WORKER_OUTPUT_MAX_BYTES = 1024 * 1024;
 
+/**
+ * Chemin d'un worker dans l'application installée. Le modèle de
+ * permissions refuse la lecture de l'archive app.asar (constat L03.05) :
+ * les workers en sont sortis (asarUnpack) et lancés depuis
+ * app.asar.unpacked, avec la lecture de leur seul fichier.
+ */
+export function unpackedPath(path: string): string {
+  return path.replace(/([\\/])app\.asar([\\/])/u, '$1app.asar.unpacked$2');
+}
+
 export function isolatedArguments(script: string): string[] {
   return ['--permission', `--allow-fs-read=${script}`, script];
 }

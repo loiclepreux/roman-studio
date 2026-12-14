@@ -6,16 +6,22 @@ import { defineConfig } from 'electron-vite';
 /**
  * Construction de l'application de bureau (L03.04a).
  *
- * Les paquets du dépôt (@roman-studio/*) sont livrés en TypeScript : ils
- * sont intégrés au bundle du processus principal au lieu d'être chargés
- * depuis node_modules.
+ * Les paquets du dépôt (@roman-studio/*) sont livrés en TypeScript, et zod
+ * est la seule dépendance du processus principal : tous sont intégrés au
+ * bundle, si bien que l'application empaquetée n'a besoin d'aucun
+ * node_modules (L03.05).
  */
-const workspacePackages = ['@roman-studio/core', '@roman-studio/database', '@roman-studio/shared'];
+const bundledPackages = [
+  '@roman-studio/core',
+  '@roman-studio/database',
+  '@roman-studio/shared',
+  'zod',
+];
 
 export default defineConfig({
   main: {
     build: {
-      externalizeDeps: { exclude: workspacePackages },
+      externalizeDeps: { exclude: bundledPackages },
       rollupOptions: {
         // Le worker isolé est un fichier autonome : il ne peut lire que
         // lui-même (REQ-FUN-007.04), donc aucun morceau partagé.

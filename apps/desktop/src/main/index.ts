@@ -15,7 +15,7 @@ import { NIL_UUID } from '@roman-studio/shared';
 
 import { FileTokenStore } from './fileTokens.ts';
 import { filesModule } from './filesModule.ts';
-import { runIsolated } from './isolatedWorker.ts';
+import { runIsolated, unpackedPath } from './isolatedWorker.ts';
 import { FileJournal } from './journal.ts';
 import {
   APP_ENTRY,
@@ -45,7 +45,7 @@ const developmentOrigin = developmentUrl === undefined ? undefined : new URL(dev
 const trustedOrigin = developmentOrigin ?? APP_ORIGIN;
 const csp = contentSecurityPolicy(developmentOrigin);
 const rendererRoot = join(import.meta.dirname, '../renderer');
-const inspectWorker = join(import.meta.dirname, 'inspect.js');
+const inspectWorker = unpackedPath(join(import.meta.dirname, 'inspect.js'));
 
 /**
  * Durée de vie des jetons de fichier. Raccourcie uniquement pour les

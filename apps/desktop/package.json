@@ -13,7 +13,10 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p .",
-    "e2e": "electron-vite build && vitest run --config vitest.e2e.config.ts"
+    "e2e": "electron-vite build && vitest run --config vitest.e2e.config.ts",
+    "pack:dir": "electron-vite build && node scripts/pack-dir.mjs",
+    "check:packaged": "node scripts/check-packaged.mjs",
+    "check:network": "node scripts/check-network.mjs"
   },
   "dependencies": {
     "@roman-studio/core": "workspace:*",
