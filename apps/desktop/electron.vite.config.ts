@@ -17,7 +17,9 @@ export default defineConfig({
     build: {
       externalizeDeps: { exclude: workspacePackages },
       rollupOptions: {
-        input: { index: resolve('src/main/index.ts') },
+        // Le worker isolé est un fichier autonome : il ne peut lire que
+        // lui-même (REQ-FUN-007.04), donc aucun morceau partagé.
+        input: { index: resolve('src/main/index.ts'), inspect: resolve('src/worker/inspect.ts') },
       },
     },
   },

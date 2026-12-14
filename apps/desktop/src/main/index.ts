@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } from 'electron';
 
 import { AppError, CommandBus, ModuleRegistry, toErrorPayload } from '@roman-studio/core';
 import {
@@ -13,6 +13,9 @@ import {
 } from '@roman-studio/database';
 import { NIL_UUID } from '@roman-studio/shared';
 
+import { FileTokenStore } from './fileTokens.ts';
+import { filesModule } from './filesModule.ts';
+import { runIsolated } from './isolatedWorker.ts';
 import { FileJournal } from './journal.ts';
 import {
   APP_ENTRY,
@@ -42,6 +45,16 @@ const developmentOrigin = developmentUrl === undefined ? undefined : new URL(dev
 const trustedOrigin = developmentOrigin ?? APP_ORIGIN;
 const csp = contentSecurityPolicy(developmentOrigin);
 const rendererRoot = join(import.meta.dirname, '../renderer');
+const inspectWorker = join(import.meta.dirname, 'inspect.js');
+
+/**
+ * Durée de vie des jetons de fichier. Raccourcie uniquement pour les
+ * essais de bout en bout, et jamais dans l'application installée.
+ */
+function fileTokenTtl(): number | undefined {
+  const override = Number(process.env['ROMAN_STUDIO_TEST_TOKEN_TTL_MS']);
+  return !app.isPackaged && Number.isInteger(override) && override > 0 ? override : undefined;
+}
 
 // Hors réseau (REQ-FUN-001.04, 004.03, 006.01) : aucune connexion de fond.
 for (const name of OFFLINE_SWITCHES) {
@@ -218,6 +231,31 @@ void app.whenReady().then(() => {
   const registry = new ModuleRegistry();
   registry.register(
     systemModule(database, { version: app.getVersion(), blockedRequests: () => blockedRequests }),
+  );
+
+  const ttlMs = fileTokenTtl();
+  const tokens = new FileTokenStore({
+    ...(ttlMs === undefined ? {} : { ttlMs }),
+    onRefusal: (reason) => {
+      journal.security({ kind: 'token-refused', reason });
+    },
+  });
+  registry.register(
+    filesModule({
+      tokens,
+      async chooseFile() {
+        const options: Electron.OpenDialogOptions = {
+          properties: ['openFile'],
+          filters: [{ name: 'Texte', extensions: ['txt', 'md'] }],
+        };
+        const result =
+          mainWindow === undefined
+            ? await dialog.showOpenDialog(options)
+            : await dialog.showOpenDialog(mainWindow, options);
+        return result.canceled ? undefined : result.filePaths[0];
+      },
+      inspect: (text) => runIsolated(inspectWorker, { text }),
+    }),
   );
 
   const bus = new CommandBus(registry, {

@@ -3,6 +3,8 @@ import { dirname } from 'node:path';
 
 import type { CommandJournal, CommandJournalEntry } from '@roman-studio/core';
 
+import type { TokenRefusalReason } from './fileTokens.ts';
+
 /** Refus de sécurité journalisés (sans contenu ni chemin complet). */
 export type SecurityRefusal =
   | { readonly kind: 'sender-refused'; readonly origin: string }
@@ -10,7 +12,8 @@ export type SecurityRefusal =
   | { readonly kind: 'path-outside-root' }
   | { readonly kind: 'navigation-blocked'; readonly target: string }
   | { readonly kind: 'window-blocked' }
-  | { readonly kind: 'permission-refused'; readonly permission: string };
+  | { readonly kind: 'permission-refused'; readonly permission: string }
+  | { readonly kind: 'token-refused'; readonly reason: TokenRefusalReason };
 
 /**
  * Journal local en JSON Lines (RM-010) : commandes et refus de sécurité.

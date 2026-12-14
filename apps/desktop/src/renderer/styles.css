@@ -23,3 +23,12 @@ dt {
 dd {
   margin: 0.25rem 0 0;
 }
+
+section {
+  margin-top: 2rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+}

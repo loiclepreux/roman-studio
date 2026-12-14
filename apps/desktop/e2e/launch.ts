@@ -11,6 +11,14 @@ import { _electron, type ElectronApplication, type Page } from 'playwright-core'
 const APP_DIRECTORY = dirname(dirname(fileURLToPath(import.meta.url)));
 const electronPath = createRequire(join(APP_DIRECTORY, 'package.json'))('electron') as string;
 
+function inheritedEnvironment(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
+}
+
 export interface LaunchedApp {
   readonly app: ElectronApplication;
   readonly page: Page;
@@ -23,7 +31,9 @@ export interface LaunchedApp {
  * Lance l'application construite (out/) avec un dossier de données
  * temporaire, préfixé « rs-poc » comme les autres campagnes.
  */
-export async function launchApp(): Promise<LaunchedApp> {
+export async function launchApp(
+  options: { readonly env?: Readonly<Record<string, string>> } = {},
+): Promise<LaunchedApp> {
   if (!existsSync(join(APP_DIRECTORY, 'out', 'main', 'index.js'))) {
     throw new Error("Application non construite : lancer d'abord « pnpm run build ».");
   }
@@ -36,6 +46,7 @@ export async function launchApp(): Promise<LaunchedApp> {
     executablePath: electronPath,
     args: [...(rootOnLinux ? ['--no-sandbox'] : []), APP_DIRECTORY, `--user-data-dir=${userData}`],
     cwd: APP_DIRECTORY,
+    ...(options.env === undefined ? {} : { env: { ...inheritedEnvironment(), ...options.env } }),
   });
   const page = await app.firstWindow();
   await page.waitForSelector('[data-testid=offline]');
