@@ -8,6 +8,23 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Lot L03 — socle applicatif et noyau (2026-12-14)
+
+- Réceptionné par l'auteur (D28) : 21 exigences conformes, 2 conformes
+  avec réserve (REQ-FUN-010.04 disque plein, REQ-FUN-012.03 réindexation
+  réelle), reportées à L04 ; `pnpm run check` 1 328 essais réussis sous
+  Windows, 17 essais de bout en bout, application empaquetée et
+  vérification réseau conformes.
+- `packages/shared` (RS-DOC v1, enveloppe A13), `packages/core`
+  (commandes typées, idempotence, tâches annulables, registre de
+  modules), `packages/database` (SQLite, unité de travail, outbox,
+  reprise après panne).
+- `apps/desktop` : fenêtre sandboxée servie par `app://roman-studio`,
+  preload minimal, canal IPC unique contrôlé, CSP stricte, hors réseau,
+  jetons de fichier, worker isolé sous le modèle de permissions de Node.
+- Décision D27 : ARB-07, ARB-11 et ARB-12 reportés à L04. Constats
+  techniques L03-C1 à L03-C11 dans `docs/project/l03-closure.md`.
+
 ### POC-13 partiel — installation Windows (2026-12-10)
 
 - Réceptionné par l'auteur après essais sur le PC Windows de référence :

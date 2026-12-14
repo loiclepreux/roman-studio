@@ -9,7 +9,7 @@
 | Date      | 2026-12-14                                                   |
 | Branche   | `l03-acceptance`                                             |
 | Référence | Cahier des charges V5.0, plan de pilotage V0.3, matrice V0.3 |
-| Statut    | Proposé à la réception de l'auteur                           |
+| Statut    | Réceptionné par l'auteur le 2026-12-14                       |
 
 ## 2. Critère de réception du lot
 
@@ -96,7 +96,10 @@ projet ni manuscrit, et n'est pas distribuée.
 
 ## 9. Décision de réception
 
-À compléter après la décision de l'auteur.
+**D28** — Lot L03 réceptionné par l'auteur le 2026-12-14, après le
+contrôle complet conforme sous Windows sur la branche `l03-acceptance`
+(1 328 essais réussis). Les deux réserves (REQ-FUN-010.04, REQ-FUN-012.03)
+et les points du § 7 sont reportés aux lots indiqués.
 
 ## 10. Prochaine étape
 
