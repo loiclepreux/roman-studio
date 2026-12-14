@@ -1,0 +1,236 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron';
+
+import { AppError, CommandBus, ModuleRegistry, toErrorPayload } from '@roman-studio/core';
+import {
+  migrateDatabase,
+  openDatabase,
+  socleMigration,
+  SqliteIdempotencyStore,
+  SqliteUnitOfWork,
+} from '@roman-studio/database';
+import { NIL_UUID } from '@roman-studio/shared';
+
+import { FileJournal } from './journal.ts';
+import {
+  APP_ENTRY,
+  APP_ORIGIN,
+  APP_SCHEME,
+  contentSecurityPolicy,
+  contentTypeOf,
+  describeBlockedRequest,
+  isAllowedRequest,
+  isTrustedSender,
+  OFFLINE_SWITCHES,
+  resolveInsideRoot,
+} from './security.ts';
+import { systemModule } from './systemModule.ts';
+
+/**
+ * Processus principal (REQ-FUN-007.01) : seul propriétaire des accès au
+ * disque et à la base. La fenêtre ne communique que par un canal IPC
+ * unique, contrôlé (expéditeur, enveloppe, commande, taille).
+ */
+
+const IPC_CHANNEL = 'rs:invoke';
+const COMMAND_NAME_MAX_LENGTH = 81;
+
+const developmentUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'];
+const developmentOrigin = developmentUrl === undefined ? undefined : new URL(developmentUrl).origin;
+const trustedOrigin = developmentOrigin ?? APP_ORIGIN;
+const csp = contentSecurityPolicy(developmentOrigin);
+const rendererRoot = join(import.meta.dirname, '../renderer');
+
+// Hors réseau (REQ-FUN-001.04, 004.03, 006.01) : aucune connexion de fond.
+for (const name of OFFLINE_SWITCHES) {
+  app.commandLine.appendSwitch(name);
+}
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+let blockedRequests = 0;
+let mainWindow: BrowserWindow | undefined;
+
+function notFound(): Response {
+  return new Response('Introuvable.', { status: 404, headers: { 'content-security-policy': csp } });
+}
+
+/** Sert les fichiers de la fenêtre, jamais en dehors de leur dossier. */
+async function serveApplicationFile(request: Request, journal: FileJournal): Promise<Response> {
+  const target = resolveInsideRoot(rendererRoot, request.url);
+
+  if (target === null) {
+    journal.security({ kind: 'path-outside-root' });
+    return notFound();
+  }
+
+  try {
+    return new Response(await readFile(target), {
+      headers: { 'content-type': contentTypeOf(target), 'content-security-policy': csp },
+    });
+  } catch {
+    return notFound();
+  }
+}
+
+/** Session verrouillée : réseau, permissions, en-têtes (REQ-FUN-013). */
+function hardenSession(journal: FileJournal): void {
+  const current = session.defaultSession;
+
+  current.setPermissionRequestHandler((_contents, permission, callback) => {
+    journal.security({ kind: 'permission-refused', permission });
+    callback(false);
+  });
+  current.setPermissionCheckHandler(() => false);
+
+  // Le correcteur orthographique de Chromium télécharge sinon ses
+  // dictionnaires (redirector.gvt1.com) : désactivé, et toute adresse de
+  // téléchargement pointe vers le protocole interne, qui ne les sert pas.
+  current.setSpellCheckerEnabled(false);
+  current.setSpellCheckerDictionaryDownloadURL(`${APP_ORIGIN}/dictionnaires/`);
+
+  current.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
+    if (isAllowedRequest(details.url, developmentOrigin)) {
+      callback({});
+      return;
+    }
+
+    blockedRequests += 1;
+    journal.security({ kind: 'request-blocked', target: describeBlockedRequest(details.url) });
+    callback({ cancel: true });
+  });
+
+  if (developmentOrigin !== undefined) {
+    current.webRequest.onHeadersReceived((details, callback) => {
+      callback({
+        responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] },
+      });
+    });
+  }
+}
+
+/** Aucune navigation, aucune fenêtre secondaire, aucune webview. */
+function guardWebContents(journal: FileJournal): void {
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-navigate', (event, url) => {
+      event.preventDefault();
+      journal.security({ kind: 'navigation-blocked', target: describeBlockedRequest(url) });
+    });
+
+    contents.on('will-attach-webview', (event) => {
+      event.preventDefault();
+    });
+
+    contents.setWindowOpenHandler(() => {
+      journal.security({ kind: 'window-blocked' });
+      return { action: 'deny' };
+    });
+  });
+}
+
+function registerIpc(bus: CommandBus, journal: FileJournal): void {
+  const forbidden = {
+    ok: false,
+    error: toErrorPayload(new AppError('FORBIDDEN', 'Expéditeur non autorisé.'), NIL_UUID),
+  } as const;
+
+  ipcMain.handle(IPC_CHANNEL, async (event, command: unknown, request: unknown) => {
+    const frame = event.senderFrame;
+    const sender =
+      frame === null
+        ? null
+        : {
+            url: frame.url,
+            isMainFrameOfAppWindow:
+              frame.parent === null &&
+              mainWindow !== undefined &&
+              event.sender.id === mainWindow.webContents.id,
+          };
+
+    if (!isTrustedSender(sender, trustedOrigin)) {
+      journal.security({
+        kind: 'sender-refused',
+        origin: frame === null ? 'inconnu' : describeBlockedRequest(frame.url),
+      });
+      return forbidden;
+    }
+
+    const name = typeof command === 'string' ? command.slice(0, COMMAND_NAME_MAX_LENGTH) : '';
+    return bus.dispatch(name, request);
+  });
+}
+
+function createWindow(): BrowserWindow {
+  const window = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'Roman Studio',
+    backgroundColor: '#141820',
+    show: false,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      nodeIntegrationInWorker: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+      spellcheck: false,
+      devTools: !app.isPackaged,
+    },
+  });
+
+  window.once('ready-to-show', () => {
+    window.show();
+  });
+
+  void window.loadURL(developmentUrl ?? APP_ENTRY);
+  return window;
+}
+
+void app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+
+  const userData = app.getPath('userData');
+  const journal = new FileJournal(join(userData, 'logs', 'journal.jsonl'));
+
+  hardenSession(journal);
+  guardWebContents(journal);
+  protocol.handle(APP_SCHEME, (request) => serveApplicationFile(request, journal));
+
+  // Données hors du dossier d'installation (D24).
+  const database = openDatabase(join(userData, 'data', 'roman-studio.db'));
+  migrateDatabase(database, [socleMigration]);
+
+  const registry = new ModuleRegistry();
+  registry.register(
+    systemModule(database, { version: app.getVersion(), blockedRequests: () => blockedRequests }),
+  );
+
+  const bus = new CommandBus(registry, {
+    idempotency: new SqliteIdempotencyStore(database),
+    journal,
+    unitOfWork: new SqliteUnitOfWork(database),
+  });
+
+  registerIpc(bus, journal);
+  mainWindow = createWindow();
+
+  app.on('window-all-closed', () => {
+    database.close();
+    app.quit();
+  });
+});

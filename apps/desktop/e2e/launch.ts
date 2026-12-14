@@ -1,0 +1,61 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { _electron, type ElectronApplication, type Page } from 'playwright-core';
+
+// Sans séparateur final : sous Windows, un chemin terminé par « \ » empêche
+// Playwright de prendre la main sur Electron (diagnostic du 2026-12-14).
+const APP_DIRECTORY = dirname(dirname(fileURLToPath(import.meta.url)));
+const electronPath = createRequire(join(APP_DIRECTORY, 'package.json'))('electron') as string;
+
+export interface LaunchedApp {
+  readonly app: ElectronApplication;
+  readonly page: Page;
+  readonly userData: string;
+  journal(): Record<string, unknown>[];
+  close(): Promise<void>;
+}
+
+/**
+ * Lance l'application construite (out/) avec un dossier de données
+ * temporaire, préfixé « rs-poc » comme les autres campagnes.
+ */
+export async function launchApp(): Promise<LaunchedApp> {
+  if (!existsSync(join(APP_DIRECTORY, 'out', 'main', 'index.js'))) {
+    throw new Error("Application non construite : lancer d'abord « pnpm run build ».");
+  }
+
+  const userData = mkdtempSync(join(tmpdir(), 'rs-poc-l03-desktop-'));
+  // Le bac à sable Chromium ne démarre pas sous l'utilisateur root (Linux, CI).
+  const rootOnLinux = process.platform === 'linux' && process.getuid?.() === 0;
+
+  const app = await _electron.launch({
+    executablePath: electronPath,
+    args: [...(rootOnLinux ? ['--no-sandbox'] : []), APP_DIRECTORY, `--user-data-dir=${userData}`],
+    cwd: APP_DIRECTORY,
+  });
+  const page = await app.firstWindow();
+  await page.waitForSelector('[data-testid=offline]');
+
+  return {
+    app,
+    page,
+    userData,
+    journal() {
+      const path = join(userData, 'logs', 'journal.jsonl');
+      return existsSync(path)
+        ? readFileSync(path, 'utf8')
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line) as Record<string, unknown>)
+        : [];
+    },
+    async close() {
+      await app.close();
+      rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    },
+  };
+}

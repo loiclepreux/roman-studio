@@ -1,0 +1,35 @@
+{
+  "name": "@roman-studio/desktop",
+  "productName": "Roman Studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Application de bureau Roman Studio : processus principal, preload et fenêtre (socle L03)",
+  "type": "module",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p .",
+    "e2e": "electron-vite build && vitest run --config vitest.e2e.config.ts"
+  },
+  "dependencies": {
+    "@roman-studio/core": "workspace:*",
+    "@roman-studio/database": "workspace:*",
+    "@roman-studio/shared": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.6.1",
+    "electron-vite": "6.0.0",
+    "playwright-core": "1.65.2",
+    "vite": "8.4.1"
+  }
+}

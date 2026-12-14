@@ -164,5 +164,29 @@ export default [
     },
   },
 
+  {
+    // Fenêtre de l'application (L03.04a ; REQ-FUN-007.01, 007.03) : ni
+    // Node.js, ni Electron, ni noyau, ni base. Seuls les contrats partagés.
+    name: 'roman-studio/boundaries-renderer',
+    files: ['apps/desktop/src/renderer/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*', 'electron', 'electron/*'],
+              message: "La fenêtre n'a accès ni à Node.js ni à Electron.",
+            },
+            {
+              group: ['@roman-studio/core', '@roman-studio/database'],
+              message: 'La fenêtre passe par le preload, jamais directement par le noyau.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   eslintConfigPrettier,
 ];
