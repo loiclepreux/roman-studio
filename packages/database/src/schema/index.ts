@@ -1,0 +1,24 @@
+import type { Migration } from '../migrations.ts';
+import { socleMigration } from '../socle.ts';
+import { constraintsMigration } from './constraints.ts';
+import { revisionsMigration } from './revisions.ts';
+import { searchMigration } from './search.ts';
+import { structureMigration } from './structure.ts';
+
+export { constraintsMigration } from './constraints.ts';
+export { revisionsMigration } from './revisions.ts';
+export { searchMigration } from './search.ts';
+export { ENTITY_KINDS, structureMigration, type EntityKind } from './structure.ts';
+
+/**
+ * Registre complet des migrations de Roman Studio, dans l'ordre. Une base
+ * créée en L03 (version 1, socle) est mise à jour vers la dernière version
+ * sans perte (REQ-FUN-014.03).
+ */
+export const migrations: readonly Migration[] = [
+  socleMigration,
+  structureMigration,
+  constraintsMigration,
+  revisionsMigration,
+  searchMigration,
+];
