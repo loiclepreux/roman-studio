@@ -40,7 +40,11 @@ writeFileSync(file, 'Il était une fois un roman fictif.');
 const rootOnLinux = process.platform === 'linux' && process.getuid?.() === 0;
 const app = await _electron.launch({
   executablePath: executable,
-  args: [...(rootOnLinux ? ['--no-sandbox'] : []), `--user-data-dir=${userData}`],
+  args: [
+    ...(rootOnLinux ? ['--no-sandbox'] : []),
+    `--user-data-dir=${userData}`,
+    `--rs-workspace=${join(userData, 'Documents', 'Roman Studio')}`,
+  ],
 });
 
 const results = [];
@@ -58,8 +62,8 @@ try {
     await app.evaluate(({ app: electronApp }) => electronApp.isPackaged),
   );
   check(
-    'écran du socle : schéma 1',
-    (await page.textContent('[data-testid=schema-version]')) === 'schéma 1',
+    'écran du socle : schéma 5',
+    (await page.textContent('[data-testid=schema-version]')) === 'schéma 5',
   );
   check('worker sorti de app.asar', existsSync(worker));
 

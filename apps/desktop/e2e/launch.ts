@@ -23,6 +23,8 @@ export interface LaunchedApp {
   readonly app: ElectronApplication;
   readonly page: Page;
   readonly userData: string;
+  /** Espace de travail de l'essai (jamais les vrais Documents). */
+  readonly workspace: string;
   journal(): Record<string, unknown>[];
   close(): Promise<void>;
 }
@@ -39,12 +41,18 @@ export async function launchApp(
   }
 
   const userData = mkdtempSync(join(tmpdir(), 'rs-poc-l03-desktop-'));
+  const workspace = join(userData, 'Documents', 'Roman Studio');
   // Le bac à sable Chromium ne démarre pas sous l'utilisateur root (Linux, CI).
   const rootOnLinux = process.platform === 'linux' && process.getuid?.() === 0;
 
   const app = await _electron.launch({
     executablePath: electronPath,
-    args: [...(rootOnLinux ? ['--no-sandbox'] : []), APP_DIRECTORY, `--user-data-dir=${userData}`],
+    args: [
+      ...(rootOnLinux ? ['--no-sandbox'] : []),
+      APP_DIRECTORY,
+      `--user-data-dir=${userData}`,
+      `--rs-workspace=${workspace}`,
+    ],
     cwd: APP_DIRECTORY,
     ...(options.env === undefined ? {} : { env: { ...inheritedEnvironment(), ...options.env } }),
   });
@@ -55,6 +63,7 @@ export async function launchApp(
     app,
     page,
     userData,
+    workspace,
     journal() {
       const path = join(userData, 'logs', 'journal.jsonl');
       return existsSync(path)

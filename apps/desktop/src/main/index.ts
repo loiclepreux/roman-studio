@@ -6,12 +6,14 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } from 'el
 import { AppError, CommandBus, ModuleRegistry, toErrorPayload } from '@roman-studio/core';
 import {
   migrateDatabase,
+  migrations,
   openDatabase,
-  socleMigration,
   SqliteIdempotencyStore,
+  SqliteManuscriptStore,
   SqliteUnitOfWork,
 } from '@roman-studio/database';
 import { NIL_UUID } from '@roman-studio/shared';
+import { manuscriptsModule } from '@roman-studio/writing';
 
 import { FileTokenStore } from './fileTokens.ts';
 import { filesModule } from './filesModule.ts';
@@ -30,6 +32,7 @@ import {
   resolveInsideRoot,
 } from './security.ts';
 import { systemModule } from './systemModule.ts';
+import { WORKSPACE_SWITCH, workspaceDatabasePath } from './workspace.ts';
 
 /**
  * Processus principal (REQ-FUN-007.01) : seul propriétaire des accès au
@@ -224,14 +227,21 @@ void app.whenReady().then(() => {
   guardWebContents(journal);
   protocol.handle(APP_SCHEME, (request) => serveApplicationFile(request, journal));
 
-  // Données hors du dossier d'installation (D24).
-  const database = openDatabase(join(userData, 'data', 'roman-studio.db'));
-  migrateDatabase(database, [socleMigration]);
+  // Romans dans Documents\Roman Studio, hors du dossier d'installation (D24).
+  const database = openDatabase(
+    workspaceDatabasePath(
+      app.getPath('documents'),
+      app.commandLine.getSwitchValue(WORKSPACE_SWITCH),
+    ),
+  );
+  migrateDatabase(database, migrations);
 
   const registry = new ModuleRegistry();
   registry.register(
     systemModule(database, { version: app.getVersion(), blockedRequests: () => blockedRequests }),
   );
+
+  registry.register(manuscriptsModule(new SqliteManuscriptStore(database)));
 
   const ttlMs = fileTokenTtl();
   const tokens = new FileTokenStore({

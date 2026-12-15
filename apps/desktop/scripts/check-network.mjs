@@ -198,7 +198,11 @@ async function main() {
 
   const app = await _electron.launch({
     executablePath: executable,
-    args: [...(rootOnLinux ? ['--no-sandbox'] : []), `--user-data-dir=${userData}`],
+    args: [
+      ...(rootOnLinux ? ['--no-sandbox'] : []),
+      `--user-data-dir=${userData}`,
+      `--rs-workspace=${join(userData, 'Documents', 'Roman Studio')}`,
+    ],
   });
 
   const found = new Map();

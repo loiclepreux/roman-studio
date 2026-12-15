@@ -15,6 +15,7 @@ const bundledPackages = [
   '@roman-studio/core',
   '@roman-studio/database',
   '@roman-studio/shared',
+  '@roman-studio/writing',
   'zod',
 ];
 

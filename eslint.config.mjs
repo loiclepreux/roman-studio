@@ -147,6 +147,32 @@ export default [
   },
 
   {
+    // Domaine de l'atelier d'écriture, manuscrits (L04.01b ; REQ-FUN-011.01, 011.02) : ni
+    // interface, ni Electron, ni stockage. SQLite est un adaptateur de
+    // packages/database, branché par l'application.
+    name: 'roman-studio/boundaries-writing',
+    files: ['packages/writing/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['electron', 'electron/*', 'react', 'react/*', 'react-dom', 'react-dom/*'],
+              message: "Le domaine ne dépend ni de l'interface ni d'Electron.",
+            },
+            {
+              group: ['node:sqlite', '@roman-studio/database'],
+              message:
+                'Le domaine ne dépend pas du stockage : il passe par le port ManuscriptStore.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     name: 'roman-studio/boundaries-shared',
     files: ['packages/shared/src/**/*.ts'],
     rules: {
@@ -183,7 +209,7 @@ export default [
               message: "La fenêtre n'a accès ni à Node.js ni à Electron.",
             },
             {
-              group: ['@roman-studio/core', '@roman-studio/database'],
+              group: ['@roman-studio/core', '@roman-studio/database', '@roman-studio/writing'],
               message: 'La fenêtre passe par le preload, jamais directement par le noyau.',
             },
           ],
