@@ -34,6 +34,8 @@ import { withTempDirectory } from './helpers.ts';
 const CHILD = fileURLToPath(new URL('./fixtures/migrationChild.ts', import.meta.url));
 const PROJECT = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
 const NOW = '2026-12-15T10:00:00.000Z';
+const VERSIONS = migrations.map((migration) => migration.version);
+const LAST = migrations.length;
 
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
@@ -138,12 +140,14 @@ describe('Sauvegarde avant migration (L04.02b, RM-077)', () => {
 
       const result = open(path, backups);
 
-      expect(result.applied).toEqual([6, 7]);
-      expect(result.schemaVersion).toBe(7);
+      expect(result.applied).toEqual(VERSIONS.filter((version) => version > 5));
+      expect(result.schemaVersion).toBe(LAST);
       expect(result.backup).toBeDefined();
-      expect(basename(result.backup ?? '')).toMatch(/_v5-vers-v7\.db$/u);
+      expect(basename(result.backup ?? '')).toMatch(
+        new RegExp(`_v5-vers-v${String(LAST)}\\.db$`, 'u'),
+      );
       expect(inspect(result.backup ?? '')).toEqual({ version: 5, projects: 1 });
-      expect(inspect(path)).toEqual({ version: 7, projects: 1 });
+      expect(inspect(path)).toEqual({ version: LAST, projects: 1 });
 
       // Déjà à jour : pas de nouvelle copie.
       expect(open(path, backups).backup).toBeUndefined();
@@ -191,14 +195,20 @@ describe('Sauvegarde avant migration (L04.02b, RM-077)', () => {
     await withTempDirectory(async (directory) => {
       const path = join(directory, 'roman-studio.db');
       const backups = join(directory, 'sauvegardes-migration');
-      createDatabase(path, 7);
-      const faulty: Migration = { version: 8, name: 'fautive', sql: 'CREATE TABLE projects (x);' };
+      createDatabase(path, LAST);
+      const faulty: Migration = {
+        version: LAST + 1,
+        name: 'fautive',
+        sql: 'CREATE TABLE projects (x);',
+      };
 
       const error = failure(() => open(path, backups, [...migrations, faulty]));
 
       expect(error.reason).toBe('MIGRATION_FAILED');
-      expect(error.latestBackup).toMatch(/_v7-vers-v8\.db$/u);
-      expect(inspect(path)).toEqual({ version: 7, projects: 1 });
+      expect(error.latestBackup).toMatch(
+        new RegExp(`_v${String(LAST)}-vers-v${String(LAST + 1)}\\.db$`, 'u'),
+      );
+      expect(inspect(path)).toEqual({ version: LAST, projects: 1 });
     });
   });
 
@@ -312,7 +322,7 @@ describe('Migration interrompue (L04.02b)', () => {
       expect(inspect(path)).toEqual({ version: 5, projects: 1 });
 
       const result = open(path, backups);
-      expect(result.schemaVersion).toBe(7);
+      expect(result.schemaVersion).toBe(LAST);
       expect(listMigrationBackups(backups)).toEqual([result.backup]);
       expect(readdirSync(backups).filter((name) => name.endsWith('.partial'))).toEqual([]);
     });

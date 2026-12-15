@@ -5,6 +5,8 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } from 'el
 
 import { AppError, CommandBus, ModuleRegistry, toErrorPayload } from '@roman-studio/core';
 import {
+  ASSETS_FOLDER,
+  AssetStore,
   migrations,
   openWorkspaceDatabase,
   SqliteIdempotencyStore,
@@ -15,6 +17,7 @@ import {
 import { NIL_UUID } from '@roman-studio/shared';
 import { manuscriptsModule } from '@roman-studio/writing';
 
+import { assetsModule } from './assetsModule.ts';
 import { FileTokenStore } from './fileTokens.ts';
 import { filesModule } from './filesModule.ts';
 import { runIsolated, unpackedPath } from './isolatedWorker.ts';
@@ -36,6 +39,7 @@ import { systemModule } from './systemModule.ts';
 import {
   WORKSPACE_SWITCH,
   workspaceDatabasePath,
+  workspaceDirectory,
   workspaceMigrationBackupDirectory,
 } from './workspace.ts';
 
@@ -222,6 +226,16 @@ function createWindow(): BrowserWindow {
   return window;
 }
 
+/** Fenêtre de choix de fichier du système ; undefined si l'auteur annule. */
+async function chooseFile(filters: Electron.FileFilter[]): Promise<string | undefined> {
+  const options: Electron.OpenDialogOptions = { properties: ['openFile'], filters };
+  const result =
+    mainWindow === undefined
+      ? await dialog.showOpenDialog(options)
+      : await dialog.showOpenDialog(mainWindow, options);
+  return result.canceled ? undefined : result.filePaths[0];
+}
+
 void app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
 
@@ -279,18 +293,23 @@ void app.whenReady().then(() => {
   registry.register(
     filesModule({
       tokens,
-      async chooseFile() {
-        const options: Electron.OpenDialogOptions = {
-          properties: ['openFile'],
-          filters: [{ name: 'Texte', extensions: ['txt', 'md'] }],
-        };
-        const result =
-          mainWindow === undefined
-            ? await dialog.showOpenDialog(options)
-            : await dialog.showOpenDialog(mainWindow, options);
-        return result.canceled ? undefined : result.filePaths[0];
-      },
+      chooseFile: () => chooseFile([{ name: 'Texte', extensions: ['txt', 'md'] }]),
       inspect: (text) => runIsolated(inspectWorker, { text }),
+    }),
+  );
+
+  // Images de l'auteur (L04.03b) : Documents\Roman Studio\ressources.
+  const assets = new AssetStore(
+    database,
+    join(workspaceDirectory(documents, override), ASSETS_FOLDER),
+  );
+  assets.recover();
+  registry.register(
+    assetsModule({
+      store: assets,
+      tokens,
+      // Le type est vérifié au contenu à l'import ; le filtre n'aide qu'au choix.
+      chooseImage: () => chooseFile([{ name: 'Images', extensions: ['png', 'jpg', 'jpeg'] }]),
     }),
   );
 

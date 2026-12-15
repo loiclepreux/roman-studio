@@ -36,10 +36,22 @@ import { translateStorageError } from './sqliteErrors.ts';
  *   ses restes sont effacés au démarrage suivant (cleanupStaging).
  * - PNG et JPEG seulement, reconnus au contenu (signature), jamais à
  *   l'extension ; 25 Mo au plus.
+ *
+ * L04.03b (REQ-FUN-015.03, 015.04) :
+ * - Liens indépendants entre une ressource et un manuscrit.
+ * - Une ressource est « utilisée » tant qu'un lien existe ou qu'une
+ *   version de bloc, même ancienne, la cite. Rien n'est jamais effacé
+ *   automatiquement : orphans() liste les ressources inutilisées, et
+ *   collect() n'efface que celles que l'auteur a confirmées.
+ * - Effacement en deux temps : la ligne est supprimée dans la transaction
+ *   et le fichier mis de côté (.retires). Il n'est effacé qu'une fois la
+ *   suppression validée ; si elle a été annulée, il est remis en place.
  */
 
 export const ASSETS_FOLDER = 'ressources';
 const STAGING_FOLDER = '.staging';
+/** Fichiers retirés en attente : effacés seulement une fois la ligne supprimée pour de bon. */
+const REMOVED_FOLDER = '.retires';
 const PARTIAL_SUFFIX = '.partial';
 const SHA256 = /^[0-9a-f]{64}$/u;
 
@@ -102,6 +114,24 @@ function fsyncFile(path: string): void {
   }
 }
 
+export interface AssetLink {
+  readonly manuscriptId: string;
+  readonly sha256: string;
+}
+
+export interface UnusedAsset extends AssetInfo {
+  readonly createdAt: string;
+}
+
+/** Ressource ni liée, ni citée par aucune version de bloc (même ancienne). */
+const UNUSED = `
+  NOT EXISTS (SELECT 1 FROM asset_links AS l WHERE l.asset_sha256 = a.sha256)
+  AND NOT EXISTS (
+    SELECT 1 FROM block_versions AS b
+    WHERE instr(b.content_json, '"asset":"' || a.sha256 || '"') > 0
+  )
+`;
+
 export class AssetStore {
   readonly #database: DatabaseSync;
 
@@ -138,6 +168,15 @@ export class AssetStore {
         };
   }
 
+  /**
+   * Remise en ordre au démarrage : copies interrompues effacées ; fichiers
+   * mis de côté remis en place si leur ligne existe encore (effacement
+   * annulé), effacés sinon.
+   */
+  recover(): { partials: number; restored: number; purged: number } {
+    return { partials: this.cleanupStaging(), ...this.#settleRemoved() };
+  }
+
   /** Efface les restes de copies interrompues ; renvoie leur nombre. */
   cleanupStaging(): number {
     const staging = join(this.#root, STAGING_FOLDER);
@@ -155,6 +194,138 @@ export class AssetStore {
     }
 
     return removed;
+  }
+
+  link(manuscriptId: string, sha256: string, now = this.#now()): boolean {
+    const manuscript = this.#database
+      .prepare('SELECT project_id FROM manuscripts WHERE id = ?')
+      .get(manuscriptId);
+
+    if (manuscript === undefined) {
+      throw new AppError('NOT_FOUND', 'Manuscrit introuvable.');
+    }
+
+    if (this.get(sha256) === undefined) {
+      throw new AppError('NOT_FOUND', 'Ressource introuvable.');
+    }
+
+    const result = this.#database
+      .prepare(
+        `INSERT OR IGNORE INTO asset_links (manuscript_id, project_id, asset_sha256, created_at)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run(manuscriptId, String(manuscript['project_id']), sha256, now);
+
+    return Number(result.changes) === 1;
+  }
+
+  /** Retire un seul lien ; les autres liens de la ressource sont conservés. */
+  unlink(manuscriptId: string, sha256: string): boolean {
+    const result = this.#database
+      .prepare('DELETE FROM asset_links WHERE manuscript_id = ? AND asset_sha256 = ?')
+      .run(manuscriptId, sha256);
+
+    return Number(result.changes) === 1;
+  }
+
+  links(manuscriptId: string): AssetInfo[] {
+    return this.#database
+      .prepare(
+        `SELECT a.sha256, a.size, a.media_type FROM asset_links AS l
+         JOIN assets AS a ON a.sha256 = l.asset_sha256
+         WHERE l.manuscript_id = ? ORDER BY l.created_at, a.sha256`,
+      )
+      .all(manuscriptId)
+      .map((row) => ({
+        sha256: String(row['sha256']),
+        size: Number(row['size']),
+        mediaType: String(row['media_type']) as AssetMediaType,
+      }));
+  }
+
+  /** Ressources inutilisées : candidates à l'effacement, jamais effacées ici. */
+  orphans(): UnusedAsset[] {
+    return this.#database
+      .prepare(
+        `SELECT a.sha256, a.size, a.media_type, a.created_at FROM assets AS a
+         WHERE ${UNUSED} ORDER BY a.created_at, a.sha256`,
+      )
+      .all()
+      .map((row) => ({
+        sha256: String(row['sha256']),
+        size: Number(row['size']),
+        mediaType: String(row['media_type']) as AssetMediaType,
+        createdAt: String(row['created_at']),
+      }));
+  }
+
+  /**
+   * Efface les ressources confirmées par l'auteur. Toutes doivent être
+   * inutilisées au moment de l'effacement ; sinon rien n'est effacé.
+   * À appeler dans une transaction (unité de travail du bus).
+   */
+  collect(sha256s: readonly string[]): number {
+    // Effacements précédents validés : leurs fichiers peuvent partir.
+    this.#settleRemoved();
+
+    const unique = [...new Set(sha256s)];
+
+    for (const sha256 of unique) {
+      const row = this.#database
+        .prepare(`SELECT 1 AS used FROM assets AS a WHERE a.sha256 = ? AND NOT (${UNUSED})`)
+        .get(sha256);
+
+      if (row !== undefined) {
+        throw new AppError('CONFLICT', 'Une ressource est encore utilisée : rien n’a été effacé.');
+      }
+
+      if (this.get(sha256) === undefined) {
+        throw new AppError('NOT_FOUND', 'Ressource introuvable : rien n’a été effacé.');
+      }
+    }
+
+    const removed = join(this.#root, REMOVED_FOLDER);
+    mkdirSync(removed, { recursive: true });
+
+    for (const sha256 of unique) {
+      this.#database.prepare('DELETE FROM assets WHERE sha256 = ?').run(sha256);
+      const file = this.filePath(sha256);
+
+      if (existsSync(file)) {
+        renameSync(file, join(removed, sha256));
+      }
+    }
+
+    return unique.length;
+  }
+
+  #settleRemoved(): { restored: number; purged: number } {
+    const removed = join(this.#root, REMOVED_FOLDER);
+    let restored = 0;
+    let purged = 0;
+
+    if (!existsSync(removed)) {
+      return { restored, purged };
+    }
+
+    for (const name of readdirSync(removed)) {
+      const file = join(removed, name);
+
+      if (!SHA256.test(name)) {
+        continue;
+      }
+
+      if (this.get(name) === undefined) {
+        rmSync(file, { force: true });
+        purged += 1;
+      } else {
+        mkdirSync(join(this.#root, name.slice(0, 2)), { recursive: true });
+        renameSync(file, this.filePath(name));
+        restored += 1;
+      }
+    }
+
+    return { restored, purged };
   }
 
   /** Importe une image depuis un chemin du disque (déjà autorisé). */

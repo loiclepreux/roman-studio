@@ -41,10 +41,15 @@ describe('Base existante mise à jour au démarrage (L04.02b, RM-077)', () => {
 
     const copies = readdirSync(join(launched.workspace, 'sauvegardes-migration'));
     expect(copies).toHaveLength(1);
-    expect(copies[0]).toMatch(/_v5-vers-v7\.db$/u);
+    expect(copies[0]).toMatch(new RegExp(`_v5-vers-v${String(migrations.length)}\\.db$`, 'u'));
 
     expect(launched.journal().filter((entry) => entry['type'] === 'startup')).toEqual([
-      expect.objectContaining({ outcome: 'ok', schemaVersion: 7, migrated: 2, backup: true }),
+      expect.objectContaining({
+        outcome: 'ok',
+        schemaVersion: migrations.length,
+        migrated: migrations.length - 5,
+        backup: true,
+      }),
     ]);
   });
 });

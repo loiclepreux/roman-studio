@@ -1,6 +1,7 @@
 import type { Migration } from '../migrations.ts';
 import { socleMigration } from '../socle.ts';
 import { annexesMigration } from './annexes.ts';
+import { assetLinksMigration } from './assetLinks.ts';
 import { assetsMigration } from './assets.ts';
 import { constraintsMigration } from './constraints.ts';
 import { revisionsMigration } from './revisions.ts';
@@ -8,6 +9,7 @@ import { searchMigration } from './search.ts';
 import { structureMigration } from './structure.ts';
 
 export { annexesMigration } from './annexes.ts';
+export { assetLinksMigration } from './assetLinks.ts';
 export {
   ASSET_MAX_BYTES,
   ASSET_MEDIA_TYPES,
@@ -32,4 +34,5 @@ export const migrations: readonly Migration[] = [
   searchMigration,
   annexesMigration,
   assetsMigration,
+  assetLinksMigration,
 ];
