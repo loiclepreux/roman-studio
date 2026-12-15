@@ -138,12 +138,12 @@ describe('Sauvegarde avant migration (L04.02b, RM-077)', () => {
 
       const result = open(path, backups);
 
-      expect(result.applied).toEqual([6]);
-      expect(result.schemaVersion).toBe(6);
+      expect(result.applied).toEqual([6, 7]);
+      expect(result.schemaVersion).toBe(7);
       expect(result.backup).toBeDefined();
-      expect(basename(result.backup ?? '')).toMatch(/_v5-vers-v6\.db$/u);
+      expect(basename(result.backup ?? '')).toMatch(/_v5-vers-v7\.db$/u);
       expect(inspect(result.backup ?? '')).toEqual({ version: 5, projects: 1 });
-      expect(inspect(path)).toEqual({ version: 6, projects: 1 });
+      expect(inspect(path)).toEqual({ version: 7, projects: 1 });
 
       // Déjà à jour : pas de nouvelle copie.
       expect(open(path, backups).backup).toBeUndefined();
@@ -191,14 +191,14 @@ describe('Sauvegarde avant migration (L04.02b, RM-077)', () => {
     await withTempDirectory(async (directory) => {
       const path = join(directory, 'roman-studio.db');
       const backups = join(directory, 'sauvegardes-migration');
-      createDatabase(path, 6);
-      const faulty: Migration = { version: 7, name: 'fautive', sql: 'CREATE TABLE projects (x);' };
+      createDatabase(path, 7);
+      const faulty: Migration = { version: 8, name: 'fautive', sql: 'CREATE TABLE projects (x);' };
 
       const error = failure(() => open(path, backups, [...migrations, faulty]));
 
       expect(error.reason).toBe('MIGRATION_FAILED');
-      expect(error.latestBackup).toMatch(/_v6-vers-v7\.db$/u);
-      expect(inspect(path)).toEqual({ version: 6, projects: 1 });
+      expect(error.latestBackup).toMatch(/_v7-vers-v8\.db$/u);
+      expect(inspect(path)).toEqual({ version: 7, projects: 1 });
     });
   });
 
@@ -312,7 +312,7 @@ describe('Migration interrompue (L04.02b)', () => {
       expect(inspect(path)).toEqual({ version: 5, projects: 1 });
 
       const result = open(path, backups);
-      expect(result.schemaVersion).toBe(6);
+      expect(result.schemaVersion).toBe(7);
       expect(listMigrationBackups(backups)).toEqual([result.backup]);
       expect(readdirSync(backups).filter((name) => name.endsWith('.partial'))).toEqual([]);
     });
