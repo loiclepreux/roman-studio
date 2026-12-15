@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import type { CommandJournal, CommandJournalEntry } from '@roman-studio/core';
+import { redactValue, type CommandJournal, type CommandJournalEntry } from '@roman-studio/core';
 
 import type { TokenRefusalReason } from './fileTokens.ts';
 
@@ -27,11 +27,17 @@ export interface StartupEvent {
   readonly schemaVersion?: number;
   readonly migrated?: number;
   readonly backup: boolean;
+  /** Cause technique d'un échec, expurgée. */
+  readonly detail?: string;
 }
 
 /**
  * Journal local en JSON Lines (RM-010) : commandes et refus de sécurité.
  * Jamais de contenu de requête, de texte ni de chemin de fichier.
+ *
+ * Toute entrée est expurgée juste avant l'écriture (L04.04b ;
+ * REQ-FUN-071.03) : secrets, e-mails et chemins sont masqués, quelle que
+ * soit leur provenance.
  */
 export class FileJournal implements CommandJournal {
   readonly #path: string;
@@ -67,7 +73,10 @@ export class FileJournal implements CommandJournal {
    */
   #write(entry: Record<string, unknown>): void {
     try {
-      appendFileSync(this.#path, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+      appendFileSync(
+        this.#path,
+        `${JSON.stringify(redactValue({ at: new Date().toISOString(), ...entry }))}\n`,
+      );
     } catch {
       this.#dropped += 1;
     }

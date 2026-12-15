@@ -5,4 +5,5 @@ export * from './events.ts';
 export * from './hash.ts';
 export * from './memory.ts';
 export * from './modules.ts';
+export * from './redact.ts';
 export * from './tasks.ts';

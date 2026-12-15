@@ -6,6 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } from 'el
 import {
   AppError,
   CommandBus,
+  describeError,
   EgressGate,
   ModuleRegistry,
   toErrorPayload,
@@ -269,7 +270,13 @@ void app.whenReady().then(() => {
   } catch (error) {
     const reason = error instanceof WorkspaceStartupError ? error.reason : 'OPEN_FAILED';
     const latestBackup = error instanceof WorkspaceStartupError ? error.latestBackup : undefined;
-    journal.startup({ outcome: reason, backup: latestBackup !== undefined });
+    journal.startup({
+      outcome: reason,
+      backup: latestBackup !== undefined,
+      detail: describeError(
+        error instanceof Error && error.cause !== undefined ? error.cause : error,
+      ),
+    });
     const { title, message } = startupFailureMessage(reason, latestBackup, backupDirectory);
     dialog.showErrorBox(title, message);
     app.exit(1);

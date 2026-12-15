@@ -10,6 +10,7 @@ import {
 import { AppError, toErrorPayload } from './errors.ts';
 import { valueHash } from './hash.ts';
 import type { ModuleRegistry } from './modules.ts';
+import { describeError } from './redact.ts';
 
 /** Résultat mémorisé d'une commande déjà exécutée (idempotence). */
 export interface StoredCommandResult {
@@ -35,6 +36,11 @@ export interface CommandJournalEntry {
   readonly command: string;
   readonly outcome: 'ok' | 'replayed' | ErrorCode;
   readonly durationMs: number;
+  /**
+   * Cause d'une erreur inattendue, expurgée et tronquée (L04.04b ;
+   * REQ-FUN-071.03). Jamais transmise à la fenêtre.
+   */
+  readonly detail?: string;
 }
 
 export interface CommandJournal {
@@ -128,6 +134,7 @@ export class CommandBus {
     const finish = (
       response: Response<unknown>,
       outcome?: CommandJournalEntry['outcome'],
+      detail?: string,
     ): Response<unknown> => {
       this.#journal.record({
         requestId,
@@ -135,12 +142,17 @@ export class CommandBus {
         command,
         outcome: outcome ?? (response.ok ? 'ok' : response.error.code),
         durationMs: Math.max(0, this.#now() - started),
+        ...(detail === undefined ? {} : { detail }),
       });
       return response;
     };
 
     const fail = (error: unknown): Response<unknown> =>
-      finish({ ok: false, error: toErrorPayload(error, requestId) });
+      finish(
+        { ok: false, error: toErrorPayload(error, requestId) },
+        undefined,
+        failureDetail(error),
+      );
 
     if (measure(raw) > MESSAGE_MAX_BYTES) {
       return fail(new AppError('INVALID', 'Message trop volumineux.'));
@@ -236,4 +248,20 @@ export class CommandBus {
       this.#inFlight.delete(key);
     }
   }
+}
+
+/**
+ * Cause à journaliser : erreur inattendue, ou cause technique d'une erreur
+ * typée (disque plein…). Rien pour un refus ordinaire.
+ */
+function failureDetail(error: unknown): string | undefined {
+  if (error instanceof AppError) {
+    return error.cause === undefined ? undefined : describeError(error.cause);
+  }
+
+  if (error instanceof Error && error.name === 'RsDocError') {
+    return undefined;
+  }
+
+  return describeError(error);
 }
