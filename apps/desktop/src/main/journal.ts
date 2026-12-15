@@ -13,7 +13,13 @@ export type SecurityRefusal =
   | { readonly kind: 'navigation-blocked'; readonly target: string }
   | { readonly kind: 'window-blocked' }
   | { readonly kind: 'permission-refused'; readonly permission: string }
-  | { readonly kind: 'token-refused'; readonly reason: TokenRefusalReason };
+  | { readonly kind: 'token-refused'; readonly reason: TokenRefusalReason }
+  | {
+      readonly kind: 'egress-refused';
+      readonly provider: string;
+      readonly category: string;
+      readonly reason: string;
+    };
 
 /** Résultat de l'ouverture protégée de la base. */
 export interface StartupEvent {

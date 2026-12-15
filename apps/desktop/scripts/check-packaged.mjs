@@ -62,8 +62,8 @@ try {
     await app.evaluate(({ app: electronApp }) => electronApp.isPackaged),
   );
   check(
-    'écran du socle : schéma 8',
-    (await page.textContent('[data-testid=schema-version]')) === 'schéma 8',
+    'écran du socle : schéma 9',
+    (await page.textContent('[data-testid=schema-version]')) === 'schéma 9',
   );
   check('worker sorti de app.asar', existsSync(worker));
 

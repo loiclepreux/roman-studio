@@ -6,6 +6,7 @@ import { assetsMigration } from './assets.ts';
 import { constraintsMigration } from './constraints.ts';
 import { revisionsMigration } from './revisions.ts';
 import { searchMigration } from './search.ts';
+import { settingsMigration } from './settings.ts';
 import { structureMigration } from './structure.ts';
 
 export { annexesMigration } from './annexes.ts';
@@ -19,6 +20,7 @@ export {
 export { constraintsMigration } from './constraints.ts';
 export { revisionsMigration } from './revisions.ts';
 export { searchMigration } from './search.ts';
+export { settingsMigration } from './settings.ts';
 export { ENTITY_KINDS, structureMigration, type EntityKind } from './structure.ts';
 
 /**
@@ -35,4 +37,5 @@ export const migrations: readonly Migration[] = [
   annexesMigration,
   assetsMigration,
   assetLinksMigration,
+  settingsMigration,
 ];

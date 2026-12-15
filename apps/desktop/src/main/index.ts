@@ -3,7 +3,13 @@ import { join } from 'node:path';
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } from 'electron';
 
-import { AppError, CommandBus, ModuleRegistry, toErrorPayload } from '@roman-studio/core';
+import {
+  AppError,
+  CommandBus,
+  EgressGate,
+  ModuleRegistry,
+  toErrorPayload,
+} from '@roman-studio/core';
 import {
   ASSETS_FOLDER,
   AssetStore,
@@ -11,6 +17,7 @@ import {
   openWorkspaceDatabase,
   SqliteIdempotencyStore,
   SqliteManuscriptStore,
+  SqlitePrivacyStore,
   SqliteUnitOfWork,
   WorkspaceStartupError,
 } from '@roman-studio/database';
@@ -34,6 +41,7 @@ import {
   OFFLINE_SWITCHES,
   resolveInsideRoot,
 } from './security.ts';
+import { privacyModule } from './privacyModule.ts';
 import { startupFailureMessage } from './startupMessages.ts';
 import { systemModule } from './systemModule.ts';
 import {
@@ -312,6 +320,16 @@ void app.whenReady().then(() => {
       chooseImage: () => chooseFile([{ name: 'Images', extensions: ['png', 'jpg', 'jpeg'] }]),
     }),
   );
+
+  // Confidentialité (L04.04a) : porte de sortie unique. Une installation
+  // neuve est en « local strict » ; tout refus est journalisé.
+  const privacy = new SqlitePrivacyStore(database);
+  const egress = new EgressGate(privacy, {
+    onRefusal: (request, reason) => {
+      journal.security({ kind: 'egress-refused', ...request, reason });
+    },
+  });
+  registry.register(privacyModule({ store: privacy, gate: egress }));
 
   const bus = new CommandBus(registry, {
     idempotency: new SqliteIdempotencyStore(database),
