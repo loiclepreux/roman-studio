@@ -2,18 +2,25 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 
 import { AppError } from '@roman-studio/core';
-import { canonicalizeBlock, deserializeRsBlock, type RsBlock } from '@roman-studio/shared';
-import type {
-  ChapterState,
-  CommitRequest,
-  CommitResult,
-  ManuscriptSnapshot,
-  ManuscriptState,
-  ManuscriptStore,
-  RevisionInfo,
-  RevisionKind,
-  SceneState,
-  SearchHit,
+import {
+  canonicalizeBlock,
+  canonicalJson,
+  deserializeRsBlock,
+  type RsBlock,
+} from '@roman-studio/shared';
+import {
+  parseImportAnnex,
+  type ChapterState,
+  type CommitRequest,
+  type CommitResult,
+  type ImportAnnex,
+  type ManuscriptSnapshot,
+  type ManuscriptState,
+  type ManuscriptStore,
+  type RevisionInfo,
+  type RevisionKind,
+  type SceneState,
+  type SearchHit,
 } from '@roman-studio/writing';
 
 /**
@@ -557,6 +564,21 @@ export class SqliteManuscriptStore implements ManuscriptStore {
       }
     }
 
+    if (request.annex !== undefined) {
+      const json = canonicalJson(parseImportAnnex(request.annex));
+      this.#run(
+        `INSERT INTO revision_annexes
+          (revision_id, project_id, manuscript_id, content_json, content_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        revisionId,
+        projectId,
+        manuscriptId,
+        json,
+        sha256(json),
+        now,
+      );
+    }
+
     this.#run(
       'UPDATE manuscripts SET head_revision_id = ?, updated_at = ? WHERE id = ?',
       revisionId,
@@ -584,6 +606,26 @@ export class SqliteManuscriptStore implements ManuscriptStore {
           'SELECT id FROM revisions WHERE manuscript_id = ? ORDER BY sequence',
           manuscriptId,
         ).map((row) => this.#revisionInfo(String(row['id']))),
+      );
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
+  }
+
+  annex(manuscriptId: string, sequence: number): Promise<ImportAnnex | undefined> {
+    try {
+      this.#manuscript(manuscriptId);
+      const row = this.#get(
+        `SELECT a.content_json FROM revision_annexes AS a
+         JOIN revisions AS r ON r.id = a.revision_id
+         WHERE r.manuscript_id = ? AND r.sequence = ?`,
+        manuscriptId,
+        sequence,
+      );
+      return Promise.resolve(
+        row === undefined
+          ? undefined
+          : parseImportAnnex(JSON.parse(String(row['content_json'])) as unknown),
       );
     } catch (error) {
       return Promise.reject(error as Error);

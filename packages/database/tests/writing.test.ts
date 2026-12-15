@@ -416,6 +416,119 @@ describe('Stockage SQLite des manuscrits (L04.01b)', () => {
     });
   });
 
+  it('blocs RS-DOC v2 : tableau, image et note stockés, relus et trouvés par la recherche', async () => {
+    await withWorkspace(async (context) => {
+      const { projectId, manuscriptId } = await seed(context);
+      const table = {
+        type: 'table',
+        content: [
+          {
+            type: 'tableRow',
+            content: [{ type: 'tableCell', content: [paragraph('Inventaire du grenier')] }],
+          },
+        ],
+      };
+      const note = {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Il partit' },
+          { type: 'note', attrs: { kind: 'footnote' }, content: [paragraph('À l’aube.')] },
+        ],
+      };
+      const image = {
+        type: 'image',
+        attrs: { asset: 'a'.repeat(64), alt: 'Carte', caption: 'Carte du royaume' },
+      };
+
+      await context.data(
+        context.invoke(
+          'manuscripts:change',
+          {
+            manuscriptId,
+            changes: [
+              { op: 'insertBlock', sceneId: SCENES[0], node: table },
+              { op: 'insertBlock', sceneId: SCENES[0], node: note },
+              { op: 'insertBlock', sceneId: SCENES[0], node: image },
+            ],
+          },
+          2,
+        ),
+      );
+
+      const head = await context.data<ManuscriptSnapshot>(
+        context.invoke('manuscripts:read', { manuscriptId }),
+      );
+      const blocks = head.state.chapters[0]?.scenes[0]?.blocks ?? [];
+      expect(blocks.map((block) => [block.version, block.node.type])).toEqual([
+        [1, 'paragraph'],
+        [1, 'paragraph'],
+        [2, 'table'],
+        [2, 'paragraph'],
+        [2, 'image'],
+      ]);
+
+      for (const query of ['grenier', 'aube', 'royaume']) {
+        const { hits } = await context.data<{ hits: unknown[] }>(
+          context.invoke('manuscripts:search', { projectId, query }),
+        );
+        expect(hits, query).toHaveLength(1);
+      }
+    });
+  });
+
+  it('annexe d’importation : stockée avec sa révision « import », relue, immuable (ARB-11)', async () => {
+    await withWorkspace(async (context) => {
+      const { manuscriptId } = await seed(context);
+      const store = new SqliteManuscriptStore(context.database);
+      const head = await store.head(manuscriptId);
+      const annex = {
+        schema: 'rs-annex' as const,
+        version: 1 as const,
+        source: { name: 'roman-fictif.docx', sha256: 'b'.repeat(64) },
+        content: { comments: [{ id: '1', author: 'Relecteur fictif', text: 'À revoir.' }] },
+      };
+      const commit = (kind: 'edit' | 'import', expectedSequence: number) =>
+        store.commit({
+          manuscriptId,
+          expectedSequence,
+          kind,
+          commandId: undefined,
+          message: 'Importation fictive',
+          state: head.state,
+          now: '2026-12-15T08:00:00.000Z',
+          annex,
+        });
+
+      await expect(commit('edit', 2)).rejects.toMatchObject({ code: 'INVALID' });
+      expect(context.count('revisions')).toBe(2);
+
+      await commit('import', 2);
+      expect(await store.annex(manuscriptId, 3)).toEqual(annex);
+      expect(await store.annex(manuscriptId, 2)).toBeUndefined();
+
+      expect(() =>
+        context.database.prepare("UPDATE revision_annexes SET content_json = '{}'").run(),
+      ).toThrow(/RS_IMMUTABLE/u);
+      expect(() => context.database.prepare('DELETE FROM revision_annexes').run()).toThrow(
+        /RS_IMMUTABLE/u,
+      );
+
+      await expect(
+        store.commit({
+          manuscriptId,
+          expectedSequence: 3,
+          kind: 'import',
+          commandId: undefined,
+          message: '',
+          state: head.state,
+          now: '2026-12-15T08:00:00.000Z',
+          annex: { ...annex, content: { inconnue: [] } } as never,
+        }),
+      ).rejects.toMatchObject({ code: 'INVALID' });
+      expect(context.count('revisions')).toBe(3);
+    });
+  });
+
   it('recherche : insensible aux accents, limitée au projet, sans syntaxe injectable', async () => {
     await withWorkspace(async (context) => {
       const { projectId } = await seed(context);

@@ -1,6 +1,7 @@
 import { AppError } from '@roman-studio/core';
 import { blockPlainText } from '@roman-studio/shared';
 
+import type { ImportAnnex } from '../../src/annex.ts';
 import type {
   CommitRequest,
   CommitResult,
@@ -14,7 +15,7 @@ import { EMPTY_MANUSCRIPT, type ManuscriptState } from '../../src/tree.ts';
 interface StoredManuscript {
   readonly projectId: string;
   readonly title: string;
-  readonly revisions: { info: RevisionInfo; state: ManuscriptState }[];
+  readonly revisions: { info: RevisionInfo; state: ManuscriptState; annex?: ImportAnnex }[];
 }
 
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -113,12 +114,24 @@ export class MemoryManuscriptStore implements ManuscriptStore {
       request.message,
       request.now,
     );
-    manuscript.revisions.push({ info, state: request.state });
+    if (request.annex !== undefined && request.kind !== 'import') {
+      throw new AppError('INVALID', 'Annexe réservée aux révisions d’importation.');
+    }
+
+    manuscript.revisions.push({
+      info,
+      state: request.state,
+      ...(request.annex === undefined ? {} : { annex: request.annex }),
+    });
     return Promise.resolve({ revision: info, reindexedBlocks: 0 });
   }
 
   history(manuscriptId: string): Promise<readonly RevisionInfo[]> {
     return Promise.resolve(this.#get(manuscriptId).revisions.map((entry) => entry.info));
+  }
+
+  annex(manuscriptId: string, sequence: number): Promise<ImportAnnex | undefined> {
+    return Promise.resolve(this.#get(manuscriptId).revisions[sequence - 1]?.annex);
   }
 
   search(projectId: string, query: string): Promise<readonly SearchHit[]> {

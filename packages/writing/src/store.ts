@@ -1,3 +1,4 @@
+import type { ImportAnnex } from './annex.ts';
 import type { ManuscriptState } from './tree.ts';
 
 /**
@@ -33,6 +34,8 @@ export interface CommitRequest {
   readonly message: string;
   readonly state: ManuscriptState;
   readonly now: string;
+  /** Annexe d'importation : seulement pour une révision de type « import ». */
+  readonly annex?: ImportAnnex;
 }
 
 export interface CommitResult {
@@ -71,6 +74,9 @@ export interface ManuscriptStore {
   commit(request: CommitRequest): Promise<CommitResult>;
 
   history(manuscriptId: string): Promise<readonly RevisionInfo[]>;
+
+  /** Annexe d'une révision d'importation ; undefined si elle n'en a pas. */
+  annex(manuscriptId: string, sequence: number): Promise<ImportAnnex | undefined>;
 
   search(projectId: string, query: string, limit: number): Promise<readonly SearchHit[]>;
 }

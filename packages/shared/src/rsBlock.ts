@@ -1,11 +1,18 @@
 import { z } from 'zod';
 
 /**
- * Format documentaire RS-DOC — niveau bloc, version 1.
+ * Format documentaire RS-DOC — niveau bloc, versions 1 et 2.
  *
- * Référence unique, reprise à l'identique des règles de POC-03A
+ * Version 1 : référence reprise à l'identique des règles de POC-03A
  * (décision de l'auteur du 2026-12-13, L03.01) : même liste fermée de
  * nœuds, de marques et d'attributs, mêmes bornes, même JSON canonique.
+ *
+ * Version 2 (L04.01c ; ARB-07, D14) : ajoute le tableau, l'image
+ * (référencée par l'empreinte de son actif, jamais par un chemin ni une
+ * adresse) et la note de bas de page ou de fin. Un bloc n'est écrit en
+ * version 2 que s'il utilise l'un de ces éléments : les blocs existants
+ * gardent leur forme et leur empreinte. Commentaires, liens et champs
+ * restent dans l'annexe d'importation (D14).
  *
  * Ce module ne dépend ni de Node.js ni de l'interface : il peut valider
  * les données dans le processus principal comme dans la fenêtre
@@ -14,7 +21,10 @@ import { z } from 'zod';
  */
 
 export const RS_BLOCK_SCHEMA = 'rs-block';
+/** Version des blocs qui n'utilisent que les éléments d'origine. */
 export const RS_BLOCK_VERSION = 1;
+/** Version des blocs qui utilisent un tableau, une image ou une note. */
+export const RS_BLOCK_VERSION_2 = 2;
 export const RS_BLOCK_MAX_BYTES = 1024 * 1024;
 
 /** Erreur de validation RS-DOC (code commun INVALID de l'annexe A13). */
@@ -131,15 +141,127 @@ export const blockNodeSchema = z
     }
   });
 
-export const rsBlockSchema = z.strictObject({
+// --- Version 2 : tableau, image, note ---------------------------------------
+
+/** Note de bas de page ou de fin, placée là où elle est appelée. */
+const noteSchema = z.strictObject({
+  type: z.literal('note'),
+  attrs: z.strictObject({ kind: z.enum(['footnote', 'endnote']) }),
+  // Paragraphes simples : pas de note dans une note.
+  content: z.array(paragraphSchema).min(1).max(50),
+});
+
+const inlineV2Schema = z.discriminatedUnion('type', [textNodeSchema, hardBreakSchema, noteSchema]);
+
+const paragraphV2Schema = z.strictObject({
+  type: z.literal('paragraph'),
+  attrs: paragraphAttrs.optional(),
+  content: z.array(inlineV2Schema).optional(),
+});
+
+const tableCellSchema = z.strictObject({
+  type: z.literal('tableCell'),
+  attrs: z
+    .strictObject({
+      colspan: z.number().int().min(1).max(100).optional(),
+      rowspan: z.number().int().min(1).max(1000).optional(),
+    })
+    .optional(),
+  // Paragraphes seulement : un tableau ne contient jamais de tableau.
+  content: z.array(paragraphV2Schema).min(1).max(100),
+});
+
+const tableSchema = z.strictObject({
+  type: z.literal('table'),
+  attrs: z.strictObject({ headerRow: z.boolean().optional() }).optional(),
+  content: z
+    .array(
+      z.strictObject({
+        type: z.literal('tableRow'),
+        content: z.array(tableCellSchema).min(1).max(100),
+      }),
+    )
+    .min(1)
+    .max(1000),
+});
+
+/** Image : référence à un actif par son empreinte SHA-256 (L04.03). */
+const imageSchema = z.strictObject({
+  type: z.literal('image'),
+  attrs: z.strictObject({
+    asset: z.string().regex(/^[0-9a-f]{64}$/u),
+    alt: z.string().max(1000),
+    caption: z.string().max(2000).optional(),
+    width: z.number().int().min(1).max(100).optional(),
+  }),
+});
+
+/** Tous les nœuds de bloc admis par la version 2 (sur-ensemble de la version 1). */
+export const anyBlockNodeSchema = z
+  .discriminatedUnion('type', [
+    paragraphV2Schema,
+    headingSchema,
+    blockquoteSchema,
+    bulletListSchema,
+    orderedListSchema,
+    sceneBreakSchema,
+    pageBreakSchema,
+    tableSchema,
+    imageSchema,
+  ])
+  .superRefine((node, context) => {
+    if (node.type === 'heading') {
+      const text = (node.content ?? [])
+        .map((inline) => (inline.type === 'text' ? inline.text : ''))
+        .join('');
+
+      if (text.trim() === '') {
+        context.addIssue({
+          code: 'custom',
+          message: 'Un titre ne peut pas être vide.',
+          path: ['content'],
+        });
+      }
+    }
+  });
+
+/** Nœud de la version 1 seule (référence POC-03A). */
+export type BlockNodeV1 = z.infer<typeof blockNodeSchema>;
+
+export type BlockNode = z.infer<typeof anyBlockNodeSchema>;
+export type InlineNode = z.infer<typeof inlineV2Schema>;
+
+/** Vrai si le nœud utilise un élément propre à la version 2. */
+export function usesVersion2(node: BlockNode): boolean {
+  return (
+    node.type === 'table' ||
+    node.type === 'image' ||
+    (node.type === 'paragraph' && (node.content ?? []).some((inline) => inline.type === 'note'))
+  );
+}
+
+const rsBlockV1Schema = z.strictObject({
   schema: z.literal(RS_BLOCK_SCHEMA),
   version: z.literal(RS_BLOCK_VERSION),
   id: uuid,
   node: blockNodeSchema,
 });
 
-export type BlockNode = z.infer<typeof blockNodeSchema>;
-export type InlineNode = z.infer<typeof inlineSchema>;
+const rsBlockV2Schema = z
+  .strictObject({
+    schema: z.literal(RS_BLOCK_SCHEMA),
+    version: z.literal(RS_BLOCK_VERSION_2),
+    id: uuid,
+    node: anyBlockNodeSchema,
+  })
+  .refine((block) => usesVersion2(block.node), {
+    // Forme unique : un bloc sans élément v2 s'écrit en version 1.
+    message: 'Un bloc en version 2 doit contenir un tableau, une image ou une note.',
+    path: ['version'],
+  });
+
+export const rsBlockSchema = z.union([rsBlockV1Schema, rsBlockV2Schema]);
+
 export type RsBlock = z.infer<typeof rsBlockSchema>;
 
 const encoder = new TextEncoder();
@@ -207,12 +329,24 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** Crée un bloc dans la plus petite version qui le représente. */
 export function createRsBlock(id: string, node: BlockNode): RsBlock {
-  return parseRsBlock({ schema: RS_BLOCK_SCHEMA, version: RS_BLOCK_VERSION, id, node }, id);
+  const version = usesVersion2(node) ? RS_BLOCK_VERSION_2 : RS_BLOCK_VERSION;
+  return parseRsBlock({ schema: RS_BLOCK_SCHEMA, version, id, node }, id);
 }
 
+/** Texte du fil, sans les notes ; les notes sont ajoutées après le paragraphe. */
 function inlineText(content: readonly InlineNode[] | undefined): string {
-  return (content ?? []).map((inline) => (inline.type === 'text' ? inline.text : '\n')).join('');
+  const flow = (content ?? [])
+    .map((inline) => (inline.type === 'text' ? inline.text : inline.type === 'note' ? '' : '\n'))
+    .join('');
+  const notes = (content ?? []).flatMap((inline) =>
+    inline.type === 'note'
+      ? [inline.content.map((paragraph) => inlineText(paragraph.content)).join('\n')]
+      : [],
+  );
+
+  return [flow, ...notes].join('\n');
 }
 
 /** Texte brut d'un bloc (recherche, statistiques, ancres). */
@@ -231,6 +365,18 @@ export function blockPlainText(node: BlockNode): string {
     case 'sceneBreak':
     case 'pageBreak':
       return '';
+    case 'table':
+      return node.content
+        .map((row) =>
+          row.content
+            .map((cell) =>
+              cell.content.map((paragraph) => inlineText(paragraph.content)).join('\n'),
+            )
+            .join('\t'),
+        )
+        .join('\n');
+    case 'image':
+      return node.attrs.caption ?? '';
   }
 }
 

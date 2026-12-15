@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { AppError } from '@roman-studio/core';
-import { blockNodeSchema, createRsBlock, type RsBlock } from '@roman-studio/shared';
+import { anyBlockNodeSchema, createRsBlock, type RsBlock } from '@roman-studio/shared';
 
 import {
   assertValidTree,
@@ -22,13 +22,13 @@ import {
 const index = z.number().int().min(0);
 
 export const changeSchema = z.discriminatedUnion('op', [
-  z.strictObject({ op: z.literal('setBlock'), blockId: uuidSchema, node: blockNodeSchema }),
+  z.strictObject({ op: z.literal('setBlock'), blockId: uuidSchema, node: anyBlockNodeSchema }),
   z.strictObject({
     op: z.literal('insertBlock'),
     sceneId: uuidSchema,
     blockId: uuidSchema.optional(),
     index: index.optional(),
-    node: blockNodeSchema,
+    node: anyBlockNodeSchema,
   }),
   z.strictObject({ op: z.literal('removeBlock'), blockId: uuidSchema }),
   z.strictObject({ op: z.literal('moveBlock'), blockId: uuidSchema, sceneId: uuidSchema, index }),

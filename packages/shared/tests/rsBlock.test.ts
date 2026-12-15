@@ -14,11 +14,11 @@ import {
   RS_BLOCK_SCHEMA,
   RS_BLOCK_VERSION,
   RsDocError,
-  type BlockNode,
+  type BlockNodeV1,
 } from '../src/rsBlock.ts';
 
 /** Corpus fictif : un bloc de chaque type, marques, accents et typographie française. */
-const CORPUS: { id: string; node: BlockNode }[] = [
+const CORPUS: { id: string; node: BlockNodeV1 }[] = [
   {
     id: '00000000-0000-4000-8000-000000000001',
     node: {
@@ -90,7 +90,7 @@ const CORPUS: { id: string; node: BlockNode }[] = [
 
 const ID = '00000000-0000-4000-8000-0000000000aa';
 
-function entry(index: number): { id: string; node: BlockNode } {
+function entry(index: number): { id: string; node: BlockNodeV1 } {
   const found = CORPUS[index];
   if (!found) {
     throw new Error(`Corpus : entrée ${index} absente.`);
