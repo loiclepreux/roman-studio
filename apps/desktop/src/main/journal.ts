@@ -15,6 +15,14 @@ export type SecurityRefusal =
   | { readonly kind: 'permission-refused'; readonly permission: string }
   | { readonly kind: 'token-refused'; readonly reason: TokenRefusalReason };
 
+/** Résultat de l'ouverture protégée de la base. */
+export interface StartupEvent {
+  readonly outcome: string;
+  readonly schemaVersion?: number;
+  readonly migrated?: number;
+  readonly backup: boolean;
+}
+
 /**
  * Journal local en JSON Lines (RM-010) : commandes et refus de sécurité.
  * Jamais de contenu de requête, de texte ni de chemin de fichier.
@@ -33,6 +41,11 @@ export class FileJournal implements CommandJournal {
 
   security(refusal: SecurityRefusal): void {
     this.#write({ type: 'security', ...refusal });
+  }
+
+  /** Ouverture de la base (L04.02b) : résultat seulement, jamais de chemin. */
+  startup(event: StartupEvent): void {
+    this.#write({ type: 'startup', ...event });
   }
 
   /** Entrées perdues faute de pouvoir écrire (disque plein, fichier verrouillé). */

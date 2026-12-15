@@ -34,7 +34,11 @@ export interface LaunchedApp {
  * temporaire, préfixé « rs-poc » comme les autres campagnes.
  */
 export async function launchApp(
-  options: { readonly env?: Readonly<Record<string, string>> } = {},
+  options: {
+    readonly env?: Readonly<Record<string, string>>;
+    /** Prépare l'espace de travail avant le lancement (base existante fictive). */
+    readonly prepareWorkspace?: (workspace: string) => void;
+  } = {},
 ): Promise<LaunchedApp> {
   if (!existsSync(join(APP_DIRECTORY, 'out', 'main', 'index.js'))) {
     throw new Error("Application non construite : lancer d'abord « pnpm run build ».");
@@ -44,6 +48,7 @@ export async function launchApp(
   const workspace = join(userData, 'Documents', 'Roman Studio');
   // Le bac à sable Chromium ne démarre pas sous l'utilisateur root (Linux, CI).
   const rootOnLinux = process.platform === 'linux' && process.getuid?.() === 0;
+  options.prepareWorkspace?.(workspace);
 
   const app = await _electron.launch({
     executablePath: electronPath,

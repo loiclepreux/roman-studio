@@ -5,12 +5,12 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } from 'el
 
 import { AppError, CommandBus, ModuleRegistry, toErrorPayload } from '@roman-studio/core';
 import {
-  migrateDatabase,
   migrations,
-  openDatabase,
+  openWorkspaceDatabase,
   SqliteIdempotencyStore,
   SqliteManuscriptStore,
   SqliteUnitOfWork,
+  WorkspaceStartupError,
 } from '@roman-studio/database';
 import { NIL_UUID } from '@roman-studio/shared';
 import { manuscriptsModule } from '@roman-studio/writing';
@@ -31,8 +31,13 @@ import {
   OFFLINE_SWITCHES,
   resolveInsideRoot,
 } from './security.ts';
+import { startupFailureMessage } from './startupMessages.ts';
 import { systemModule } from './systemModule.ts';
-import { WORKSPACE_SWITCH, workspaceDatabasePath } from './workspace.ts';
+import {
+  WORKSPACE_SWITCH,
+  workspaceDatabasePath,
+  workspaceMigrationBackupDirectory,
+} from './workspace.ts';
 
 /**
  * Processus principal (REQ-FUN-007.01) : seul propriétaire des accès au
@@ -228,13 +233,34 @@ void app.whenReady().then(() => {
   protocol.handle(APP_SCHEME, (request) => serveApplicationFile(request, journal));
 
   // Romans dans Documents\Roman Studio, hors du dossier d'installation (D24).
-  const database = openDatabase(
-    workspaceDatabasePath(
-      app.getPath('documents'),
-      app.commandLine.getSwitchValue(WORKSPACE_SWITCH),
-    ),
-  );
-  migrateDatabase(database, migrations);
+  // Ouverture protégée (L04.02b) : contrôle d'intégrité, copie avant
+  // migration ; en cas d'échec, message explicite et arrêt sans écriture.
+  const documents = app.getPath('documents');
+  const override = app.commandLine.getSwitchValue(WORKSPACE_SWITCH);
+  const backupDirectory = workspaceMigrationBackupDirectory(documents, override);
+  let opened: ReturnType<typeof openWorkspaceDatabase>;
+
+  try {
+    opened = openWorkspaceDatabase(workspaceDatabasePath(documents, override), migrations, {
+      backupDirectory,
+    });
+  } catch (error) {
+    const reason = error instanceof WorkspaceStartupError ? error.reason : 'OPEN_FAILED';
+    const latestBackup = error instanceof WorkspaceStartupError ? error.latestBackup : undefined;
+    journal.startup({ outcome: reason, backup: latestBackup !== undefined });
+    const { title, message } = startupFailureMessage(reason, latestBackup, backupDirectory);
+    dialog.showErrorBox(title, message);
+    app.exit(1);
+    return;
+  }
+
+  const { database } = opened;
+  journal.startup({
+    outcome: 'ok',
+    schemaVersion: opened.schemaVersion,
+    migrated: opened.applied.length,
+    backup: opened.backup !== undefined,
+  });
 
   const registry = new ModuleRegistry();
   registry.register(

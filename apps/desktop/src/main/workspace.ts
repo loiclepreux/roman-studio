@@ -14,6 +14,8 @@ import { isAbsolute, join } from 'node:path';
 export const WORKSPACE_FOLDER = 'Roman Studio';
 export const WORKSPACE_DATABASE = 'roman-studio.db';
 export const WORKSPACE_SWITCH = 'rs-workspace';
+/** Copies faites avant chaque migration (L04.02b, RM-077). */
+export const MIGRATION_BACKUP_FOLDER = 'sauvegardes-migration';
 
 export function workspaceDirectory(documents: string, override: string): string {
   return override !== '' && isAbsolute(override) ? override : join(documents, WORKSPACE_FOLDER);
@@ -21,4 +23,8 @@ export function workspaceDirectory(documents: string, override: string): string 
 
 export function workspaceDatabasePath(documents: string, override: string): string {
   return join(workspaceDirectory(documents, override), WORKSPACE_DATABASE);
+}
+
+export function workspaceMigrationBackupDirectory(documents: string, override: string): string {
+  return join(workspaceDirectory(documents, override), MIGRATION_BACKUP_FOLDER);
 }
