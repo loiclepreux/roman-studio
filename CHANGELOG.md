@@ -8,6 +8,26 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Lot L04 — données et protection (2026-12-15)
+
+- Réceptionné par l'auteur (D30) : 15 exigences conformes, sans réserve,
+  dont les deux réserves de L03 levées (REQ-FUN-010.04 disque plein,
+  REQ-FUN-012.03 réindexation réelle) ; contrôle complet sous Windows
+  1 457 essais réussis (1 échec intermittent hors périmètre, L03-C10),
+  22 essais de bout en bout, application empaquetée et vérification
+  réseau conformes.
+- `packages/writing` et `packages/database` : base du roman (migrations
+  2 à 9), révisions immuables, contrôle de révision, annulation,
+  recherche plein texte, RS-DOC v2 et annexes d'importation.
+- Protection : disque plein sans perte, copie vérifiée avant migration,
+  migration interrompue sans demi-état, contrôle d'intégrité au
+  démarrage ; images par empreinte, copie en deux temps, liens
+  indépendants, effacement seulement confirmé.
+- Confidentialité : local strict par défaut, porte de sortie unique,
+  autorisations par fournisseur, journaux expurgés.
+- Décision D29 : ARB-12 reporté à L09. Constats techniques L04-C1 à
+  L04-C9 dans `docs/project/l04-closure.md`.
+
 ### Lot L03 — socle applicatif et noyau (2026-12-14)
 
 - Réceptionné par l'auteur (D28) : 21 exigences conformes, 2 conformes
