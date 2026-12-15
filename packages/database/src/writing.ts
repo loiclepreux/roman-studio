@@ -23,6 +23,8 @@ import {
   type SearchHit,
 } from '@roman-studio/writing';
 
+import { translateStorageError } from './sqliteErrors.ts';
+
 /**
  * Adaptateur SQLite du port ManuscriptStore (L04.01b, modèle D07 éprouvé
  * par POC-03A).
@@ -115,9 +117,15 @@ export class SqliteManuscriptStore implements ManuscriptStore {
       this.#database.exec(`RELEASE ${name}`);
       return result;
     } catch (error) {
-      this.#database.exec(`ROLLBACK TO ${name}`);
-      this.#database.exec(`RELEASE ${name}`);
-      throw constraintError(error);
+      // Disque plein : SQLite a pu annuler toute la transaction, et le
+      // point de sauvegarde avec elle (L04.02a).
+      if (this.#database.isTransaction) {
+        this.#database.exec(`ROLLBACK TO ${name}`);
+        this.#database.exec(`RELEASE ${name}`);
+      }
+
+      const storage = translateStorageError(error);
+      throw storage === error ? constraintError(error) : storage;
     }
   }
 

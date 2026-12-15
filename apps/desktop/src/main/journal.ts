@@ -35,7 +35,22 @@ export class FileJournal implements CommandJournal {
     this.#write({ type: 'security', ...refusal });
   }
 
+  /** Entrées perdues faute de pouvoir écrire (disque plein, fichier verrouillé). */
+  get dropped(): number {
+    return this.#dropped;
+  }
+
+  #dropped = 0;
+
+  /**
+   * Le journal ne doit jamais empêcher une réponse d'arriver à la fenêtre :
+   * si le disque est plein, l'entrée est perdue et comptée (L04.02a).
+   */
   #write(entry: Record<string, unknown>): void {
-    appendFileSync(this.#path, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+    try {
+      appendFileSync(this.#path, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`);
+    } catch {
+      this.#dropped += 1;
+    }
   }
 }

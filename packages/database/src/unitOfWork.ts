@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import type { UnitOfWork } from '@roman-studio/core';
 
+import { translateStorageError } from './sqliteErrors.ts';
+
 /**
  * Unité de travail SQLite (REQ-FUN-010.02).
  *
@@ -49,7 +51,7 @@ export class SqliteUnitOfWork implements UnitOfWork {
         this.#database.exec('ROLLBACK');
       }
 
-      throw error;
+      throw translateStorageError(error);
     }
   }
 }
