@@ -53,6 +53,7 @@ import {
   workspaceDirectory,
   workspaceMigrationBackupDirectory,
 } from './workspace.ts';
+import { nextZoom, zoomActionOf } from './zoom.ts';
 
 /**
  * Processus principal (REQ-FUN-007.01) : seul propriétaire des accès au
@@ -246,6 +247,17 @@ function createWindow(): BrowserWindow {
     window.show();
   });
 
+  // Zoom au clavier (L05.02 ; REQ-FUN-024.01) : sans menu d'application,
+  // les raccourcis de Chromium sont gérés ici.
+  window.webContents.on('before-input-event', (event, input) => {
+    const action = zoomActionOf(input);
+
+    if (action !== undefined) {
+      event.preventDefault();
+      window.webContents.setZoomFactor(nextZoom(window.webContents.getZoomFactor(), action));
+    }
+  });
+
   void window.loadURL(developmentUrl ?? APP_ENTRY);
   return window;
 }
@@ -308,7 +320,11 @@ void app.whenReady().then(() => {
 
   const registry = new ModuleRegistry();
   registry.register(
-    systemModule(database, { version: app.getVersion(), blockedRequests: () => blockedRequests }),
+    systemModule(database, {
+      version: app.getVersion(),
+      blockedRequests: () => blockedRequests,
+      modules: () => registry.modules(),
+    }),
   );
 
   registry.register(manuscriptsModule(new SqliteManuscriptStore(database)));

@@ -1,16 +1,123 @@
-/* Mise en page de l'écran du socle ; couleurs et composants : @roman-studio/ui. */
+/*
+ * Structure de la fenêtre (L05.02) ; couleurs et composants :
+ * @roman-studio/ui. Navigation à gauche, repliée en haut quand la fenêtre
+ * est étroite ou zoomée (REQ-FUN-024.01).
+ */
+
+.shell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'nav main'
+    'nav status';
+  min-height: 100vh;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--rs-space-3);
+  top: -10rem;
+  z-index: 10;
+  padding: var(--rs-space-2) var(--rs-space-4);
+  background: var(--rs-color-accent);
+  color: var(--rs-color-background);
+  border-radius: var(--rs-radius);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: var(--rs-space-3);
+}
+
+.shell__nav {
+  grid-area: nav;
+  background: var(--rs-color-surface);
+  padding: var(--rs-space-4) var(--rs-space-3);
+}
+
+.shell__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-3);
+  margin-bottom: var(--rs-space-5);
+  color: var(--rs-color-paper);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.shell__menu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--rs-space-1);
+}
+
+.nav-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font: inherit;
+  text-align: left;
+  padding: var(--rs-space-2) var(--rs-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--rs-radius);
+  background: transparent;
+  color: var(--rs-color-text);
+  cursor: pointer;
+}
+
+.nav-item[aria-current='page'] {
+  border-color: var(--rs-color-accent);
+  color: var(--rs-color-paper);
+  font-weight: 600;
+}
+
+.nav-item[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.nav-item__badge {
+  font-size: 0.8rem;
+  color: var(--rs-color-text);
+  opacity: 0.85;
+}
+
+.shell__main {
+  grid-area: main;
+  padding: var(--rs-space-6) var(--rs-space-6) var(--rs-space-5);
+  max-width: 48rem;
+}
+
+.shell__main:focus {
+  outline: none;
+}
+
+.shell__status {
+  grid-area: status;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-5);
+  padding: var(--rs-space-2) var(--rs-space-6);
+  background: var(--rs-color-surface);
+  font-size: 0.9rem;
+}
+
+.page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rs-space-4);
+}
 
 .screen {
   max-width: 40rem;
   margin: var(--rs-space-6) auto;
   padding: 0 var(--rs-space-5);
-}
-
-.screen__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rs-space-4);
 }
 
 h1 {
@@ -41,4 +148,37 @@ dt:first-child {
 
 dd {
   margin: var(--rs-space-1) 0 0;
+}
+
+/* Fenêtre étroite ou zoom fort : navigation repliée en haut. */
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'nav'
+      'main'
+      'status';
+  }
+
+  .shell__brand {
+    margin-bottom: var(--rs-space-3);
+  }
+
+  .shell__menu {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .nav-item {
+    width: auto;
+  }
+
+  .shell__main {
+    padding: var(--rs-space-5) var(--rs-space-4);
+  }
+
+  .shell__status {
+    padding: var(--rs-space-2) var(--rs-space-4);
+  }
 }

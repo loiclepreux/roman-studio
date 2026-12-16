@@ -66,7 +66,10 @@ describe('Dialogue parcouru au clavier (L05.01 ; CA-018.02, CA-024.03)', () => {
       (document.activeElement as HTMLElement | null)?.blur();
     });
 
-    await page.keyboard.press('Tab');
+    // Tab jusqu'au bouton « À propos » (après le lien d'évitement et la navigation).
+    for (let step = 0; step < 20 && (await focused()).text !== 'À propos'; step += 1) {
+      await page.keyboard.press('Tab');
+    }
     expect(await focused()).toMatchObject({
       text: 'À propos',
       outline: 'solid rgb(201, 166, 107)',

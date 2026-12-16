@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="titre">
+  <title id="titre">Roman Studio</title>
+  <!-- Logo provisoire (L05.02 ; REQ-FUN-017.04) : livre ouvert et plume. Dessin original. -->
+  <g fill="none" stroke="#C9A66B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 22 C16 18 26 19 32 24 C38 19 48 18 58 22 L58 50 C48 46 38 47 32 52 C26 47 16 46 6 50 Z" />
+    <path d="M32 24 L32 52" />
+    <path d="M12 28 C18 26.5 23 27 27 29" opacity="0.7" />
+    <path d="M12 34 C18 32.5 23 33 27 35" opacity="0.7" />
+    <path d="M12 40 C18 38.5 23 39 27 41" opacity="0.7" />
+  </g>
+  <path d="M54 4 C44 8 38 16 36 30 C40 24 46 18 56 12 C53 12 51 12 49 13 C52 10 54 7 54 4 Z" fill="#F4EFE5" />
+  <path d="M36 30 L33.5 36" stroke="#F4EFE5" stroke-width="2" stroke-linecap="round" />
+</svg>
