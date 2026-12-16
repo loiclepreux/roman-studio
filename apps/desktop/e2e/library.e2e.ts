@@ -35,7 +35,7 @@ const cards = () => page().locator('[data-testid=novel-card]');
 async function createNovel(title: string) {
   await page().click('button:has-text("Nouveau roman")');
   await page().waitForSelector('[role=dialog]');
-  await page().fill('[role=dialog] input', title);
+  await page().fill('[role=dialog] input:not([type=radio])', title);
   await page().keyboard.press('Enter');
   await page().waitForSelector('[role=dialog]', { state: 'detached' });
 }
@@ -47,8 +47,12 @@ describe('Bibliothèque (L05.03)', () => {
 
     await page().click('button:has-text("Nouveau roman")');
     await page().waitForSelector('[role=dialog]');
-    // Un seul champ : le titre. Ni compte, ni e-mail, ni mot de passe.
-    expect(await page().locator('[role=dialog] input').count()).toBe(1);
+    // Un seul champ à remplir : le titre (plus le type, roman par défaut).
+    // Ni compte, ni e-mail, ni mot de passe.
+    expect(await page().locator('[role=dialog] input:not([type=radio])').count()).toBe(1);
+    expect(
+      await page().locator('[role=dialog] input[type=radio]:checked').getAttribute('value'),
+    ).toBe('roman');
     expect(
       await page()
         .locator('[role=dialog] input[type=email], [role=dialog] input[type=password]')
@@ -96,7 +100,7 @@ describe('Bibliothèque (L05.03)', () => {
       () => document.querySelectorAll('[data-testid=novel-card]').length === 1,
     );
     expect(await cards().locator('h2').allTextContents()).toEqual(['L’Éclat des marées']);
-    expect(await page().textContent('[data-testid=library-count]')).toBe('1 roman');
+    expect(await page().textContent('[data-testid=library-count]')).toBe('1 ouvrage');
     expect(await accessibilityViolations()).toEqual([]);
 
     await page().fill('input[type=search]', '');

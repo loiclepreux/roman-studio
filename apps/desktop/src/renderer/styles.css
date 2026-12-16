@@ -268,3 +268,45 @@ dd {
 .resume p {
   margin-top: 0;
 }
+
+/* Vie des ouvrages (L06.01) */
+.library__views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-2);
+  margin-top: var(--rs-space-5);
+}
+
+.library__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--rs-space-4) var(--rs-space-6);
+  margin-top: var(--rs-space-4);
+}
+
+.library__filters .rs-field {
+  min-width: 16rem;
+}
+
+.library__kind {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.library__synopsis {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.library__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-2);
+}

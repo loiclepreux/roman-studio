@@ -9,9 +9,11 @@ import {
   type ModuleDefinition,
 } from '@roman-studio/core';
 
+import { createRsBlock } from '@roman-studio/shared';
+
 import { applyChanges, changesSchema } from './changes.ts';
-import type { ManuscriptStore } from './store.ts';
-import { nameSchema, uuidSchema } from './tree.ts';
+import { LIBRARY_VIEWS, NOVEL_KINDS, type ManuscriptStore } from './store.ts';
+import { nameSchema, uuidSchema, type ManuscriptState } from './tree.ts';
 
 export interface ManuscriptsModuleOptions {
   readonly now?: () => string;
@@ -19,6 +21,25 @@ export interface ManuscriptsModuleOptions {
 }
 
 const messageSchema = z.string().max(500).optional();
+const kindSchema = z.enum(NOVEL_KINDS);
+const synopsisSchema = z.string().max(5000);
+
+/** Copie d'un état avec de nouveaux identifiants partout (REQ-FUN-025.01). */
+function withNewIds(state: ManuscriptState, newId: () => string): ManuscriptState {
+  return {
+    chapters: state.chapters.map((chapter) => ({
+      ...chapter,
+      id: newId(),
+      scenes: chapter.scenes.map((scene) => ({
+        ...scene,
+        id: newId(),
+        blocks: scene.blocks.map((block) => createRsBlock(newId(), block.node)),
+      })),
+    })),
+  };
+}
+
+const copyTitle = (title: string) => `${title.slice(0, 190).trim()} (copie)`;
 
 /** Révision attendue obligatoire pour toute modification (REQ-FUN-014.04). */
 function expectedRevision(context: CommandContext): number {
@@ -41,6 +62,17 @@ export function manuscriptsModule(
   const now = options.now ?? (() => new Date().toISOString());
   const newId = options.newId ?? (() => randomUUID());
 
+  /** Ouvrage hors corbeille ; sinon CONFLICT (il faut d'abord le restaurer). */
+  const activeEntry = async (manuscriptId: string) => {
+    const entry = await store.entry(manuscriptId);
+
+    if (entry.trashed) {
+      throw new AppError('CONFLICT', 'Cet ouvrage est dans la corbeille : restaurez-le d’abord.');
+    }
+
+    return entry;
+  };
+
   return {
     id: 'manuscripts',
     commands: [
@@ -59,8 +91,12 @@ export function manuscriptsModule(
         // ensemble, dans la même transaction ; sans compte ni réseau.
         name: 'manuscripts:createNovel',
         mutates: true,
-        payload: z.strictObject({ title: nameSchema }),
-        async handle({ title }) {
+        payload: z.strictObject({
+          title: nameSchema,
+          kind: kindSchema.default('roman'),
+          synopsis: synopsisSchema.default(''),
+        }),
+        async handle({ title, kind, synopsis }) {
           const projectId = newId();
           const manuscriptId = newId();
           const at = now();
@@ -70,6 +106,8 @@ export function manuscriptsModule(
             projectId,
             title: title.trim(),
             now: at,
+            kind,
+            synopsis,
           });
           return { projectId, manuscriptId };
         },
@@ -77,9 +115,116 @@ export function manuscriptsModule(
       defineCommand({
         name: 'manuscripts:library',
         mutates: false,
-        payload: z.strictObject({}),
-        async handle() {
-          return { novels: await store.library() };
+        payload: z.strictObject({ view: z.enum(LIBRARY_VIEWS).default('active') }),
+        async handle({ view }) {
+          return { novels: await store.library(view) };
+        },
+      }),
+      defineCommand({
+        // Titre, type et synopsis (L06.01 ; REQ-FUN-025.02).
+        name: 'manuscripts:updateNovel',
+        mutates: true,
+        payload: z.strictObject({
+          manuscriptId: uuidSchema,
+          title: nameSchema,
+          kind: kindSchema,
+          synopsis: synopsisSchema,
+        }),
+        async handle({ manuscriptId, title, kind, synopsis }) {
+          await activeEntry(manuscriptId);
+          await store.updateNovel({
+            manuscriptId,
+            title: title.trim(),
+            kind,
+            synopsis,
+            now: now(),
+          });
+          return { updated: true };
+        },
+      }),
+      defineCommand({
+        // Copie : nouveaux identifiants, texte actuel, sans l'historique (REQ-FUN-025.01).
+        name: 'manuscripts:duplicateNovel',
+        mutates: true,
+        payload: z.strictObject({ manuscriptId: uuidSchema }),
+        async handle({ manuscriptId }, context) {
+          const source = await activeEntry(manuscriptId);
+          const head = await store.head(manuscriptId);
+          const projectId = newId();
+          const copyId = newId();
+          const at = now();
+          const title = copyTitle(source.title);
+
+          await store.createProject({ id: projectId, title, now: at });
+          await store.createManuscript({
+            id: copyId,
+            projectId,
+            title,
+            now: at,
+            kind: source.kind,
+            synopsis: source.synopsis,
+          });
+
+          if (head.state.chapters.length > 0) {
+            await store.commit({
+              manuscriptId: copyId,
+              expectedSequence: 1,
+              kind: 'edit',
+              commandId: context.commandId,
+              message: `Copie de « ${source.title} »`,
+              state: withNewIds(head.state, newId),
+              now: at,
+            });
+          }
+
+          return { projectId, manuscriptId: copyId };
+        },
+      }),
+      defineCommand({
+        name: 'manuscripts:archiveNovel',
+        mutates: true,
+        payload: z.strictObject({ manuscriptId: uuidSchema, archived: z.boolean() }),
+        async handle({ manuscriptId, archived }) {
+          await activeEntry(manuscriptId);
+          await store.setArchived(manuscriptId, archived, now());
+          return { archived };
+        },
+      }),
+      defineCommand({
+        // Corbeille et restauration, sans rien effacer (REQ-FUN-025.03).
+        name: 'manuscripts:trashNovel',
+        mutates: true,
+        payload: z.strictObject({ manuscriptId: uuidSchema, trashed: z.boolean() }),
+        async handle({ manuscriptId, trashed }) {
+          await store.entry(manuscriptId);
+          await store.setTrashed(manuscriptId, trashed, now());
+          return { trashed };
+        },
+      }),
+      defineCommand({
+        // Suppression définitive : depuis la corbeille, titre retapé (REQ-FUN-025.04).
+        name: 'manuscripts:purgeNovel',
+        mutates: true,
+        payload: z.strictObject({ manuscriptId: uuidSchema, confirmTitle: z.string().max(200) }),
+        async handle({ manuscriptId, confirmTitle }) {
+          const entry = await store.entry(manuscriptId);
+
+          if (!entry.trashed) {
+            throw new AppError(
+              'CONFLICT',
+              'Seul un ouvrage placé dans la corbeille peut être supprimé définitivement.',
+            );
+          }
+
+          if (confirmTitle.trim() !== entry.title) {
+            throw new AppError(
+              'INVALID',
+              'Le titre retapé ne correspond pas : rien n’a été supprimé.',
+            );
+          }
+
+          await store.purge(manuscriptId, now());
+          return { purged: true };
         },
       }),
       defineCommand({
@@ -120,6 +265,7 @@ export function manuscriptsModule(
         }),
         async handle({ manuscriptId, changes, message }, context) {
           const expectedSequence = expectedRevision(context);
+          await activeEntry(manuscriptId);
           const head = await store.head(manuscriptId);
 
           if (head.revision.sequence !== expectedSequence) {

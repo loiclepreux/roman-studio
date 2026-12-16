@@ -4,7 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Button, Dialog, StatusMessage, TextField, applyTheme } from '../src/index.ts';
+import {
+  applyTheme,
+  Button,
+  ChoiceGroup,
+  Dialog,
+  StatusMessage,
+  TextArea,
+  TextField,
+} from '../src/index.ts';
 
 afterEach(() => {
   cleanup();
@@ -148,5 +156,41 @@ describe('Thème appliqué par variables CSS (L05.01 ; CA-018.01)', () => {
       error: '#E17D85',
     });
     expect(document.documentElement.style.getPropertyValue('--rs-color-accent')).toBe('#B08D57');
+  });
+});
+
+describe('Champ multiligne et choix exclusif (L06.01)', () => {
+  it('synopsis : libellé relié, erreur annoncée', () => {
+    render(<TextArea label="Synopsis" error="Trop long." />);
+
+    const area = screen.getByRole('textbox', { name: 'Synopsis' });
+    expect(area.tagName).toBe('TEXTAREA');
+    expect(area.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toBe('Trop long.');
+  });
+
+  it('roman ou nouvelle : groupe légendé, choix au clavier', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <ChoiceGroup
+        legend="Type d’ouvrage"
+        value="roman"
+        onChange={onChange}
+        choices={[
+          { value: 'roman', label: 'Roman' },
+          { value: 'nouvelle', label: 'Nouvelle' },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Type d’ouvrage' })).toBeDefined();
+    const roman = screen.getByRole('radio', { name: 'Roman' });
+    expect((roman as HTMLInputElement).checked).toBe(true);
+
+    await user.tab();
+    expect(document.activeElement).toBe(roman);
+    await user.keyboard('{ArrowRight}');
+    expect(onChange).toHaveBeenCalledWith('nouvelle');
   });
 });

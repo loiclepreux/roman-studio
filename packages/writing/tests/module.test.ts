@@ -269,3 +269,206 @@ describe('Bibliothèque et nouveau roman (L05.03 ; REQ-FUN-001.01, 001.02)', () 
     expect(await data(invoke('manuscripts:library', {}))).toEqual({ novels: [] });
   });
 });
+
+describe('Vie des ouvrages (L06.01 ; REQ-FUN-004.01, 025.01 à 025.04)', () => {
+  type Library = {
+    novels: { manuscriptId: string; title: string; kind: string; synopsis: string }[];
+  };
+
+  it('roman et nouvelle : types distincts dans la bibliothèque (CA-004.01)', async () => {
+    const { invoke, data } = setup();
+    await data(invoke('manuscripts:createNovel', { title: 'Roman fictif' }));
+    await data(invoke('manuscripts:createNovel', { title: 'Nouvelle fictive', kind: 'nouvelle' }));
+
+    const { novels } = await data<Library>(invoke('manuscripts:library', {}));
+    expect(novels.map((novel) => [novel.title, novel.kind]).sort()).toEqual([
+      ['Nouvelle fictive', 'nouvelle'],
+      ['Roman fictif', 'roman'],
+    ]);
+    expect(await invoke('manuscripts:createNovel', { title: 'x', kind: 'essai' })).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID' },
+    });
+  });
+
+  it('titre, type et synopsis modifiés : relus à l’ouverture (CA-025.02)', async () => {
+    const { invoke, data } = setup();
+    const { manuscriptId } = await data<{ manuscriptId: string }>(
+      invoke('manuscripts:createNovel', { title: 'Brouillon fictif' }),
+    );
+
+    await data(
+      invoke('manuscripts:updateNovel', {
+        manuscriptId,
+        title: 'Le Phare fictif',
+        kind: 'nouvelle',
+        synopsis: 'Une gardienne de phare fictive.',
+      }),
+    );
+    const { novels } = await data<Library>(invoke('manuscripts:library', {}));
+    expect(novels[0]).toMatchObject({
+      title: 'Le Phare fictif',
+      kind: 'nouvelle',
+      synopsis: 'Une gardienne de phare fictive.',
+    });
+    expect(
+      await data<{ title: string }>(invoke('manuscripts:read', { manuscriptId })),
+    ).toMatchObject({ title: 'Le Phare fictif' });
+    expect(
+      await invoke('manuscripts:updateNovel', {
+        manuscriptId,
+        title: 'x',
+        kind: 'roman',
+        synopsis: 'y'.repeat(5001),
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'INVALID' } });
+  });
+
+  it('dupliquer : identifiants distincts, texte identique ; archiver l’original (CA-025.01)', async () => {
+    const { invoke, data } = setup();
+    const { manuscriptId } = await data<{ manuscriptId: string }>(
+      invoke('manuscripts:createNovel', { title: 'Original fictif' }),
+    );
+    await data(
+      invoke(
+        'manuscripts:change',
+        {
+          manuscriptId,
+          changes: [
+            { op: 'addChapter', chapterId: nextId('aaaaaaaa-aaaa-4aaa-8aaa'), title: 'Chapitre 1' },
+          ],
+        },
+        { expectedRevision: 1 },
+      ),
+    );
+    const original = await data<ManuscriptSnapshot>(invoke('manuscripts:read', { manuscriptId }));
+    const chapterId = original.state.chapters[0]?.id ?? '';
+    await data(
+      invoke(
+        'manuscripts:change',
+        {
+          manuscriptId,
+          changes: [
+            {
+              op: 'addScene',
+              chapterId,
+              sceneId: nextId('bbbbbbbb-bbbb-4bbb-8bbb'),
+              title: 'Scène 1',
+            },
+          ],
+        },
+        { expectedRevision: 2 },
+      ),
+    );
+    const withScene = await data<ManuscriptSnapshot>(invoke('manuscripts:read', { manuscriptId }));
+    const sceneId = withScene.state.chapters[0]?.scenes[0]?.id ?? '';
+    await data(
+      invoke(
+        'manuscripts:change',
+        {
+          manuscriptId,
+          changes: [
+            {
+              op: 'insertBlock',
+              sceneId,
+              blockId: nextId('cccccccc-cccc-4ccc-8ccc'),
+              node: paragraph('Texte fictif.'),
+            },
+          ],
+        },
+        { expectedRevision: 3 },
+      ),
+    );
+    const source = await data<ManuscriptSnapshot>(invoke('manuscripts:read', { manuscriptId }));
+
+    const copy = await data<{ manuscriptId: string; projectId: string }>(
+      invoke('manuscripts:duplicateNovel', { manuscriptId }),
+    );
+    const copied = await data<ManuscriptSnapshot>(
+      invoke('manuscripts:read', { manuscriptId: copy.manuscriptId }),
+    );
+
+    expect(copied.title).toBe('Original fictif (copie)');
+    expect(textOf(copied)).toEqual(textOf(source));
+    const ids = (snapshot: ManuscriptSnapshot) => [
+      snapshot.manuscriptId,
+      snapshot.projectId,
+      ...snapshot.state.chapters.flatMap((chapter) => [
+        chapter.id,
+        ...chapter.scenes.flatMap((scene) => [scene.id, ...scene.blocks.map((block) => block.id)]),
+      ]),
+    ];
+    expect(ids(copied).filter((id) => ids(source).includes(id))).toEqual([]);
+
+    await data(invoke('manuscripts:archiveNovel', { manuscriptId, archived: true }));
+    const active = await data<Library>(invoke('manuscripts:library', {}));
+    const archives = await data<Library>(invoke('manuscripts:library', { view: 'archives' }));
+    expect(active.novels.map((novel) => novel.title)).toEqual(['Original fictif (copie)']);
+    expect(archives.novels.map((novel) => novel.title)).toEqual(['Original fictif']);
+    // L'original archivé reste intact.
+    expect(
+      textOf(await data<ManuscriptSnapshot>(invoke('manuscripts:read', { manuscriptId }))),
+    ).toEqual(textOf(source));
+  });
+
+  it('corbeille puis restauration : contenu intact ; à la corbeille, plus d’édition (CA-025.03)', async () => {
+    const { invoke, data } = setup();
+    const { manuscriptId } = await data<{ manuscriptId: string }>(
+      invoke('manuscripts:createNovel', { title: 'Roman fictif' }),
+    );
+    const before = await data<ManuscriptSnapshot>(invoke('manuscripts:read', { manuscriptId }));
+
+    await data(invoke('manuscripts:trashNovel', { manuscriptId, trashed: true }));
+    expect((await data<Library>(invoke('manuscripts:library', {}))).novels).toEqual([]);
+    expect(
+      (await data<Library>(invoke('manuscripts:library', { view: 'corbeille' }))).novels,
+    ).toHaveLength(1);
+    expect(
+      await invoke(
+        'manuscripts:change',
+        {
+          manuscriptId,
+          changes: [{ op: 'addChapter', chapterId: nextId('dddddddd-dddd-4ddd-8ddd'), title: 'x' }],
+        },
+        { expectedRevision: 1 },
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+
+    await data(invoke('manuscripts:trashNovel', { manuscriptId, trashed: false }));
+    expect(await data<ManuscriptSnapshot>(invoke('manuscripts:read', { manuscriptId }))).toEqual(
+      before,
+    );
+    expect((await data<Library>(invoke('manuscripts:library', {}))).novels).toHaveLength(1);
+  });
+
+  it('suppression définitive : seulement depuis la corbeille, titre retapé ; annulée, rien n’est effacé (CA-025.04)', async () => {
+    const { invoke, data } = setup();
+    const { manuscriptId } = await data<{ manuscriptId: string }>(
+      invoke('manuscripts:createNovel', { title: 'Roman fictif' }),
+    );
+
+    expect(
+      await invoke('manuscripts:purgeNovel', { manuscriptId, confirmTitle: 'Roman fictif' }),
+    ).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+
+    await data(invoke('manuscripts:trashNovel', { manuscriptId, trashed: true }));
+    for (const confirmTitle of ['', 'roman fictif', 'Roman']) {
+      expect(await invoke('manuscripts:purgeNovel', { manuscriptId, confirmTitle })).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID' },
+      });
+    }
+    expect(
+      (await data<Library>(invoke('manuscripts:library', { view: 'corbeille' }))).novels,
+    ).toHaveLength(1);
+
+    await data(invoke('manuscripts:purgeNovel', { manuscriptId, confirmTitle: 'Roman fictif' }));
+    expect(
+      (await data<Library>(invoke('manuscripts:library', { view: 'corbeille' }))).novels,
+    ).toEqual([]);
+    expect(await invoke('manuscripts:read', { manuscriptId })).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_FOUND' },
+    });
+  });
+});

@@ -123,7 +123,9 @@ describe('Clavier (L05.02 ; CA-024.03)', () => {
     await tabTo('Aller au contenu');
     const visited: string[] = [];
 
-    for (let step = 0; step < 30; step += 1) {
+    // 60 pressions : deux tours complets de la page (vues de la bibliothèque
+    // ajoutées en L06.01).
+    for (let step = 0; step < 60; step += 1) {
       await page.keyboard.press('Tab');
       visited.push(await active());
     }
@@ -136,6 +138,9 @@ describe('Clavier (L05.02 ; CA-024.03)', () => {
       'Réglages',
       'À propos',
       'Nouveau roman',
+      'En cours',
+      'Archives',
+      'Corbeille',
     ]) {
       expect(
         visited.some((text) => text.startsWith(label)),

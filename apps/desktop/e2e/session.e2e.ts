@@ -63,7 +63,7 @@ describe('Sauvegarde et indépendance du livre (L05.04 ; CA-019.03, CA-017.03)',
     expect(await text('[data-testid=save-state]')).toBe('Aucune modification');
 
     await page().click('button:has-text("Nouveau roman")');
-    await page().fill('[role=dialog] input', 'Le Phare fictif');
+    await page().fill('[role=dialog] input:not([type=radio])', 'Le Phare fictif');
     await page().keyboard.press('Enter');
     await page().waitForSelector('[data-testid=save-state][data-state=saved]');
     expect(await text('[data-testid=save-state]')).toBe('Enregistré');

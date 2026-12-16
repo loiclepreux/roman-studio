@@ -137,3 +137,37 @@ body {
 .rs-status--error {
   color: var(--rs-color-error);
 }
+
+/* Champ multiligne et choix exclusif (L06.01) */
+.rs-field__input--multiline {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.rs-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-2) var(--rs-space-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rs-choices legend {
+  width: 100%;
+  margin-bottom: var(--rs-space-1);
+  padding: 0;
+}
+
+.rs-choices__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+  cursor: pointer;
+}
+
+.rs-choices__option input {
+  accent-color: var(--rs-color-accent);
+  width: 1.1rem;
+  height: 1.1rem;
+}

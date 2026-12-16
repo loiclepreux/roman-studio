@@ -4,6 +4,8 @@ import { blockPlainText } from '@roman-studio/shared';
 import type { ImportAnnex } from '../../src/annex.ts';
 import type {
   LibraryEntry,
+  LibraryView,
+  NovelKind,
   CommitRequest,
   CommitResult,
   ManuscriptSnapshot,
@@ -15,7 +17,10 @@ import { EMPTY_MANUSCRIPT, type ManuscriptState } from '../../src/tree.ts';
 
 interface StoredManuscript {
   readonly projectId: string;
-  readonly title: string;
+  title: string;
+  kind: NovelKind;
+  synopsis: string;
+  updatedAt: string;
   readonly revisions: { info: RevisionInfo; state: ManuscriptState; annex?: ImportAnnex }[];
 }
 
@@ -26,6 +31,9 @@ export class MemoryManuscriptStore implements ManuscriptStore {
   readonly projects = new Map<string, string>();
 
   readonly manuscripts = new Map<string, StoredManuscript>();
+
+  /** Archivage et corbeille, par projet. */
+  readonly projectState = new Map<string, { archived: boolean; trashed: boolean }>();
 
   #revisionCount = 0;
 
@@ -70,20 +78,80 @@ export class MemoryManuscriptStore implements ManuscriptStore {
 
   createProject(input: { id: string; title: string }): Promise<void> {
     this.projects.set(input.id, input.title);
+    this.projectState.set(input.id, { archived: false, trashed: false });
     return Promise.resolve();
   }
 
-  library(): Promise<readonly LibraryEntry[]> {
+  #entry(manuscriptId: string, manuscript: StoredManuscript): LibraryEntry {
+    const state = this.projectState.get(manuscript.projectId) ?? {
+      archived: false,
+      trashed: false,
+    };
+    return {
+      projectId: manuscript.projectId,
+      manuscriptId,
+      title: this.projects.get(manuscript.projectId) ?? manuscript.title,
+      kind: manuscript.kind,
+      synopsis: manuscript.synopsis,
+      archived: state.archived,
+      trashed: state.trashed,
+      updatedAt: manuscript.updatedAt,
+    };
+  }
+
+  library(view: LibraryView = 'active'): Promise<readonly LibraryEntry[]> {
     return Promise.resolve(
       [...this.manuscripts.entries()]
-        .map(([manuscriptId, manuscript]) => ({
-          projectId: manuscript.projectId,
-          manuscriptId,
-          title: this.projects.get(manuscript.projectId) ?? manuscript.title,
-          updatedAt: manuscript.revisions.at(-1)?.info.createdAt ?? '',
-        }))
+        .map(([manuscriptId, manuscript]) => this.#entry(manuscriptId, manuscript))
+        .filter((entry) =>
+          view === 'corbeille'
+            ? entry.trashed
+            : !entry.trashed && entry.archived === (view === 'archives'),
+        )
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.title.localeCompare(b.title)),
     );
+  }
+
+  entry(manuscriptId: string): Promise<LibraryEntry> {
+    return Promise.resolve(this.#entry(manuscriptId, this.#get(manuscriptId)));
+  }
+
+  updateNovel(input: {
+    manuscriptId: string;
+    title: string;
+    kind: NovelKind;
+    synopsis: string;
+    now: string;
+  }): Promise<void> {
+    const manuscript = this.#get(input.manuscriptId);
+    manuscript.title = input.title;
+    manuscript.kind = input.kind;
+    manuscript.synopsis = input.synopsis;
+    manuscript.updatedAt = input.now;
+    this.projects.set(manuscript.projectId, input.title);
+    return Promise.resolve();
+  }
+
+  setArchived(manuscriptId: string, archived: boolean): Promise<void> {
+    const state = this.projectState.get(this.#get(manuscriptId).projectId);
+    if (state !== undefined) state.archived = archived;
+    return Promise.resolve();
+  }
+
+  setTrashed(manuscriptId: string, trashed: boolean): Promise<void> {
+    const state = this.projectState.get(this.#get(manuscriptId).projectId);
+    if (state !== undefined) state.trashed = trashed;
+    return Promise.resolve();
+  }
+
+  purge(manuscriptId: string): Promise<void> {
+    const { projectId } = this.#get(manuscriptId);
+    for (const [id, manuscript] of this.manuscripts) {
+      if (manuscript.projectId === projectId) this.manuscripts.delete(id);
+    }
+    this.projects.delete(projectId);
+    this.projectState.delete(projectId);
+    return Promise.resolve();
   }
 
   createManuscript(input: {
@@ -91,6 +159,8 @@ export class MemoryManuscriptStore implements ManuscriptStore {
     projectId: string;
     title: string;
     now: string;
+    kind?: NovelKind;
+    synopsis?: string;
   }): Promise<RevisionInfo> {
     if (!this.projects.has(input.projectId)) {
       throw new AppError('NOT_FOUND', 'Projet introuvable.');
@@ -100,6 +170,9 @@ export class MemoryManuscriptStore implements ManuscriptStore {
     this.manuscripts.set(input.id, {
       projectId: input.projectId,
       title: input.title,
+      kind: input.kind ?? 'roman',
+      synopsis: input.synopsis ?? '',
+      updatedAt: input.now,
       revisions: [{ info, state: EMPTY_MANUSCRIPT }],
     });
     return Promise.resolve(info);
@@ -132,6 +205,7 @@ export class MemoryManuscriptStore implements ManuscriptStore {
       throw new AppError('INVALID', 'Annexe réservée aux révisions d’importation.');
     }
 
+    manuscript.updatedAt = request.now;
     manuscript.revisions.push({
       info,
       state: request.state,

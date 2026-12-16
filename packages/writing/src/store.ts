@@ -50,11 +50,25 @@ export interface SearchHit {
   readonly excerpt: string;
 }
 
-/** Fiche de la bibliothèque (L05.03 ; REQ-FUN-001.01, 019.01). */
+/** Type d'ouvrage (L06.01 ; REQ-FUN-004.01). */
+export const NOVEL_KINDS = ['roman', 'nouvelle'] as const;
+
+export type NovelKind = (typeof NOVEL_KINDS)[number];
+
+/** Vues de la bibliothèque (L06.01) : en cours, archives, corbeille. */
+export const LIBRARY_VIEWS = ['active', 'archives', 'corbeille'] as const;
+
+export type LibraryView = (typeof LIBRARY_VIEWS)[number];
+
+/** Fiche de la bibliothèque (L05.03, L06.01 ; REQ-FUN-001.01, 019.01, 025.02). */
 export interface LibraryEntry {
   readonly projectId: string;
   readonly manuscriptId: string;
   readonly title: string;
+  readonly kind: NovelKind;
+  readonly synopsis: string;
+  readonly archived: boolean;
+  readonly trashed: boolean;
   /** Dernière modification du manuscrit (ISO 8601). */
   readonly updatedAt: string;
 }
@@ -62,8 +76,35 @@ export interface LibraryEntry {
 export interface ManuscriptStore {
   createProject(input: { id: string; title: string; now: string }): Promise<void>;
 
-  /** Romans hors corbeille, du plus récemment modifié au plus ancien. */
-  library(): Promise<readonly LibraryEntry[]>;
+  /**
+   * Ouvrages d'une vue, du plus récemment modifié au plus ancien :
+   * « active » (ni archivés ni à la corbeille), « archives », « corbeille ».
+   */
+  library(view?: LibraryView): Promise<readonly LibraryEntry[]>;
+
+  /** Fiche d'un ouvrage, quelle que soit sa vue ; NOT_FOUND sinon. */
+  entry(manuscriptId: string): Promise<LibraryEntry>;
+
+  /** Titre (projet et manuscrit), type et synopsis (REQ-FUN-025.02). */
+  updateNovel(input: {
+    manuscriptId: string;
+    title: string;
+    kind: NovelKind;
+    synopsis: string;
+    now: string;
+  }): Promise<void>;
+
+  /** Archive ou désarchive le projet de l'ouvrage (REQ-FUN-025.01). */
+  setArchived(manuscriptId: string, archived: boolean, now: string): Promise<void>;
+
+  /** Met le projet à la corbeille ou l'en sort, sans rien effacer (REQ-FUN-025.03). */
+  setTrashed(manuscriptId: string, trashed: boolean, now: string): Promise<void>;
+
+  /**
+   * Efface définitivement le projet et tout son historique (REQ-FUN-025.04).
+   * Seulement pour un projet à la corbeille ; à appeler dans une transaction.
+   */
+  purge(manuscriptId: string, now: string): Promise<void>;
 
   /** Crée le manuscrit et sa révision initiale, vide. */
   createManuscript(input: {
@@ -71,6 +112,8 @@ export interface ManuscriptStore {
     projectId: string;
     title: string;
     now: string;
+    kind?: NovelKind;
+    synopsis?: string;
   }): Promise<RevisionInfo>;
 
   /** Révision publiée ; NOT_FOUND si le manuscrit n'existe pas. */

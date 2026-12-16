@@ -15,9 +15,11 @@ import {
   type CommitResult,
   type ImportAnnex,
   type LibraryEntry,
+  type LibraryView,
   type ManuscriptSnapshot,
   type ManuscriptState,
   type ManuscriptStore,
+  type NovelKind,
   type RevisionInfo,
   type RevisionKind,
   type SceneState,
@@ -25,6 +27,39 @@ import {
 } from '@roman-studio/writing';
 
 import { translateStorageError } from './sqliteErrors.ts';
+
+const LIBRARY_SELECT = `SELECT p.id AS project_id, m.id AS manuscript_id, p.title AS title,
+    m.kind AS kind, m.synopsis AS synopsis, p.archived_at AS archived_at,
+    p.deleted_at AS deleted_at, m.updated_at AS updated_at
+  FROM manuscripts AS m
+  JOIN projects AS p ON p.id = m.project_id`;
+
+/** Tables portant project_id, effacées après celles qui n'ont que manuscript_id. */
+const PURGED_BY_PROJECT = [
+  'revision_annexes',
+  'scene_manifests',
+  'block_versions',
+  'revisions',
+  'asset_links',
+  'blocks',
+  'scenes',
+  'chapters',
+  'manuscripts',
+  'entities',
+] as const;
+
+function libraryEntry(row: Record<string, unknown>): LibraryEntry {
+  return {
+    projectId: String(row['project_id']),
+    manuscriptId: String(row['manuscript_id']),
+    title: String(row['title']),
+    kind: String(row['kind']) as NovelKind,
+    synopsis: String(row['synopsis']),
+    archived: row['archived_at'] !== null,
+    trashed: row['deleted_at'] !== null,
+    updatedAt: String(row['updated_at']),
+  };
+}
 
 /**
  * Adaptateur SQLite du port ManuscriptStore (L04.01b, modèle D07 éprouvé
@@ -130,21 +165,135 @@ export class SqliteManuscriptStore implements ManuscriptStore {
     }
   }
 
-  library(): Promise<readonly LibraryEntry[]> {
+  library(view: LibraryView = 'active'): Promise<readonly LibraryEntry[]> {
+    const where =
+      view === 'corbeille'
+        ? 'p.deleted_at IS NOT NULL'
+        : view === 'archives'
+          ? 'p.deleted_at IS NULL AND p.archived_at IS NOT NULL'
+          : 'p.deleted_at IS NULL AND p.archived_at IS NULL';
+
     return Promise.resolve(
       this.#all(
-        `SELECT p.id AS project_id, m.id AS manuscript_id, p.title AS title, m.updated_at AS updated_at
-         FROM manuscripts AS m
-         JOIN projects AS p ON p.id = m.project_id
-         WHERE p.deleted_at IS NULL
-         ORDER BY m.updated_at DESC, p.title COLLATE NOCASE, m.id`,
-      ).map((row) => ({
-        projectId: String(row['project_id']),
-        manuscriptId: String(row['manuscript_id']),
-        title: String(row['title']),
-        updatedAt: String(row['updated_at']),
-      })),
+        `${LIBRARY_SELECT} WHERE ${where} ORDER BY m.updated_at DESC, p.title COLLATE NOCASE, m.id`,
+      ).map(libraryEntry),
     );
+  }
+
+  entry(manuscriptId: string): Promise<LibraryEntry> {
+    const row = this.#get(`${LIBRARY_SELECT} WHERE m.id = ?`, manuscriptId);
+    return row === undefined
+      ? Promise.reject(new AppError('NOT_FOUND', 'Ouvrage introuvable.'))
+      : Promise.resolve(libraryEntry(row));
+  }
+
+  updateNovel(input: {
+    manuscriptId: string;
+    title: string;
+    kind: NovelKind;
+    synopsis: string;
+    now: string;
+  }): Promise<void> {
+    this.#atomic(() => {
+      const projectId = this.#projectOf(input.manuscriptId);
+      this.#run(
+        'UPDATE manuscripts SET title = ?, kind = ?, synopsis = ?, updated_at = ? WHERE id = ?',
+        input.title,
+        input.kind,
+        input.synopsis,
+        input.now,
+        input.manuscriptId,
+      );
+      this.#run(
+        'UPDATE projects SET title = ?, updated_at = ? WHERE id = ?',
+        input.title,
+        input.now,
+        projectId,
+      );
+    });
+    return Promise.resolve();
+  }
+
+  setArchived(manuscriptId: string, archived: boolean, now: string): Promise<void> {
+    this.#atomic(() => {
+      this.#run(
+        'UPDATE projects SET archived_at = ?, updated_at = ? WHERE id = ?',
+        archived ? now : null,
+        now,
+        this.#projectOf(manuscriptId),
+      );
+    });
+    return Promise.resolve();
+  }
+
+  setTrashed(manuscriptId: string, trashed: boolean, now: string): Promise<void> {
+    this.#atomic(() => {
+      this.#run(
+        'UPDATE projects SET deleted_at = ?, updated_at = ? WHERE id = ?',
+        trashed ? now : null,
+        now,
+        this.#projectOf(manuscriptId),
+      );
+    });
+    return Promise.resolve();
+  }
+
+  /**
+   * Suppression définitive (REQ-FUN-025.04) : le projet est inscrit dans
+   * project_purges, seul cas où la base accepte d'effacer l'historique,
+   * puis tout est effacé dans la même transaction. Les clés étrangères sont
+   * vérifiées à la validation (ordre d'effacement indifférent).
+   */
+  purge(manuscriptId: string, now: string): Promise<void> {
+    const projectId = this.#projectOf(manuscriptId);
+
+    if (
+      this.#get('SELECT 1 FROM projects WHERE id = ? AND deleted_at IS NOT NULL', projectId) ===
+      undefined
+    ) {
+      return Promise.reject(
+        new AppError(
+          'CONFLICT',
+          'Seul un ouvrage placé dans la corbeille peut être supprimé définitivement.',
+        ),
+      );
+    }
+
+    this.#atomic(() => {
+      this.#database.exec('PRAGMA defer_foreign_keys = ON');
+      this.#run(
+        'INSERT INTO project_purges (project_id, requested_at) VALUES (?, ?)',
+        projectId,
+        now,
+      );
+
+      for (const table of ['revision_chapters', 'revision_scenes', 'scene_manifest_blocks']) {
+        this.#run(
+          `DELETE FROM ${table} WHERE manuscript_id IN (SELECT id FROM manuscripts WHERE project_id = ?)`,
+          projectId,
+        );
+      }
+
+      this.#run('DELETE FROM search_index WHERE project_id = ?', projectId);
+
+      for (const table of PURGED_BY_PROJECT) {
+        this.#run(`DELETE FROM ${table} WHERE project_id = ?`, projectId);
+      }
+
+      this.#run('DELETE FROM project_purges WHERE project_id = ?', projectId);
+      this.#run('DELETE FROM projects WHERE id = ?', projectId);
+    });
+    return Promise.resolve();
+  }
+
+  #projectOf(manuscriptId: string): string {
+    const row = this.#get('SELECT project_id FROM manuscripts WHERE id = ?', manuscriptId);
+
+    if (row === undefined) {
+      throw new AppError('NOT_FOUND', 'Ouvrage introuvable.');
+    }
+
+    return String(row['project_id']);
   }
 
   createProject(input: { id: string; title: string; now: string }): Promise<void> {
@@ -165,6 +314,8 @@ export class SqliteManuscriptStore implements ManuscriptStore {
     projectId: string;
     title: string;
     now: string;
+    kind?: NovelKind;
+    synopsis?: string;
   }): Promise<RevisionInfo> {
     if (this.#get('SELECT 1 FROM projects WHERE id = ?', input.projectId) === undefined) {
       return Promise.reject(new AppError('NOT_FOUND', 'Projet introuvable.'));
@@ -175,10 +326,13 @@ export class SqliteManuscriptStore implements ManuscriptStore {
     this.#atomic(() => {
       this.#insertEntity(input.id, input.projectId, 'manuscript', input.now);
       this.#run(
-        'INSERT INTO manuscripts (id, project_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        `INSERT INTO manuscripts (id, project_id, title, kind, synopsis, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
         input.id,
         input.projectId,
         input.title,
+        input.kind ?? 'roman',
+        input.synopsis ?? '',
         input.now,
         input.now,
       );
