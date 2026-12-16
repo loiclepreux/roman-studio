@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { responseSchema } from '@roman-studio/shared';
 import { Button, Dialog, StatusMessage, TextField } from '@roman-studio/ui';
@@ -6,6 +6,8 @@ import logoUrl from '@roman-studio/ui/logo.svg';
 import { z } from 'zod';
 
 import { filterNovels, formatDate, type Novel } from './library.ts';
+import { Onboarding } from './Onboarding.tsx';
+import { saveLabel, SaveTracker } from './saving.ts';
 import { workshopEntries, type WorkshopEntry } from './workshops.ts';
 
 const statusSchema = responseSchema(
@@ -36,6 +38,22 @@ const librarySchema = responseSchema(
 const createdSchema = responseSchema(
   z.strictObject({ projectId: z.string(), manuscriptId: z.string() }),
 );
+
+const sessionSchema = responseSchema(
+  z.strictObject({
+    resume: z
+      .strictObject({
+        page: z.enum(['accueil', 'ecriture', 'reglages']),
+        manuscriptId: z.string(),
+        projectId: z.string(),
+        title: z.string(),
+      })
+      .nullable(),
+    onboardingDone: z.boolean(),
+  }),
+);
+
+type Resume = NonNullable<Extract<z.infer<typeof sessionSchema>, { ok: true }>['data']['resume']>;
 
 const modulesSchema = responseSchema(z.strictObject({ modules: z.array(z.string()) }));
 
@@ -69,6 +87,31 @@ const inspectSchema = responseSchema(
 );
 
 const request = (payload: unknown) => ({ requestId: crypto.randomUUID(), payload });
+
+/** Requête d'une commande qui modifie des données (identifiant de commande). */
+const mutation = (payload: unknown) => ({ ...request(payload), commandId: crypto.randomUUID() });
+
+/** Suivi des écritures des données de l'auteur (barre d'état). */
+const saves = new SaveTracker();
+
+/** Indicateur de sauvegarde (L05.04 ; REQ-FUN-019.03). */
+function SaveIndicator() {
+  const state = useSyncExternalStore(saves.subscribe, saves.getSnapshot);
+
+  return (
+    <span className="save-indicator">
+      Sauvegarde :
+      <span data-testid="save-state" data-state={state.kind} role="status">
+        {saveLabel(state)}
+      </span>
+      {state.kind === 'error' ? (
+        <Button variant="quiet" onClick={state.retry}>
+          Réessayer
+        </Button>
+      ) : null}
+    </span>
+  );
+}
 
 /**
  * Démonstration des jetons de fichier et du worker isolé (L03.04b) : la
@@ -133,11 +176,10 @@ function NewNovelDialog({ onCreated }: { readonly onCreated: (novel: Novel) => v
     }
 
     setBusy(true);
-    const created = createdSchema.parse(
-      await window.romanStudio.invoke('manuscripts:createNovel', {
-        ...request({ title: trimmed }),
-        commandId: crypto.randomUUID(),
-      }),
+    const created = await saves.track(async () =>
+      createdSchema.parse(
+        await window.romanStudio.invoke('manuscripts:createNovel', mutation({ title: trimmed })),
+      ),
     );
     setBusy(false);
 
@@ -189,9 +231,19 @@ function NewNovelDialog({ onCreated }: { readonly onCreated: (novel: Novel) => v
 function LibraryPage({
   version,
   onOpen,
+  resume,
+  onResume,
+  onDismissResume,
+  showOnboarding,
+  onOnboardingDone,
 }: {
   readonly version: string;
   readonly onOpen: (novel: Novel) => void;
+  readonly resume: Resume | null;
+  readonly onResume: (resume: Resume) => void;
+  readonly onDismissResume: () => void;
+  readonly showOnboarding: boolean;
+  readonly onOnboardingDone: () => void;
 }) {
   const [novels, setNovels] = useState<z.infer<typeof librarySchema> | null>(null);
   const [query, setQuery] = useState('');
@@ -227,6 +279,28 @@ function LibraryPage({
           </Dialog>
         </div>
       </div>
+
+      {showOnboarding ? <Onboarding onDone={onOnboardingDone} /> : null}
+
+      {resume === null ? null : (
+        <section className="panel resume" aria-label="Reprise de session" data-testid="resume">
+          <p>
+            Reprendre où vous en étiez : <strong>« {resume.title} »</strong> (
+            {resume.page === 'ecriture'
+              ? 'Écriture'
+              : resume.page === 'reglages'
+                ? 'Réglages'
+                : 'Bibliothèque'}
+            )
+          </p>
+          <div className="page__actions">
+            <Button onClick={() => onResume(resume)}>Reprendre</Button>
+            <Button variant="quiet" onClick={onDismissResume}>
+              Ignorer
+            </Button>
+          </div>
+        </section>
+      )}
 
       {novels === null ? (
         <StatusMessage status={{ state: 'loading', message: 'Chargement de la bibliothèque…' }} />
@@ -287,7 +361,7 @@ function WritingPage({ novel }: { readonly novel: Novel | null }) {
 }
 
 /** Réglages : confidentialité en lecture seule (L04.04 ; les choix viendront avec L05.04). */
-function SettingsPage() {
+function SettingsPage({ onReplayOnboarding }: { readonly onReplayOnboarding: () => void }) {
   const [privacy, setPrivacy] = useState<z.infer<typeof privacySchema> | null>(null);
 
   const load = useCallback(() => {
@@ -322,6 +396,12 @@ function SettingsPage() {
             status={{ state: 'error', message: privacy.error.message, onRetry: load }}
           />
         )}
+      </section>
+      <section className="panel" aria-labelledby="presentation-titre">
+        <h2 id="presentation-titre">Présentation</h2>
+        <Button variant="secondary" onClick={onReplayOnboarding}>
+          Revoir la présentation
+        </Button>
       </section>
       <FileInspection />
     </>
@@ -364,15 +444,36 @@ export function App() {
   const [page, setPage] = useState<Page>('accueil');
   // Roman ouvert : conservé d'un atelier à l'autre (REQ-FUN-019.02).
   const [novel, setNovel] = useState<Novel | null>(null);
+  // Reprise proposée au démarrage (REQ-FUN-019.04) et assistant (005.01).
+  const [resume, setResume] = useState<Resume | null>(null);
+  const [onboardingDone, setOnboardingDone] = useState(true);
+
+  /** Change d'atelier et retient la session (atelier et roman, jamais de texte). */
+  const navigate = useCallback((next: Page, opened: Novel | null) => {
+    setPage(next);
+    setNovel(opened);
+    setResume(null);
+
+    if (next === 'accueil' || next === 'ecriture' || next === 'reglages') {
+      void window.romanStudio.invoke(
+        'session:save',
+        mutation({ page: next, manuscriptId: opened?.manuscriptId ?? null }),
+      );
+    }
+  }, []);
 
   const load = useCallback(() => {
     setStatus(null);
     void Promise.all([
       window.romanStudio.invoke('system:status', request({})),
       window.romanStudio.invoke('system:modules', request({})),
-    ]).then(([statusResponse, modulesResponse]) => {
+      window.romanStudio.invoke('session:get', request({})),
+    ]).then(([statusResponse, modulesResponse, sessionResponse]) => {
       const parsedModules = modulesSchema.parse(modulesResponse);
+      const session = sessionSchema.parse(sessionResponse);
       setModules(parsedModules.ok ? parsedModules.data.modules : []);
+      setResume(session.ok ? session.data.resume : null);
+      setOnboardingDone(session.ok ? session.data.onboardingDone : true);
       setStatus(statusSchema.parse(statusResponse));
     });
   }, []);
@@ -403,13 +504,32 @@ export function App() {
     page === 'ecriture' ? (
       <WritingPage novel={novel} />
     ) : page === 'reglages' ? (
-      <SettingsPage />
+      <SettingsPage
+        onReplayOnboarding={() => {
+          void window.romanStudio.invoke('session:resetOnboarding', mutation({})).then(() => {
+            setOnboardingDone(false);
+            navigate('accueil', novel);
+          });
+        }}
+      />
     ) : (
       <LibraryPage
         version={status.data.version}
-        onOpen={(opened) => {
-          setNovel(opened);
-          setPage('ecriture');
+        onOpen={(opened) => navigate('ecriture', opened)}
+        resume={resume}
+        onResume={(target) => {
+          navigate(target.page, {
+            projectId: target.projectId,
+            manuscriptId: target.manuscriptId,
+            title: target.title,
+            updatedAt: '',
+          });
+        }}
+        onDismissResume={() => setResume(null)}
+        showOnboarding={!onboardingDone}
+        onOnboardingDone={() => {
+          setOnboardingDone(true);
+          void window.romanStudio.invoke('session:completeOnboarding', mutation({}));
         }}
       />
     );
@@ -429,7 +549,7 @@ export function App() {
             <NavigationItem
               label="Bibliothèque"
               active={page === 'accueil'}
-              onSelect={() => setPage('accueil')}
+              onSelect={() => navigate('accueil', novel)}
             />
           </li>
           {workshops.map((workshop) => (
@@ -438,7 +558,7 @@ export function App() {
                 label={workshop.label}
                 active={page === workshop.id}
                 available={workshop.available}
-                onSelect={() => setPage(workshop.id)}
+                onSelect={() => navigate(workshop.id, novel)}
               />
             </li>
           ))}
@@ -448,6 +568,7 @@ export function App() {
         {content}
       </main>
       <footer className="shell__status">
+        <SaveIndicator />
         <span>
           Roman ouvert : <span data-testid="current-novel">{novel?.title ?? 'aucun'}</span>
         </span>

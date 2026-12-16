@@ -243,3 +243,28 @@ dd {
 .library__empty {
   margin-top: var(--rs-space-5);
 }
+
+/* Sauvegarde, reprise et assistant (L05.04) */
+.save-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+}
+
+.save-indicator .rs-button {
+  padding: 0 var(--rs-space-2);
+}
+
+.onboarding__step {
+  margin: 0 0 var(--rs-space-2);
+}
+
+.onboarding__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-3);
+}
+
+.resume p {
+  margin-top: 0;
+}

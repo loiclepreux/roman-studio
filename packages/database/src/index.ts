@@ -5,6 +5,7 @@ export * from './migrations.ts';
 export * from './outbox.ts';
 export * from './privacy.ts';
 export * from './schema/index.ts';
+export * from './settings.ts';
 export * from './socle.ts';
 export * from './sqliteErrors.ts';
 export * from './startup.ts';

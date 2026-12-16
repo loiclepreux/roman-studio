@@ -26,7 +26,8 @@ export interface LaunchedApp {
   /** Espace de travail de l'essai (jamais les vrais Documents). */
   readonly workspace: string;
   journal(): Record<string, unknown>[];
-  close(): Promise<void>;
+  /** Ferme l'application ; keepData garde le profil pour une relance. */
+  close(closing?: { readonly keepData?: boolean }): Promise<void>;
 }
 
 /**
@@ -38,13 +39,15 @@ export async function launchApp(
     readonly env?: Readonly<Record<string, string>>;
     /** Prépare l'espace de travail avant le lancement (base existante fictive). */
     readonly prepareWorkspace?: (workspace: string) => void;
+    /** Relance sur un profil existant (redémarrage ; L05.04). */
+    readonly userData?: string;
   } = {},
 ): Promise<LaunchedApp> {
   if (!existsSync(join(APP_DIRECTORY, 'out', 'main', 'index.js'))) {
     throw new Error("Application non construite : lancer d'abord « pnpm run build ».");
   }
 
-  const userData = mkdtempSync(join(tmpdir(), 'rs-poc-l03-desktop-'));
+  const userData = options.userData ?? mkdtempSync(join(tmpdir(), 'rs-poc-l03-desktop-'));
   const workspace = join(userData, 'Documents', 'Roman Studio');
   // Le bac à sable Chromium ne démarre pas sous l'utilisateur root (Linux, CI).
   const rootOnLinux = process.platform === 'linux' && process.getuid?.() === 0;
@@ -78,9 +81,12 @@ export async function launchApp(
             .map((line) => JSON.parse(line) as Record<string, unknown>)
         : [];
     },
-    async close() {
+    async close(closing: { readonly keepData?: boolean } = {}) {
       await app.close();
-      rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+
+      if (closing.keepData !== true) {
+        rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
     },
   };
 }

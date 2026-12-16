@@ -19,6 +19,7 @@ import {
   SqliteIdempotencyStore,
   SqliteManuscriptStore,
   SqlitePrivacyStore,
+  SqliteSettingsStore,
   SqliteUnitOfWork,
   WorkspaceStartupError,
 } from '@roman-studio/database';
@@ -45,6 +46,7 @@ import {
   withStyleNonce,
 } from './security.ts';
 import { privacyModule } from './privacyModule.ts';
+import { sessionModule } from './sessionModule.ts';
 import { startupFailureMessage } from './startupMessages.ts';
 import { systemModule } from './systemModule.ts';
 import {
@@ -327,7 +329,17 @@ void app.whenReady().then(() => {
     }),
   );
 
-  registry.register(manuscriptsModule(new SqliteManuscriptStore(database)));
+  const manuscripts = new SqliteManuscriptStore(database);
+  registry.register(manuscriptsModule(manuscripts));
+
+  // Session et assistant de premier lancement (L05.04) : réglages en base.
+  registry.register(
+    sessionModule({
+      settings: new SqliteSettingsStore(database),
+      novelTitle: async (manuscriptId) =>
+        (await manuscripts.library()).find((novel) => novel.manuscriptId === manuscriptId),
+    }),
+  );
 
   const ttlMs = fileTokenTtl();
   const tokens = new FileTokenStore({
