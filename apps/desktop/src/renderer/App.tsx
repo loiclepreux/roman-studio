@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { responseSchema } from '@roman-studio/shared';
+import { Button, Dialog, StatusMessage } from '@roman-studio/ui';
 import { z } from 'zod';
 
 const statusSchema = responseSchema(
@@ -57,10 +58,11 @@ function FileInspection() {
   };
 
   return (
-    <section>
-      <button type="button" onClick={() => void run()}>
+    <section className="panel" aria-labelledby="analyse-titre">
+      <h2 id="analyse-titre">Analyse d’un fichier</h2>
+      <Button variant="secondary" onClick={() => void run()}>
         Analyser un fichier texte…
-      </button>
+      </Button>
       <p data-testid="inspection" aria-live="polite">
         {message}
       </p>
@@ -68,40 +70,66 @@ function FileInspection() {
   );
 }
 
-/** Écran d'accueil du socle (L03.04a) : état de l'application. */
+/**
+ * Écran du socle (L03.04a), au style Royal Midnight (L05.01) : état de
+ * l'application, analyse d'un fichier et fenêtre « À propos ».
+ */
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setStatus(null);
     void window.romanStudio.invoke('system:status', request({})).then((response) => {
       setStatus(statusSchema.parse(response));
     });
   }, []);
 
+  useEffect(load, [load]);
+
   if (status === null) {
-    return <main className="screen">Démarrage…</main>;
+    return (
+      <main className="screen">
+        <StatusMessage status={{ state: 'loading', message: 'Démarrage…' }} />
+      </main>
+    );
   }
 
   if (!status.ok) {
     return (
       <main className="screen">
         <h1>Roman Studio</h1>
-        <p role="alert">Erreur : {status.error.message}</p>
+        <StatusMessage
+          status={{ state: 'error', message: `Erreur : ${status.error.message}`, onRetry: load }}
+        />
       </main>
     );
   }
 
+  const offline = status.data.offline ? 'hors ligne (aucune connexion externe)' : 'en ligne';
+
   return (
     <main className="screen">
-      <h1>Roman Studio</h1>
+      <header className="screen__header">
+        <h1>Roman Studio</h1>
+        <Dialog
+          title="À propos de Roman Studio"
+          description="Atelier d’écriture local : vos romans restent sur cet ordinateur."
+          trigger={<Button variant="quiet">À propos</Button>}
+        >
+          <dl>
+            <dt>Version</dt>
+            <dd>{status.data.version}</dd>
+            <dt>Réseau</dt>
+            <dd>{offline}</dd>
+          </dl>
+        </Dialog>
+      </header>
       <p>Socle de l’application — version {status.data.version}</p>
-      <dl>
+      <dl className="panel">
         <dt>Base de données</dt>
         <dd data-testid="schema-version">schéma {status.data.schemaVersion}</dd>
         <dt>Réseau</dt>
-        <dd data-testid="offline">
-          {status.data.offline ? 'hors ligne (aucune connexion externe)' : 'en ligne'}
-        </dd>
+        <dd data-testid="offline">{offline}</dd>
       </dl>
       <FileInspection />
     </main>

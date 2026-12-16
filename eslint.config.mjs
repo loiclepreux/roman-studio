@@ -195,6 +195,35 @@ export default [
   },
 
   {
+    // Design system (L05.01) : composants d'interface purs. Ni Node.js, ni
+    // Electron, ni noyau, ni stockage, ni domaine.
+    name: 'roman-studio/boundaries-ui',
+    files: ['packages/ui/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*', 'electron', 'electron/*'],
+              message: "Le design system n'a accès ni à Node.js ni à Electron.",
+            },
+            {
+              group: [
+                '@roman-studio/core',
+                '@roman-studio/database',
+                '@roman-studio/writing',
+                '@roman-studio/shared',
+              ],
+              message: 'Le design system ne dépend que de React et de Radix.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     // Fenêtre de l'application (L03.04a ; REQ-FUN-007.01, 007.03) : ni
     // Node.js, ni Electron, ni noyau, ni base. Seuls les contrats partagés.
     name: 'roman-studio/boundaries-renderer',

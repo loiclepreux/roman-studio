@@ -35,12 +35,14 @@ import {
   APP_ORIGIN,
   APP_SCHEME,
   contentSecurityPolicy,
+  createStyleNonce,
   contentTypeOf,
   describeBlockedRequest,
   isAllowedRequest,
   isTrustedSender,
   OFFLINE_SWITCHES,
   resolveInsideRoot,
+  withStyleNonce,
 } from './security.ts';
 import { privacyModule } from './privacyModule.ts';
 import { startupFailureMessage } from './startupMessages.ts';
@@ -107,8 +109,21 @@ async function serveApplicationFile(request: Request, journal: FileJournal): Pro
   }
 
   try {
+    const contentType = contentTypeOf(target);
+
+    // Page de la fenêtre : un code de style neuf à chaque chargement (L05.01).
+    if (contentType.startsWith('text/html') && developmentOrigin === undefined) {
+      const nonce = createStyleNonce();
+      return new Response(withStyleNonce(await readFile(target, 'utf8'), nonce), {
+        headers: {
+          'content-type': contentType,
+          'content-security-policy': contentSecurityPolicy(undefined, nonce),
+        },
+      });
+    }
+
     return new Response(await readFile(target), {
-      headers: { 'content-type': contentTypeOf(target), 'content-security-policy': csp },
+      headers: { 'content-type': contentType, 'content-security-policy': csp },
     });
   } catch {
     return notFound();

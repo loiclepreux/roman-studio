@@ -6,12 +6,15 @@ import { describe, expect, it } from 'vitest';
 import {
   APP_ORIGIN,
   contentSecurityPolicy,
+  createStyleNonce,
   contentTypeOf,
   describeBlockedRequest,
   isAllowedRequest,
   isTrustedSender,
   OFFLINE_SWITCHES,
   resolveInsideRoot,
+  STYLE_NONCE_PLACEHOLDER,
+  withStyleNonce,
 } from '../src/main/security.ts';
 
 const ROOT = resolve('/rs/renderer');
@@ -33,6 +36,38 @@ describe('CSP stricte (REQ-FUN-013.04)', () => {
 
     expect(csp).toContain(`connect-src 'self' ${DEV} ws://127.0.0.1:5173`);
     expect(csp).not.toContain('unsafe-eval');
+  });
+});
+
+describe('Styles des composants : code par chargement (L05.01)', () => {
+  it('production : la feuille portant le code passe, aucun style en ligne libre', () => {
+    const csp = contentSecurityPolicy(undefined, 'Q29kZUZpY3RpZjEyMzQ1Njc4');
+
+    expect(csp).toContain("style-src 'self' 'nonce-Q29kZUZpY3RpZjEyMzQ1Njc4'");
+    expect(csp).toContain("script-src 'self';");
+    expect(csp).not.toContain('unsafe-inline');
+  });
+
+  it('développement : aucun code (Vite injecte ses styles en ligne)', () => {
+    expect(contentSecurityPolicy(DEV, 'Q29kZQ==')).not.toContain('nonce-');
+  });
+
+  it('un code neuf et imprévisible à chaque chargement', () => {
+    const codes = new Set(Array.from({ length: 50 }, () => createStyleNonce()));
+
+    expect(codes.size).toBe(50);
+    for (const code of codes) {
+      expect(code).toMatch(/^[A-Za-z0-9+/]{24}$/u);
+    }
+  });
+
+  it('le code est inséré dans la page ; un code malformé est refusé', () => {
+    const html = `<meta name="rs-style-nonce" content="${STYLE_NONCE_PLACEHOLDER}" />`;
+
+    expect(withStyleNonce(html, 'Q29kZQ==')).toBe(
+      '<meta name="rs-style-nonce" content="Q29kZQ==" />',
+    );
+    expect(() => withStyleNonce(html, '" /><script>')).toThrow(/invalide/u);
   });
 });
 

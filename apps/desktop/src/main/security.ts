@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 /**
@@ -24,16 +25,43 @@ export const OFFLINE_SWITCHES = [
   'disable-sync',
 ] as const;
 
+/**
+ * Code aléatoire qui autorise, pour un seul chargement de la fenêtre, les
+ * feuilles de style insérées par les composants (L05.01 : la fenêtre de
+ * dialogue bloque le défilement de l'arrière-plan). Aucun script n'est
+ * concerné : script-src reste limité aux fichiers de l'application.
+ */
+export const STYLE_NONCE_PLACEHOLDER = '__RS_STYLE_NONCE__';
+
+export function createStyleNonce(): string {
+  return randomBytes(18).toString('base64');
+}
+
+/** Insère le code du chargement dans la page (balise meta rs-style-nonce). */
+export function withStyleNonce(html: string, nonce: string): string {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/u.test(nonce)) {
+    throw new Error('Code de style invalide.');
+  }
+
+  return html.replaceAll(STYLE_NONCE_PLACEHOLDER, nonce);
+}
+
 /** Politique de sécurité du contenu (REQ-FUN-013.04). */
-export function contentSecurityPolicy(developmentOrigin?: string): string {
+export function contentSecurityPolicy(developmentOrigin?: string, styleNonce?: string): string {
   const development = developmentOrigin !== undefined;
   const wsOrigin = developmentOrigin?.replace(/^http/u, 'ws');
+  // Vite injecte les styles en ligne en développement uniquement ; en
+  // production, seules les feuilles portant le code du chargement passent.
+  const inlineStyles = development
+    ? " 'unsafe-inline'"
+    : styleNonce === undefined
+      ? ''
+      : ` 'nonce-${styleNonce}'`;
 
   return [
     "default-src 'none'",
     `script-src 'self'${development ? " 'unsafe-inline'" : ''}`,
-    // Vite injecte les styles en ligne en développement uniquement.
-    `style-src 'self'${development ? " 'unsafe-inline'" : ''}`,
+    `style-src 'self'${inlineStyles}`,
     "img-src 'self' data:",
     "font-src 'self'",
     `connect-src 'self'${development ? ` ${String(developmentOrigin)} ${String(wsOrigin)}` : ''}`,

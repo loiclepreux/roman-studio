@@ -1,34 +1,44 @@
-:root {
-  color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #141820;
-  color: #e6e8ee;
-}
-
-body {
-  margin: 0;
-}
+/* Mise en page de l'écran du socle ; couleurs et composants : @roman-studio/ui. */
 
 .screen {
   max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1.5rem;
+  margin: var(--rs-space-6) auto;
+  padding: 0 var(--rs-space-5);
+}
+
+.screen__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rs-space-4);
+}
+
+h1 {
+  color: var(--rs-color-paper);
+}
+
+h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+  color: var(--rs-color-paper);
+}
+
+.panel {
+  margin-top: var(--rs-space-5);
+  padding: var(--rs-space-4) var(--rs-space-5);
+  background: var(--rs-color-surface);
+  border-radius: var(--rs-radius);
 }
 
 dt {
-  margin-top: 1rem;
+  margin-top: var(--rs-space-3);
   font-weight: 600;
 }
 
+dt:first-child {
+  margin-top: 0;
+}
+
 dd {
-  margin: 0.25rem 0 0;
-}
-
-section {
-  margin-top: 2rem;
-}
-
-button {
-  font: inherit;
-  padding: 0.4rem 0.9rem;
+  margin: var(--rs-space-1) 0 0;
 }

@@ -1,0 +1,139 @@
+/*
+ * Styles du design system Royal Midnight (L05.01). Toutes les valeurs
+ * viennent des jetons (variables --rs-*, posées par applyTheme) ; les
+ * valeurs de secours sont celles de la palette, pour le premier rendu.
+ */
+
+:root {
+  color-scheme: dark;
+  font-family: var(--rs-font-interface, system-ui, sans-serif);
+  background: var(--rs-color-background, #101622);
+  color: var(--rs-color-text, #e9d6ad);
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+/* Focus toujours visible au clavier : anneau or (REQ-FUN-018.02, 024.03). */
+:focus-visible {
+  outline: 2px solid var(--rs-color-accent);
+  outline-offset: 2px;
+}
+
+/* Boutons */
+.rs-button {
+  font: inherit;
+  font-weight: 600;
+  border-radius: var(--rs-radius);
+  padding: var(--rs-space-2) var(--rs-space-4);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.rs-button[disabled] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.rs-button--primary {
+  background: var(--rs-color-accent);
+  color: var(--rs-color-background);
+}
+
+.rs-button--secondary {
+  background: var(--rs-color-surface);
+  color: var(--rs-color-text);
+  border-color: var(--rs-color-accent);
+}
+
+.rs-button--quiet {
+  background: transparent;
+  color: var(--rs-color-accent);
+}
+
+/* Champ de texte */
+.rs-field {
+  display: grid;
+  gap: var(--rs-space-1);
+}
+
+.rs-field__label {
+  font-weight: 600;
+}
+
+.rs-field__input {
+  font: inherit;
+  color: var(--rs-color-text);
+  background: var(--rs-color-surface);
+  border: 1px solid var(--rs-color-slate);
+  border-radius: var(--rs-radius);
+  padding: var(--rs-space-2) var(--rs-space-3);
+}
+
+.rs-field__input[aria-invalid='true'] {
+  border-color: var(--rs-color-error);
+}
+
+.rs-field__hint {
+  color: var(--rs-color-text);
+}
+
+.rs-field__error {
+  color: var(--rs-color-error);
+}
+
+/* Fenêtre de dialogue */
+.rs-dialog__overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 60%);
+}
+
+.rs-dialog__content {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(32rem, calc(100vw - 2 * var(--rs-space-5)));
+  max-height: calc(100vh - 2 * var(--rs-space-5));
+  overflow: auto;
+  background: var(--rs-color-surface);
+  color: var(--rs-color-text);
+  border: 1px solid var(--rs-color-slate);
+  border-radius: var(--rs-radius);
+  padding: var(--rs-space-5);
+}
+
+.rs-dialog__title {
+  margin: 0 0 var(--rs-space-3);
+  color: var(--rs-color-paper);
+}
+
+.rs-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--rs-space-3);
+  margin-top: var(--rs-space-5);
+}
+
+/* Indicateur d'état */
+.rs-status {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-3);
+  margin: var(--rs-space-3) 0;
+}
+
+.rs-status--loading {
+  color: var(--rs-color-text);
+}
+
+.rs-status--success {
+  color: var(--rs-color-success);
+}
+
+.rs-status--error {
+  color: var(--rs-color-error);
+}
