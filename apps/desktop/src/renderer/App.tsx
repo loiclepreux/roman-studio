@@ -5,7 +5,7 @@ import { Button, StatusMessage } from '@roman-studio/ui';
 import logoUrl from '@roman-studio/ui/logo.svg';
 import { z } from 'zod';
 
-import { mutation, request, saves } from './api.ts';
+import { leaveGuard, mutation, request, saves } from './api.ts';
 import { LibraryPage, type ResumeOffer } from './Library.tsx';
 import { WritingPage } from './Writing.tsx';
 import type { Novel } from './library.ts';
@@ -219,6 +219,12 @@ export function App() {
 
   /** Change d'atelier et retient la session (atelier et roman, jamais de texte). */
   const navigate = useCallback((next: Page, opened: Novel | null) => {
+    // Texte non enregistré après un échec : l'atelier Écriture reste
+    // affiché avec son message d'erreur (L06.03 ; REQ-FUN-027.04).
+    if (leaveGuard.blocked() !== undefined) {
+      return;
+    }
+
     setPage(next);
     setNovel(opened);
     setResume(null);

@@ -38,8 +38,13 @@ export class SaveTracker {
 
   getSnapshot = (): SaveState => this.#state;
 
-  /** Suit une écriture ; la réponse est rendue telle quelle à l'appelant. */
-  async track<T extends Outcome>(write: () => Promise<T>): Promise<T> {
+  /**
+   * Suit une écriture ; la réponse est rendue telle quelle à l'appelant.
+   * `retry` remplace la simple relance de l'écriture quand celle-ci ne
+   * doit pas être rejouée telle quelle (texte d'une scène : on réenvoie
+   * le texte actuel, pas l'ancienne demande ; L06.03).
+   */
+  async track<T extends Outcome>(write: () => Promise<T>, retry?: () => void): Promise<T> {
     this.#pending += 1;
     this.#set({ kind: 'saving' });
 
@@ -52,24 +57,26 @@ export class SaveTracker {
           this.#set({ kind: 'saved', at: this.#now() });
         }
       } else {
-        this.#fail(result.error.message, write);
+        this.#fail(result.error.message, write, retry);
       }
 
       return result;
     } catch (error) {
       this.#pending -= 1;
-      this.#fail(error instanceof Error ? error.message : 'Erreur inconnue.', write);
+      this.#fail(error instanceof Error ? error.message : 'Erreur inconnue.', write, retry);
       throw error;
     }
   }
 
-  #fail(message: string, write: () => Promise<Outcome>): void {
+  #fail(message: string, write: () => Promise<Outcome>, retry?: () => void): void {
     this.#set({
       kind: 'error',
       message,
-      retry: () => {
-        void this.track(write).catch(() => undefined);
-      },
+      retry:
+        retry ??
+        (() => {
+          void this.track(write).catch(() => undefined);
+        }),
     });
   }
 

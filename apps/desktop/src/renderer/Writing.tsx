@@ -11,7 +11,7 @@ import { responseSchema, rsBlockSchema } from '@roman-studio/shared';
 import { Button, Dialog, StatusMessage, TextField } from '@roman-studio/ui';
 import { z } from 'zod';
 
-import { mutation, request, saves } from './api.ts';
+import { leaveGuard, mutation, request, saves } from './api.ts';
 import type { Novel } from './library.ts';
 
 /**
@@ -129,22 +129,54 @@ declare global {
   }
 }
 
+/** Délai de l'enregistrement automatique après la dernière frappe (décision L06). */
+export const AUTOSAVE_DELAY_MS = 2000;
+
+/** État du texte de la scène ouverte (REQ-FUN-027.04). */
+type TextState =
+  | { readonly kind: 'saved'; readonly at: string | null }
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'saving' }
+  | { readonly kind: 'error'; readonly message: string };
+
+const clock = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+function textLabel(state: TextState): string {
+  switch (state.kind) {
+    case 'saved':
+      return state.at === null ? 'Texte enregistré' : `Enregistré à ${state.at}`;
+    case 'pending':
+      return 'Modifications en attente';
+    case 'saving':
+      return 'Enregistrement…';
+    case 'error':
+      return 'Texte non enregistré';
+  }
+}
+
 function Writer({ novel }: { readonly novel: Novel }) {
   const [chapters, setChapters] = useState<readonly Chapter[] | null>(null);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [sceneId, setSceneId] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [text, setText] = useState<TextState>({ kind: 'saved', at: null });
   const [actionError, setActionError] = useState<string | undefined>(undefined);
 
   const sequence = useRef(0);
   const editor = useRef<SceneEditorHandle>(null);
+  /** Modifications pas encore prises par une écriture. */
   const dirtyRef = useRef(false);
+  /** Compteur de modifications : une écriture réussie ne masque pas une frappe plus récente. */
+  const edits = useRef(0);
+  /** Dernier échec d'écriture du texte, effacé par une écriture réussie. */
+  const failure = useRef<string | undefined>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Dernier contenu enregistré de chaque scène (référence des différences). */
   const saved = useRef(new Map<string, readonly SceneBlock[]>());
   /** File des écritures : une seule à la fois, dans l'ordre. */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const sceneRef = useRef<string | null>(null);
   sceneRef.current = sceneId;
+  const retryText = useRef<() => void>(() => undefined);
 
   const read = useCallback(async () => {
     const response = snapshotSchema.parse(
@@ -172,12 +204,27 @@ function Writer({ novel }: { readonly novel: Novel }) {
     return tree;
   }, [novel.manuscriptId]);
 
-  /** Une écriture dans la file ; renvoie le message d'erreur éventuel. */
-  const commit = useCallback(
-    (changes: readonly (BlockChange | TreeChange)[], message: string) => {
-      const run = async (): Promise<string | undefined> => {
-        for (let start = 0; start < changes.length; start += MAX_CHANGES) {
-          const response = await saves.track(async () =>
+  /** Met une tâche dans la file des écritures. */
+  const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const result = queue.current.then(task, task);
+    queue.current = result.catch(() => undefined);
+    return result;
+  }, []);
+
+  /**
+   * Écrit des modifications (à appeler depuis la file) ; renvoie le
+   * message d'erreur éventuel. Le numéro de révision attendu est lu au
+   * moment de l'écriture, jamais à l'avance.
+   */
+  const write = useCallback(
+    async (
+      changes: readonly (BlockChange | TreeChange)[],
+      message: string,
+      retry?: () => void,
+    ): Promise<string | undefined> => {
+      for (let start = 0; start < changes.length; start += MAX_CHANGES) {
+        const response = await saves.track(
+          async () =>
             changedSchema.parse(
               await window.romanStudio.invoke('manuscripts:change', {
                 ...mutation({
@@ -188,59 +235,90 @@ function Writer({ novel }: { readonly novel: Novel }) {
                 expectedRevision: sequence.current,
               }),
             ),
-          );
+          retry,
+        );
 
-          if (!response.ok) {
-            // Repartir de l'état réellement enregistré.
-            await read();
-            return response.error.message;
-          }
-
-          sequence.current = response.data.revision.sequence;
+        if (!response.ok) {
+          // Repartir de l'état réellement enregistré.
+          await read();
+          return response.error.message;
         }
 
-        return undefined;
-      };
+        sequence.current = response.data.revision.sequence;
+      }
 
-      const result = queue.current.then(run, run);
-      queue.current = result.catch(() => undefined);
-      return result;
+      return undefined;
     },
     [novel.manuscriptId, read],
   );
 
+  const commit = useCallback(
+    (changes: readonly TreeChange[], message: string) => enqueue(() => write(changes, message)),
+    [enqueue, write],
+  );
+
   /**
-   * Enregistre le texte de la scène ouverte. Le contenu est lu tout de
-   * suite (synchrone) ; l'écriture passe par la file.
+   * Enregistre le texte de la scène ouverte (REQ-FUN-027.03). Le contenu
+   * est lu tout de suite ; les différences sont calculées dans la file,
+   * par rapport au dernier état réellement enregistré.
    */
   const saveText = useCallback((): Promise<string | undefined> => {
+    clearTimeout(timer.current);
     const current = sceneRef.current;
     const handle = editor.current;
 
     if (!dirtyRef.current || current === null || handle === null) {
-      return queue.current.then(() => undefined);
+      return queue.current.then(() => failure.current);
     }
 
     const blocks = handle.blocks();
-    const changes = diffBlocks(current, saved.current.get(current) ?? [], blocks);
+    const version = edits.current;
     dirtyRef.current = false;
-    setDirty(false);
+    setText({ kind: 'saving' });
 
-    if (changes.length === 0) {
-      return Promise.resolve(undefined);
-    }
+    return enqueue(async () => {
+      const changes = diffBlocks(current, saved.current.get(current) ?? [], blocks);
+      const outcome =
+        changes.length === 0
+          ? undefined
+          : await write(changes, 'Texte de la scène', () => retryText.current());
 
-    return commit(changes, 'Texte de la scène').then((failure) => {
-      if (failure === undefined) {
+      if (outcome === undefined) {
         saved.current.set(current, blocks);
-      } else {
-        dirtyRef.current = true;
-        setDirty(true);
       }
 
-      return failure;
+      return outcome;
+    }).then((outcome) => {
+      failure.current = outcome;
+
+      if (outcome !== undefined) {
+        // Rien n'est perdu : le texte reste affiché et sera réenvoyé.
+        dirtyRef.current = true;
+        setText({ kind: 'error', message: outcome });
+      } else if (edits.current === version && !dirtyRef.current) {
+        setText({ kind: 'saved', at: clock() });
+      } else {
+        setText({ kind: 'pending' });
+      }
+
+      return outcome;
     });
-  }, [commit]);
+  }, [enqueue, write]);
+
+  retryText.current = () => {
+    dirtyRef.current = true;
+    void saveText();
+  };
+
+  const changed = () => {
+    edits.current += 1;
+    dirtyRef.current = true;
+    setText((state) => (state.kind === 'error' ? state : { kind: 'pending' }));
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void saveText();
+    }, AUTOSAVE_DELAY_MS);
+  };
 
   useEffect(() => {
     void read().then((tree) => {
@@ -254,14 +332,20 @@ function Writer({ novel }: { readonly novel: Novel }) {
     window.rsBeforeClose = async () => {
       await saveText();
     };
+    leaveGuard.blocked = () =>
+      failure.current === undefined
+        ? undefined
+        : 'Le texte de la scène n’est pas enregistré : réessayez avant de quitter l’atelier.';
     return () => {
       delete window.rsBeforeClose;
+      leaveGuard.blocked = () => undefined;
     };
   }, [saveText]);
 
   // Changement d'atelier : l'éditeur existe encore pendant ce nettoyage.
   useLayoutEffect(
     () => () => {
+      clearTimeout(timer.current);
       void saveText();
     },
     [saveText],
@@ -269,17 +353,24 @@ function Writer({ novel }: { readonly novel: Novel }) {
 
   const structure = async (changes: TreeChange[], message: string, open?: string) => {
     setActionError(undefined);
-    const textFailure = await saveText();
-    const failure = textFailure ?? (await commit(changes, message));
-    await read();
+    const textFailed = await saveText();
 
-    if (failure !== undefined) {
-      setActionError(failure);
-    } else if (open !== undefined) {
-      setSceneId(open);
+    // Le message d'échec du texte est déjà affiché au-dessus de la scène.
+    if (textFailed !== undefined) {
+      return textFailed;
     }
 
-    return failure;
+    const failed = await commit(changes, message);
+    await read();
+
+    if (failed !== undefined) {
+      setActionError(failed);
+    } else if (open !== undefined) {
+      setSceneId(open);
+      setText({ kind: 'saved', at: null });
+    }
+
+    return failed;
   };
 
   const addChapter = () => {
@@ -316,12 +407,11 @@ function Writer({ novel }: { readonly novel: Novel }) {
       return;
     }
 
-    void saveText().then((failure) => {
+    void saveText().then((failed) => {
       // Une scène non enregistrée n'est jamais quittée en silence.
-      if (failure === undefined) {
+      if (failed === undefined) {
         setSceneId(target.id);
-      } else {
-        setActionError(failure);
+        setText({ kind: 'saved', at: null });
       }
     });
   };
@@ -344,7 +434,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
           event.preventDefault();
-          void saveText().then((failure) => setActionError(failure));
+          void saveText();
         }
       }}
     >
@@ -403,6 +493,17 @@ function Writer({ novel }: { readonly novel: Novel }) {
         {actionError === undefined ? null : (
           <StatusMessage status={{ state: 'error', message: actionError }} />
         )}
+        {text.kind === 'error' ? (
+          <div data-testid="text-error">
+            <StatusMessage
+              status={{
+                state: 'error',
+                message: `Échec de l’enregistrement. ${text.message} Votre texte est toujours affiché.`,
+                onRetry: () => retryText.current(),
+              }}
+            />
+          </div>
+        ) : null}
         {located === undefined ? (
           <p className="writing__empty">Choisissez ou créez une scène dans le plan.</p>
         ) : (
@@ -419,8 +520,13 @@ function Writer({ novel }: { readonly novel: Novel }) {
                   )
                 }
               />
-              <p className="writing__state" aria-live="polite" data-testid="text-state">
-                {dirty ? 'Modifications non enregistrées (Ctrl+S)' : 'Texte enregistré'}
+              <p
+                className="writing__state"
+                aria-live="polite"
+                data-testid="text-state"
+                data-state={text.kind}
+              >
+                {textLabel(text)}
               </p>
             </div>
             <SceneEditor
@@ -428,12 +534,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
               blocks={saved.current.get(located.scene.id) ?? located.scene.blocks}
               label={`Texte de la scène ${sceneTitle(located.scene)}`}
               handle={editor}
-              onChange={() => {
-                if (!dirtyRef.current) {
-                  dirtyRef.current = true;
-                  setDirty(true);
-                }
-              }}
+              onChange={changed}
             />
           </>
         )}

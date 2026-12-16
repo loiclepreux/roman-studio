@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -28,6 +29,11 @@ export interface LaunchedApp {
   journal(): Record<string, unknown>[];
   /** Ferme l'application ; keepData garde le profil pour une relance. */
   close(closing?: { readonly keepData?: boolean }): Promise<void>;
+  /**
+   * Coupe brutalement le processus principal, sans fermeture propre
+   * (scénario de réception du chapitre 27). Le profil est gardé.
+   */
+  kill(): Promise<void>;
 }
 
 /**
@@ -80,6 +86,25 @@ export async function launchApp(
             .split('\n')
             .map((line) => JSON.parse(line) as Record<string, unknown>)
         : [];
+    },
+    async kill() {
+      const main = app.process();
+
+      if (main.exitCode === null && main.signalCode === null) {
+        const exited = new Promise((resolve) => main.once('exit', resolve));
+
+        if (process.platform === 'win32' && main.pid !== undefined) {
+          // Sous Windows, couper le processus principal laisse vivre ses
+          // enfants (rendu, GPU), qui gardent le verrou d'instance unique :
+          // la relance se fermerait aussitôt. On coupe donc tout l'arbre,
+          // toujours sans fermeture propre.
+          spawnSync('taskkill', ['/pid', String(main.pid), '/T', '/F'], { stdio: 'ignore' });
+        } else {
+          main.kill('SIGKILL');
+        }
+
+        await exited;
+      }
     },
     async close(closing: { readonly keepData?: boolean } = {}) {
       await app.close();

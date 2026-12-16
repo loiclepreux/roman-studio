@@ -152,7 +152,10 @@ describe('Atelier Écriture (L06.02)', () => {
     await page().keyboard.type('Titre fictif');
     await page().keyboard.press('Control+Alt+2');
 
-    expect(await state()).toBe('Modifications non enregistrées (Ctrl+S)');
+    // En attente, ou déjà enregistré automatiquement (L06.03) : jamais en échec.
+    expect(['pending', 'saving', 'saved']).toContain(
+      await page().getAttribute('[data-testid=text-state]', 'data-state'),
+    );
     expect(await text().locator('strong').textContent()).toBe('fois');
     expect(await text().locator('em').textContent()).toBe('île');
     expect(await text().locator('h2').textContent()).toBe('Titre fictif');
@@ -162,7 +165,8 @@ describe('Atelier Écriture (L06.02)', () => {
 
     await page().keyboard.press('Control+s');
     await page().waitForFunction(
-      () => document.querySelector('[data-testid=text-state]')?.textContent === 'Texte enregistré',
+      () =>
+        document.querySelector('[data-testid=text-state]')?.getAttribute('data-state') === 'saved',
     );
 
     const blocks = await storedScene();
@@ -206,7 +210,8 @@ describe('Atelier Écriture (L06.02)', () => {
 
     await page().keyboard.press('Control+s');
     await page().waitForFunction(
-      () => document.querySelector('[data-testid=text-state]')?.textContent === 'Texte enregistré',
+      () =>
+        document.querySelector('[data-testid=text-state]')?.getAttribute('data-state') === 'saved',
     );
 
     await relaunch();
@@ -247,7 +252,7 @@ describe('Atelier Écriture (L06.02)', () => {
     await text().click();
     await page().keyboard.press('End');
     await page().keyboard.type(' Fin.');
-    expect(await state()).toBe('Modifications non enregistrées (Ctrl+S)');
+    expect(await state()).toBe('Modifications en attente');
 
     await launched.close({ keepData: true });
     launched = await launchApp({ userData });

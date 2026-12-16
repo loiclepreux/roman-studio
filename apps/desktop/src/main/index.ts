@@ -350,6 +350,12 @@ void app.whenReady().then(() => {
   }
 
   const { database } = opened;
+
+  // Essais de bout en bout uniquement (L06.03) : accès à la base pour
+  // simuler un disque plein. Jamais dans l'application installée.
+  if (!app.isPackaged && process.env['ROMAN_STUDIO_TEST_HOOKS'] === '1') {
+    (globalThis as { rsTestDatabase?: unknown }).rsTestDatabase = database;
+  }
   journal.startup({
     outcome: 'ok',
     schemaVersion: opened.schemaVersion,

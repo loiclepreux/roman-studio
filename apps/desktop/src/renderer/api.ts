@@ -11,3 +11,12 @@ export const mutation = (payload: unknown) => ({
 
 /** Suivi des écritures des données de l'auteur (barre d'état ; REQ-FUN-019.03). */
 export const saves = new SaveTracker();
+
+/**
+ * Garde de sortie de l'atelier Écriture (L06.03) : tant qu'un texte n'a
+ * pas pu être enregistré, on ne quitte pas l'atelier en silence. Renvoie
+ * le message à afficher, ou undefined si la sortie est libre.
+ */
+export const leaveGuard: { blocked: () => string | undefined } = {
+  blocked: () => undefined,
+};

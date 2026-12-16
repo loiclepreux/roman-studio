@@ -80,4 +80,28 @@ describe('État de sauvegarde (L05.04 ; CA-019.03)', () => {
     );
     expect(tracker.state).toMatchObject({ kind: 'error', message: 'Panne simulée.' });
   });
+
+  it('« Réessayer » d’un texte de scène : lance la nouvelle écriture fournie, pas l’ancienne demande (L06.03)', async () => {
+    const tracker = new SaveTracker();
+    let replays = 0;
+    let fresh = 0;
+
+    await tracker.track(
+      () => {
+        replays += 1;
+        return Promise.resolve({ ok: false as const, error: { message: 'Disque plein.' } });
+      },
+      () => {
+        fresh += 1;
+      },
+    );
+
+    const state = tracker.state;
+    if (state.kind !== 'error') {
+      throw new Error('état d’échec attendu');
+    }
+    state.retry();
+    expect(fresh).toBe(1);
+    expect(replays).toBe(1);
+  });
 });
