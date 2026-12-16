@@ -8,6 +8,21 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Lot L05 — interface Royal Midnight (2026-12-16)
+
+- Réceptionné par l'auteur (D31) : 16 exigences conformes, sans réserve,
+  plus REQ-FUN-019.02 validée par anticipation (D32) ; contrôle complet
+  sous Windows 1 517 essais réussis, aucun échec ; 45 essais de bout en
+  bout ; application empaquetée et vérification réseau conformes.
+- `packages/ui` : jetons Royal Midnight, composants accessibles (Radix),
+  contraste vérifié, logo provisoire.
+- Fenêtre : navigation des ateliers selon les modules présents, zoom de
+  50 à 300 %, parcours complet au clavier, axe-core sans violation.
+- Bibliothèque : romans créés sans compte, recherche par titre, roman
+  ouvert conservé d'un atelier à l'autre ; indicateur de sauvegarde,
+  reprise de session proposée, assistant de premier lancement.
+- Constats techniques L05-C1 à L05-C6 dans `docs/project/l05-closure.md`.
+
 ### Lot L04 — données et protection (2026-12-15)
 
 - Réceptionné par l'auteur (D30) : 15 exigences conformes, sans réserve,
