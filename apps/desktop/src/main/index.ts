@@ -260,8 +260,45 @@ function createWindow(): BrowserWindow {
     }
   });
 
+  // Fermeture (L06.02 ; REQ-FUN-027.03) : la fenêtre enregistre le texte
+  // en cours avant de se fermer. Jamais plus de CLOSE_FLUSH_MS d'attente :
+  // la fermeture ne reste jamais bloquée.
+  let flushed = false;
+  window.on('close', (event) => {
+    if (flushed) {
+      return;
+    }
+
+    event.preventDefault();
+    flushed = true;
+    void flushBeforeClose(window).finally(() => {
+      window.destroy();
+    });
+  });
+
   void window.loadURL(developmentUrl ?? APP_ENTRY);
   return window;
+}
+
+const CLOSE_FLUSH_MS = 3000;
+
+async function flushBeforeClose(window: BrowserWindow): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+
+  try {
+    await Promise.race([
+      window.webContents.executeJavaScript(
+        "typeof window.rsBeforeClose === 'function' ? window.rsBeforeClose() : undefined",
+      ),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, CLOSE_FLUSH_MS);
+      }),
+    ]);
+  } catch {
+    // Fenêtre déjà hors service : rien de plus à enregistrer.
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Fenêtre de choix de fichier du système ; undefined si l'auteur annule. */

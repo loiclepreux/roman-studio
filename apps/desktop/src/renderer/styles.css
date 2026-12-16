@@ -310,3 +310,116 @@ dd {
   flex-wrap: wrap;
   gap: var(--rs-space-2);
 }
+
+/* Atelier Écriture (L06.02) */
+.writing {
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) 1fr;
+  gap: var(--rs-space-5);
+  align-items: start;
+  margin-top: var(--rs-space-4);
+}
+
+.writing__plan {
+  display: grid;
+  gap: var(--rs-space-3);
+  padding: var(--rs-space-3);
+  background: var(--rs-color-surface);
+  border-radius: var(--rs-radius);
+  position: sticky;
+  top: 0;
+}
+
+.writing__chapters,
+.writing__scenes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.writing__chapter {
+  display: grid;
+  gap: var(--rs-space-1);
+  margin-bottom: var(--rs-space-3);
+}
+
+.writing__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rs-space-2);
+}
+
+.writing__chapter-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.writing__scenes {
+  padding-left: var(--rs-space-3);
+}
+
+.writing__scene {
+  width: 100%;
+  padding: var(--rs-space-1) var(--rs-space-2);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--rs-radius);
+  cursor: pointer;
+}
+
+.writing__scene:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+
+.writing__scene:focus-visible {
+  outline: 3px solid var(--rs-color-accent);
+  outline-offset: 1px;
+}
+
+.writing__scene[aria-current='true'] {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--rs-color-accent);
+}
+
+.writing__small {
+  padding: var(--rs-space-1) var(--rs-space-2);
+  font-size: 0.9rem;
+  justify-self: start;
+}
+
+.writing__scene-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rs-space-3);
+  margin-bottom: var(--rs-space-3);
+}
+
+.writing__scene-header h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.writing__state {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.writing__novel {
+  margin: 0;
+}
+
+/* Zoom à 200 % : le plan passe au-dessus du texte. */
+@media (max-width: 900px) {
+  .writing {
+    grid-template-columns: 1fr;
+  }
+
+  .writing__plan {
+    position: static;
+  }
+}

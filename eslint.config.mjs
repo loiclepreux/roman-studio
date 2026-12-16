@@ -224,6 +224,31 @@ export default [
   },
 
   {
+    // Éditeur de scène (L06.02 ; REQ-FUN-029) : Tiptap, React, design
+    // system et contrats RS-DOC. Ni Node.js, ni Electron, ni noyau, ni
+    // stockage, ni domaine : il ne fait que convertir et afficher.
+    name: 'roman-studio/boundaries-editor',
+    files: ['packages/editor/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*', 'electron', 'electron/*'],
+              message: "L'éditeur n'a accès ni à Node.js ni à Electron.",
+            },
+            {
+              group: ['@roman-studio/core', '@roman-studio/database', '@roman-studio/writing'],
+              message: "L'éditeur ne dépend ni du noyau, ni du stockage, ni du domaine.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     // Fenêtre de l'application (L03.04a ; REQ-FUN-007.01, 007.03) : ni
     // Node.js, ni Electron, ni noyau, ni base. Seuls les contrats partagés.
     name: 'roman-studio/boundaries-renderer',

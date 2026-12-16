@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { mutation, request, saves } from './api.ts';
 import { LibraryPage, type ResumeOffer } from './Library.tsx';
+import { WritingPage } from './Writing.tsx';
 import type { Novel } from './library.ts';
 import { saveLabel } from './saving.ts';
 import { workshopEntries, type WorkshopEntry } from './workshops.ts';
@@ -127,22 +128,6 @@ function FileInspection() {
 }
 
 type Page = 'accueil' | WorkshopEntry['id'];
-
-function WritingPage({ novel }: { readonly novel: Novel | null }) {
-  return (
-    <>
-      <h1>Écriture</h1>
-      {novel === null ? (
-        <p>Aucun roman ouvert : choisissez-en un dans la bibliothèque.</p>
-      ) : (
-        <p>
-          Roman ouvert : <strong data-testid="writing-title">{novel.title}</strong>
-        </p>
-      )}
-      <p>L’éditeur arrive au lot L06.</p>
-    </>
-  );
-}
 
 /** Réglages : confidentialité en lecture seule (L04.04 ; les choix viendront avec L05.04). */
 function SettingsPage({ onReplayOnboarding }: { readonly onReplayOnboarding: () => void }) {

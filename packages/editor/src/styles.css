@@ -1,0 +1,86 @@
+/* Éditeur de scène (L06.02) : texte du manuscrit, barre de mise en forme. */
+.rs-editor {
+  display: grid;
+  gap: var(--rs-space-3);
+}
+
+.rs-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rs-space-1);
+  padding: var(--rs-space-2);
+  background: var(--rs-color-surface);
+  border-radius: var(--rs-radius);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.rs-editor__tool {
+  min-width: 2.5rem;
+  padding-inline: var(--rs-space-2);
+}
+
+.rs-editor__separator {
+  width: 1px;
+  align-self: stretch;
+  margin-inline: var(--rs-space-1);
+  background: currentColor;
+  opacity: 0.3;
+}
+
+.rs-editor__text {
+  min-height: 60vh;
+  padding: var(--rs-space-5) var(--rs-space-6);
+  background: var(--rs-color-paper);
+  color: var(--rs-color-slate);
+  border-radius: var(--rs-radius);
+  font-family: var(--rs-font-manuscript);
+  font-size: 1.1rem;
+  line-height: 1.7;
+  max-width: 46rem;
+  outline: none;
+}
+
+.rs-editor__text:focus-visible {
+  box-shadow: 0 0 0 3px var(--rs-color-accent);
+}
+
+.rs-editor__text p {
+  margin: 0 0 0.6em;
+}
+
+.rs-editor__text blockquote {
+  margin: 0 0 0.6em;
+  padding-left: 1em;
+  border-left: 3px solid var(--rs-color-accent);
+  font-style: italic;
+}
+
+.rs-editor__text .rs-align-center {
+  text-align: center;
+}
+
+.rs-editor__text .rs-align-right {
+  text-align: right;
+}
+
+.rs-editor__text .rs-align-justify {
+  text-align: justify;
+}
+
+.rs-preserved {
+  margin: 0 0 0.6em;
+  padding: var(--rs-space-2) var(--rs-space-3);
+  border: 1px dashed #5a5a66;
+  border-radius: var(--rs-radius);
+  font-family: var(--rs-font-interface);
+  font-size: 0.9rem;
+  color: #3a3a44;
+  user-select: none;
+}
+
+.rs-preserved.ProseMirror-selectednode {
+  box-shadow: 0 0 0 2px var(--rs-color-accent);
+}

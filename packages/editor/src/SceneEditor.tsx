@@ -1,0 +1,249 @@
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+
+import type { Editor } from '@tiptap/core';
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+
+import { Button } from '@roman-studio/ui';
+
+import { blocksToDoc, docToBlocks, type SceneBlock } from './convert.ts';
+import { createEditorExtensions, handleHeadingShortcut, moveCurrentBlock } from './extensions.ts';
+
+/** Accès de l'écran Écriture au contenu de l'éditeur. */
+export interface SceneEditorHandle {
+  /** Blocs RS-DOC du texte affiché, identifiants compris. */
+  blocks(): SceneBlock[];
+  focus(): void;
+}
+
+export interface SceneEditorProps {
+  /** Blocs enregistrés de la scène ; lus à la création de l'éditeur seulement. */
+  readonly blocks: readonly SceneBlock[];
+  /** Nom accessible de la zone de texte. */
+  readonly label: string;
+  /** Appelé à chaque modification du texte par l'auteur. */
+  readonly onChange: () => void;
+  readonly handle: Ref<SceneEditorHandle>;
+  readonly generateId?: () => string;
+}
+
+interface ToolState {
+  readonly bold: boolean;
+  readonly italic: boolean;
+  readonly underline: boolean;
+  readonly strike: boolean;
+  readonly heading: number;
+  readonly blockquote: boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+}
+
+function Tool({
+  label,
+  shortcut,
+  pressed,
+  disabled,
+  onRun,
+  children,
+}: {
+  readonly label: string;
+  readonly shortcut: string;
+  readonly pressed?: boolean;
+  readonly disabled?: boolean;
+  readonly onRun: () => void;
+  readonly children: string;
+}) {
+  return (
+    <Button
+      variant={pressed === true ? 'secondary' : 'quiet'}
+      className="rs-editor__tool"
+      aria-label={label}
+      aria-keyshortcuts={shortcut}
+      title={`${label} (${shortcut.replaceAll('Control', 'Ctrl').replaceAll('+', ' + ')})`}
+      {...(pressed === undefined ? {} : { 'aria-pressed': pressed })}
+      disabled={disabled}
+      // Garder le curseur dans le texte pendant le clic.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onRun}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function Toolbar({ editor }: { readonly editor: Editor }) {
+  const state = useEditorState<ToolState>({
+    editor,
+    selector: ({ editor: current }) => ({
+      bold: current.isActive('bold'),
+      italic: current.isActive('italic'),
+      underline: current.isActive('underline'),
+      strike: current.isActive('strike'),
+      heading: [1, 2, 3].find((level) => current.isActive('heading', { level })) ?? 0,
+      blockquote: current.isActive('blockquote'),
+      canUndo: current.can().undo(),
+      canRedo: current.can().redo(),
+    }),
+  });
+  const run =
+    (command: (chain: ReturnType<Editor['chain']>) => ReturnType<Editor['chain']>) => () => {
+      command(editor.chain().focus()).run();
+    };
+
+  return (
+    <div className="rs-editor__toolbar" role="group" aria-label="Mise en forme">
+      <Tool
+        label="Gras"
+        shortcut="Control+B"
+        pressed={state.bold}
+        onRun={run((c) => c.toggleBold())}
+      >
+        G
+      </Tool>
+      <Tool
+        label="Italique"
+        shortcut="Control+I"
+        pressed={state.italic}
+        onRun={run((c) => c.toggleItalic())}
+      >
+        I
+      </Tool>
+      <Tool
+        label="Souligné"
+        shortcut="Control+U"
+        pressed={state.underline}
+        onRun={run((c) => c.toggleUnderline())}
+      >
+        S
+      </Tool>
+      <Tool
+        label="Barré"
+        shortcut="Control+Shift+X"
+        pressed={state.strike}
+        onRun={run((c) => c.toggleStrike())}
+      >
+        B
+      </Tool>
+      <span className="rs-editor__separator" aria-hidden="true" />
+      {([1, 2, 3] as const).map((level) => (
+        <Tool
+          key={level}
+          label={`Titre ${String(level)}`}
+          shortcut={`Control+Alt+${String(level)}`}
+          pressed={state.heading === level}
+          onRun={run((c) => c.setHeading({ level }))}
+        >
+          {`Titre ${String(level)}`}
+        </Tool>
+      ))}
+      <Tool label="Paragraphe" shortcut="Control+Alt+0" onRun={run((c) => c.setParagraph())}>
+        ¶
+      </Tool>
+      <Tool
+        label="Citation"
+        shortcut="Control+Shift+B"
+        pressed={state.blockquote}
+        onRun={run((c) => c.toggleBlockquote())}
+      >
+        «»
+      </Tool>
+      <span className="rs-editor__separator" aria-hidden="true" />
+      <Tool
+        label="Monter le paragraphe"
+        shortcut="Alt+Shift+ArrowUp"
+        onRun={() => moveCurrentBlock(editor, 'up')}
+      >
+        ↑
+      </Tool>
+      <Tool
+        label="Descendre le paragraphe"
+        shortcut="Alt+Shift+ArrowDown"
+        onRun={() => moveCurrentBlock(editor, 'down')}
+      >
+        ↓
+      </Tool>
+      <span className="rs-editor__separator" aria-hidden="true" />
+      <Tool
+        label="Annuler"
+        shortcut="Control+Z"
+        disabled={!state.canUndo}
+        onRun={run((c) => c.undo())}
+      >
+        ↶
+      </Tool>
+      <Tool
+        label="Rétablir"
+        shortcut="Control+Y"
+        disabled={!state.canRedo}
+        onRun={run((c) => c.redo())}
+      >
+        ↷
+      </Tool>
+    </div>
+  );
+}
+
+/**
+ * Éditeur d'une scène (L06.02 ; REQ-FUN-029.01, 029.03, 029.04). Une
+ * instance par scène : l'historique d'annulation est propre à la scène.
+ */
+export function SceneEditor({ blocks, label, onChange, handle, generateId }: SceneEditorProps) {
+  const newId = generateId ?? (() => crypto.randomUUID());
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const editor = useEditor({
+    extensions: createEditorExtensions(newId),
+    content: blocksToDoc(blocks),
+    immediatelyRender: true,
+    editorProps: {
+      attributes: {
+        class: 'rs-editor__text',
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': label,
+        spellcheck: 'true',
+        lang: 'fr',
+      },
+    },
+    onUpdate: ({ transaction }) => {
+      if (transaction.docChanged) {
+        onChangeRef.current();
+      }
+    },
+  });
+
+  // Raccourcis des titres lus sur la touche physique (AZERTY, AltGr).
+  useEffect(() => {
+    if (editor === null) {
+      return undefined;
+    }
+
+    editor.setOptions({
+      editorProps: {
+        ...editor.options.editorProps,
+        handleKeyDown: (_view, event) => handleHeadingShortcut(editor, event),
+      },
+    });
+    return undefined;
+  }, [editor]);
+
+  useImperativeHandle(
+    handle,
+    () => ({
+      blocks: () => (editor === null ? [] : docToBlocks(editor.getJSON(), newId)),
+      focus: () => editor?.commands.focus('end'),
+    }),
+    [editor, newId],
+  );
+
+  if (editor === null) {
+    return null;
+  }
+
+  return (
+    <div className="rs-editor">
+      <Toolbar editor={editor} />
+      <EditorContent editor={editor} />
+    </div>
+  );
+}

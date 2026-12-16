@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import { applyTheme, applyStyleNonce } from '@roman-studio/ui';
 import '@roman-studio/ui/styles.css';
+import '@roman-studio/editor/styles.css';
 
 import { App } from './App.tsx';
 import './styles.css';
