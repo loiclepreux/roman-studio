@@ -182,3 +182,64 @@ dd {
     padding: var(--rs-space-2) var(--rs-space-4);
   }
 }
+
+/* Bibliothèque (L05.03) */
+.page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-3);
+}
+
+.form {
+  display: grid;
+  gap: var(--rs-space-4);
+  margin-top: var(--rs-space-4);
+  justify-items: start;
+}
+
+.form .rs-field {
+  width: 100%;
+}
+
+.library__search {
+  max-width: 24rem;
+  margin-top: var(--rs-space-5);
+}
+
+.library__count {
+  margin: var(--rs-space-3) 0;
+}
+
+.library {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--rs-space-4);
+}
+
+.library__card {
+  display: grid;
+  gap: var(--rs-space-2);
+  align-content: start;
+  justify-items: start;
+  padding: var(--rs-space-4);
+  background: var(--rs-color-surface);
+  border-radius: var(--rs-radius);
+}
+
+.library__title {
+  margin: 0;
+  font-family: var(--rs-font-manuscript);
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.library__date {
+  margin: 0;
+}
+
+.library__empty {
+  margin-top: var(--rs-space-5);
+}

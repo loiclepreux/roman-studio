@@ -139,9 +139,10 @@ describe('Jetons (L05.01 ; CA-018.01)', () => {
     const border = () =>
       page.evaluate(() => {
         const button = [...document.querySelectorAll('button')].find((element) =>
-          element.textContent?.includes('Analyser'),
+          element.textContent?.includes('Nouveau roman'),
         );
-        return button === undefined ? '' : getComputedStyle(button).borderTopColor;
+        // Bouton principal : fond or.
+        return button === undefined ? '' : getComputedStyle(button).backgroundColor;
       });
 
     expect(await border()).toBe('rgb(201, 166, 107)');

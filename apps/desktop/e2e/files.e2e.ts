@@ -43,6 +43,8 @@ describe('Jetons de fichier et worker isolé (REQ-FUN-013.03, 007.04)', () => {
   it('depuis l’écran : choix, puis analyse par le worker isolé', async () => {
     const { app } = await start();
 
+    // Analyse de démonstration : section Diagnostic des Réglages (L05.03).
+    await app.page.click('nav button:has-text("Réglages")');
     await app.page.click('text=Analyser un fichier texte…');
     await app.page.waitForSelector('[data-testid=inspection]:has-text("mots")');
 
@@ -88,6 +90,8 @@ describe('Jetons de fichier et worker isolé (REQ-FUN-013.03, 007.04)', () => {
       dialog.showOpenDialog = () => Promise.resolve({ canceled: true, filePaths: [] });
     });
 
+    // Analyse de démonstration : section Diagnostic des Réglages (L05.03).
+    await app.page.click('nav button:has-text("Réglages")');
     await app.page.click('text=Analyser un fichier texte…');
     await app.page.waitForSelector('[data-testid=inspection]:has-text("annulé")');
 

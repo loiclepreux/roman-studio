@@ -50,8 +50,20 @@ export interface SearchHit {
   readonly excerpt: string;
 }
 
+/** Fiche de la bibliothèque (L05.03 ; REQ-FUN-001.01, 019.01). */
+export interface LibraryEntry {
+  readonly projectId: string;
+  readonly manuscriptId: string;
+  readonly title: string;
+  /** Dernière modification du manuscrit (ISO 8601). */
+  readonly updatedAt: string;
+}
+
 export interface ManuscriptStore {
   createProject(input: { id: string; title: string; now: string }): Promise<void>;
+
+  /** Romans hors corbeille, du plus récemment modifié au plus ancien. */
+  library(): Promise<readonly LibraryEntry[]>;
 
   /** Crée le manuscrit et sa révision initiale, vide. */
   createManuscript(input: {

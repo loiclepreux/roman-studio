@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { responseSchema } from '@roman-studio/shared';
-import { Button, Dialog, StatusMessage } from '@roman-studio/ui';
+import { Button, Dialog, StatusMessage, TextField } from '@roman-studio/ui';
 import logoUrl from '@roman-studio/ui/logo.svg';
 import { z } from 'zod';
 
+import { filterNovels, formatDate, type Novel } from './library.ts';
 import { workshopEntries, type WorkshopEntry } from './workshops.ts';
 
 const statusSchema = responseSchema(
@@ -18,6 +19,23 @@ const statusSchema = responseSchema(
 );
 
 type Status = z.infer<typeof statusSchema>;
+
+const librarySchema = responseSchema(
+  z.strictObject({
+    novels: z.array(
+      z.strictObject({
+        projectId: z.string(),
+        manuscriptId: z.string(),
+        title: z.string(),
+        updatedAt: z.string(),
+      }),
+    ),
+  }),
+);
+
+const createdSchema = responseSchema(
+  z.strictObject({ projectId: z.string(), manuscriptId: z.string() }),
+);
 
 const modulesSchema = responseSchema(z.strictObject({ modules: z.array(z.string()) }));
 
@@ -80,7 +98,7 @@ function FileInspection() {
 
   return (
     <section className="panel" aria-labelledby="analyse-titre">
-      <h2 id="analyse-titre">Analyse d’un fichier</h2>
+      <h2 id="analyse-titre">Diagnostic : analyse d’un fichier</h2>
       <Button variant="secondary" onClick={() => void run()}>
         Analyser un fichier texte…
       </Button>
@@ -93,35 +111,176 @@ function FileInspection() {
 
 type Page = 'accueil' | WorkshopEntry['id'];
 
-/** Page d'accueil provisoire : état du socle et analyse d'un fichier (L05.03 la remplace). */
-function HomePage({ version }: { readonly version: string }) {
+/** Fenêtre « Nouveau roman » : un titre, rien d'autre (sans compte ni réseau). */
+function NewNovelDialog({ onCreated }: { readonly onCreated: (novel: Novel) => void }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+
+  const change = (next: boolean) => {
+    setOpen(next);
+    setTitle('');
+    setError(undefined);
+  };
+
+  const submit = async () => {
+    const trimmed = title.trim();
+
+    if (trimmed === '') {
+      setError('Le titre est obligatoire.');
+      return;
+    }
+
+    setBusy(true);
+    const created = createdSchema.parse(
+      await window.romanStudio.invoke('manuscripts:createNovel', {
+        ...request({ title: trimmed }),
+        commandId: crypto.randomUUID(),
+      }),
+    );
+    setBusy(false);
+
+    if (!created.ok) {
+      setError(created.error.message);
+      return;
+    }
+
+    change(false);
+    onCreated({ ...created.data, title: trimmed, updatedAt: new Date().toISOString() });
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={change}
+      title="Nouveau roman"
+      description="Votre roman reste sur cet ordinateur. Aucun compte n’est nécessaire."
+      closeLabel="Annuler"
+      trigger={<Button>Nouveau roman</Button>}
+    >
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <TextField
+          label="Titre du roman"
+          value={title}
+          maxLength={200}
+          autoComplete="off"
+          onChange={(event) => setTitle(event.target.value)}
+          {...(error === undefined ? {} : { error })}
+        />
+        <Button type="submit" disabled={busy}>
+          Créer le roman
+        </Button>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * Accueil et bibliothèque (L05.03 ; REQ-FUN-001.01, 001.02, 019.01) :
+ * fiches des romans, recherche par titre, création sans compte.
+ */
+function LibraryPage({
+  version,
+  onOpen,
+}: {
+  readonly version: string;
+  readonly onOpen: (novel: Novel) => void;
+}) {
+  const [novels, setNovels] = useState<z.infer<typeof librarySchema> | null>(null);
+  const [query, setQuery] = useState('');
+
+  const load = useCallback(() => {
+    setNovels(null);
+    void window.romanStudio.invoke('manuscripts:library', request({})).then((response) => {
+      setNovels(librarySchema.parse(response));
+    });
+  }, []);
+
+  useEffect(load, [load]);
+
+  const shown = novels?.ok === true ? filterNovels(novels.data.novels, query) : [];
+
   return (
     <>
       <div className="page__header">
-        <h1>Accueil</h1>
-        <Dialog
-          title="À propos de Roman Studio"
-          description="Atelier d’écriture local : vos romans restent sur cet ordinateur."
-          trigger={<Button variant="quiet">À propos</Button>}
-        >
-          <dl>
-            <dt>Version</dt>
-            <dd>{version}</dd>
-            <dt>Réseau</dt>
-            <dd>hors ligne (aucune connexion externe)</dd>
-          </dl>
-        </Dialog>
+        <h1>Bibliothèque</h1>
+        <div className="page__actions">
+          <NewNovelDialog onCreated={() => load()} />
+          <Dialog
+            title="À propos de Roman Studio"
+            description="Atelier d’écriture local : vos romans restent sur cet ordinateur."
+            trigger={<Button variant="quiet">À propos</Button>}
+          >
+            <dl>
+              <dt>Version</dt>
+              <dd>{version}</dd>
+              <dt>Réseau</dt>
+              <dd>hors ligne (aucune connexion externe)</dd>
+            </dl>
+          </Dialog>
+        </div>
       </div>
-      <p>Socle de l’application — version {version}</p>
-      <FileInspection />
+
+      {novels === null ? (
+        <StatusMessage status={{ state: 'loading', message: 'Chargement de la bibliothèque…' }} />
+      ) : !novels.ok ? (
+        <StatusMessage status={{ state: 'error', message: novels.error.message, onRetry: load }} />
+      ) : novels.data.novels.length === 0 ? (
+        <p className="library__empty">
+          Aucun roman pour l’instant. Créez le premier avec « Nouveau roman ».
+        </p>
+      ) : (
+        <>
+          <div className="library__search">
+            <TextField
+              label="Rechercher un titre"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <p className="library__count" aria-live="polite" data-testid="library-count">
+            {shown.length} roman{shown.length > 1 ? 's' : ''}
+          </p>
+          <ul className="library" aria-label="Romans">
+            {shown.map((novel) => (
+              <li key={novel.manuscriptId} className="library__card" data-testid="novel-card">
+                <h2 className="library__title">{novel.title}</h2>
+                <p className="library__date">Modifié le {formatDate(novel.updatedAt)}</p>
+                <Button
+                  variant="secondary"
+                  onClick={() => onOpen(novel)}
+                  aria-label={`Ouvrir ${novel.title}`}
+                >
+                  Ouvrir
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }
 
-function WritingPage() {
+function WritingPage({ novel }: { readonly novel: Novel | null }) {
   return (
     <>
       <h1>Écriture</h1>
+      {novel === null ? (
+        <p>Aucun roman ouvert : choisissez-en un dans la bibliothèque.</p>
+      ) : (
+        <p>
+          Roman ouvert : <strong data-testid="writing-title">{novel.title}</strong>
+        </p>
+      )}
       <p>L’éditeur arrive au lot L06.</p>
     </>
   );
@@ -164,6 +323,7 @@ function SettingsPage() {
           />
         )}
       </section>
+      <FileInspection />
     </>
   );
 }
@@ -202,6 +362,8 @@ export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [modules, setModules] = useState<readonly string[]>([]);
   const [page, setPage] = useState<Page>('accueil');
+  // Roman ouvert : conservé d'un atelier à l'autre (REQ-FUN-019.02).
+  const [novel, setNovel] = useState<Novel | null>(null);
 
   const load = useCallback(() => {
     setStatus(null);
@@ -239,11 +401,17 @@ export function App() {
   const workshops = workshopEntries(modules);
   const content =
     page === 'ecriture' ? (
-      <WritingPage />
+      <WritingPage novel={novel} />
     ) : page === 'reglages' ? (
       <SettingsPage />
     ) : (
-      <HomePage version={status.data.version} />
+      <LibraryPage
+        version={status.data.version}
+        onOpen={(opened) => {
+          setNovel(opened);
+          setPage('ecriture');
+        }}
+      />
     );
 
   return (
@@ -259,7 +427,7 @@ export function App() {
         <ul className="shell__menu">
           <li>
             <NavigationItem
-              label="Accueil"
+              label="Bibliothèque"
               active={page === 'accueil'}
               onSelect={() => setPage('accueil')}
             />
@@ -280,6 +448,9 @@ export function App() {
         {content}
       </main>
       <footer className="shell__status">
+        <span>
+          Roman ouvert : <span data-testid="current-novel">{novel?.title ?? 'aucun'}</span>
+        </span>
         <span>
           Réseau :{' '}
           <span data-testid="offline">{status.data.offline ? 'hors ligne' : 'en ligne'}</span>

@@ -235,3 +235,37 @@ describe('Commandes du manuscrit (domaine avec stockage en mémoire)', () => {
     });
   });
 });
+
+describe('Bibliothèque et nouveau roman (L05.03 ; REQ-FUN-001.01, 001.02)', () => {
+  it('nouveau roman : projet et manuscrit créés ensemble, listés dans la bibliothèque', async () => {
+    const { invoke, data } = setup();
+
+    const created = await data<{ projectId: string; manuscriptId: string }>(
+      invoke('manuscripts:createNovel', { title: '  Le Phare fictif  ' }),
+    );
+    const { novels } = await data<{
+      novels: { projectId: string; manuscriptId: string; title: string }[];
+    }>(invoke('manuscripts:library', {}));
+
+    expect(novels).toEqual([expect.objectContaining({ ...created, title: 'Le Phare fictif' })]);
+    // Le manuscrit est utilisable aussitôt.
+    expect(
+      await data<{ revision: { sequence: number } }>(
+        invoke('manuscripts:read', { manuscriptId: created.manuscriptId }),
+      ),
+    ).toMatchObject({ revision: { sequence: 1 } });
+  });
+
+  it('titre vide ou trop long : refusé, rien de créé', async () => {
+    const { invoke, data } = setup();
+
+    for (const title of ['   ', 'x'.repeat(201)]) {
+      expect(await invoke('manuscripts:createNovel', { title })).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID' },
+      });
+    }
+
+    expect(await data(invoke('manuscripts:library', {}))).toEqual({ novels: [] });
+  });
+});

@@ -3,6 +3,7 @@ import { blockPlainText } from '@roman-studio/shared';
 
 import type { ImportAnnex } from '../../src/annex.ts';
 import type {
+  LibraryEntry,
   CommitRequest,
   CommitResult,
   ManuscriptSnapshot,
@@ -70,6 +71,19 @@ export class MemoryManuscriptStore implements ManuscriptStore {
   createProject(input: { id: string; title: string }): Promise<void> {
     this.projects.set(input.id, input.title);
     return Promise.resolve();
+  }
+
+  library(): Promise<readonly LibraryEntry[]> {
+    return Promise.resolve(
+      [...this.manuscripts.entries()]
+        .map(([manuscriptId, manuscript]) => ({
+          projectId: manuscript.projectId,
+          manuscriptId,
+          title: this.projects.get(manuscript.projectId) ?? manuscript.title,
+          updatedAt: manuscript.revisions.at(-1)?.info.createdAt ?? '',
+        }))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.title.localeCompare(b.title)),
+    );
   }
 
   createManuscript(input: {

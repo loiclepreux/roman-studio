@@ -14,6 +14,7 @@ import {
   type CommitRequest,
   type CommitResult,
   type ImportAnnex,
+  type LibraryEntry,
   type ManuscriptSnapshot,
   type ManuscriptState,
   type ManuscriptStore,
@@ -127,6 +128,23 @@ export class SqliteManuscriptStore implements ManuscriptStore {
       const storage = translateStorageError(error);
       throw storage === error ? constraintError(error) : storage;
     }
+  }
+
+  library(): Promise<readonly LibraryEntry[]> {
+    return Promise.resolve(
+      this.#all(
+        `SELECT p.id AS project_id, m.id AS manuscript_id, p.title AS title, m.updated_at AS updated_at
+         FROM manuscripts AS m
+         JOIN projects AS p ON p.id = m.project_id
+         WHERE p.deleted_at IS NULL
+         ORDER BY m.updated_at DESC, p.title COLLATE NOCASE, m.id`,
+      ).map((row) => ({
+        projectId: String(row['project_id']),
+        manuscriptId: String(row['manuscript_id']),
+        title: String(row['title']),
+        updatedAt: String(row['updated_at']),
+      })),
+    );
   }
 
   createProject(input: { id: string; title: string; now: string }): Promise<void> {

@@ -55,6 +55,34 @@ export function manuscriptsModule(
         },
       }),
       defineCommand({
+        // Nouveau roman (L05.03 ; REQ-FUN-001.02) : projet et manuscrit créés
+        // ensemble, dans la même transaction ; sans compte ni réseau.
+        name: 'manuscripts:createNovel',
+        mutates: true,
+        payload: z.strictObject({ title: nameSchema }),
+        async handle({ title }) {
+          const projectId = newId();
+          const manuscriptId = newId();
+          const at = now();
+          await store.createProject({ id: projectId, title: title.trim(), now: at });
+          await store.createManuscript({
+            id: manuscriptId,
+            projectId,
+            title: title.trim(),
+            now: at,
+          });
+          return { projectId, manuscriptId };
+        },
+      }),
+      defineCommand({
+        name: 'manuscripts:library',
+        mutates: false,
+        payload: z.strictObject({}),
+        async handle() {
+          return { novels: await store.library() };
+        },
+      }),
+      defineCommand({
         name: 'manuscripts:createManuscript',
         mutates: true,
         payload: z.strictObject({ projectId: uuidSchema, title: nameSchema }),

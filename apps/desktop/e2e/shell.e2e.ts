@@ -47,8 +47,8 @@ const setZoom = (factor: number) =>
 
 describe('Navigation des ateliers (L05.02 ; CA-001.03)', () => {
   it('ateliers présents : ouverts ; ateliers sans module : signalés, ne s’ouvrent pas', async () => {
-    expect(await heading()).toBe('Accueil');
-    expect(await nav('Accueil').getAttribute('aria-current')).toBe('page');
+    expect(await heading()).toBe('Bibliothèque');
+    expect(await nav('Bibliothèque').getAttribute('aria-current')).toBe('page');
 
     for (const label of [
       'Correction',
@@ -63,12 +63,12 @@ describe('Navigation des ateliers (L05.02 ; CA-001.03)', () => {
 
     // Clic forcé sur une entrée indisponible : rien ne s'ouvre.
     await nav('Correction').click({ force: true });
-    expect(await heading()).toBe('Accueil');
+    expect(await heading()).toBe('Bibliothèque');
 
     await nav('Écriture').click();
     expect(await heading()).toBe('Écriture');
     expect(await nav('Écriture').getAttribute('aria-current')).toBe('page');
-    expect(await nav('Accueil').getAttribute('aria-current')).toBeNull();
+    expect(await nav('Bibliothèque').getAttribute('aria-current')).toBeNull();
 
     await nav('Réglages').click();
     expect(await heading()).toBe('Réglages');
@@ -81,13 +81,13 @@ describe('Navigation des ateliers (L05.02 ; CA-001.03)', () => {
     );
   });
 
-  it('axe-core : aucune violation sur Accueil, Écriture et Réglages', async () => {
-    for (const label of ['Accueil', 'Écriture', 'Réglages']) {
+  it('axe-core : aucune violation sur Bibliothèque, Écriture et Réglages', async () => {
+    for (const label of ['Bibliothèque', 'Écriture', 'Réglages']) {
       await nav(label).click();
       expect(await accessibilityViolations(), label).toEqual([]);
     }
 
-    await nav('Accueil').click();
+    await nav('Bibliothèque').click();
   });
 
   it('logo provisoire affiché, avec son nom', async () => {
@@ -130,12 +130,12 @@ describe('Clavier (L05.02 ; CA-024.03)', () => {
 
     for (const label of [
       'Aller au contenu',
-      'Accueil',
+      'Bibliothèque',
       'Écriture',
       'Correction',
       'Réglages',
       'À propos',
-      'Analyser un fichier texte…',
+      'Nouveau roman',
     ]) {
       expect(
         visited.some((text) => text.startsWith(label)),
@@ -178,13 +178,7 @@ describe('Zoom (L05.02 ; CA-024.01)', () => {
     expect(Math.abs(layout.navWidth - layout.viewport)).toBeLessThanOrEqual(1);
     expect(layout.overflow).toBeLessThanOrEqual(0);
 
-    for (const label of [
-      'Accueil',
-      'Écriture',
-      'Réglages',
-      'À propos',
-      'Analyser un fichier texte…',
-    ]) {
+    for (const label of ['Bibliothèque', 'Écriture', 'Réglages', 'À propos', 'Nouveau roman']) {
       const button = page.locator('button', { hasText: label }).first();
       await button.scrollIntoViewIfNeeded();
       expect(await button.isVisible(), label).toBe(true);
@@ -197,6 +191,6 @@ describe('Zoom (L05.02 ; CA-024.01)', () => {
     expect(await accessibilityViolations()).toEqual([]);
 
     await setZoom(1);
-    await nav('Accueil').click();
+    await nav('Bibliothèque').click();
   });
 });

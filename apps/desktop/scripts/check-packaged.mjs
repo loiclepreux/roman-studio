@@ -70,6 +70,8 @@ try {
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [chosen] });
   }, file);
+  // Analyse de démonstration : section Diagnostic des Réglages (L05.03).
+  await page.click('nav button:has-text("Réglages")');
   await page.click('text=Analyser un fichier texte…');
   await page.waitForSelector('[data-testid=inspection]:not(:has-text("Aucun"))');
   const message = await page.textContent('[data-testid=inspection]');
