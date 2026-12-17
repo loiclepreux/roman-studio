@@ -1,28 +1,24 @@
 import type { JSONContent } from '@tiptap/core';
 
-import {
-  blockNodeSchema,
-  canonicalJson,
-  usesVersion2,
-  type BlockNode,
-  type BlockNodeV1,
-  type InlineNode,
-} from '@roman-studio/shared';
+import { canonicalJson, type BlockNode } from '@roman-studio/shared';
 
 /**
  * Conversion entre les blocs RS-DOC d'une scène et le document de
- * l'éditeur (L06.02 ; REQ-FUN-027.01, 027.02, 029.01).
+ * l'éditeur (L06.02, L06.05 ; REQ-FUN-027.01, 027.02, 029.01, 029.02).
  *
  * Règles :
  * - chaque bloc de premier niveau porte son identifiant (`blockId`) ;
- * - ce que l'éditeur ne sait pas encore modifier (tableau, image, note,
- *   séparateurs) est conservé tel quel dans un bloc protégé, jamais perdu ;
+ * - tableaux, images et notes se modifient (L06.05) ; les changements de
+ *   scène et sauts de page restent des blocs protégés, jamais perdus ;
  * - les attributs de paragraphe venus d'une importation (alignement,
- *   retrait, « garder avec le suivant ») sont gardés à l'identique ;
+ *   retrait, « garder avec le suivant ») et la mise en forme des notes
+ *   sont gardés à l'identique ;
  * - le texte brut n'est jamais stocké : il se calcule à partir des blocs.
  */
 
 export const PRESERVED_NODE = 'rsPreserved';
+export const IMAGE_NODE = 'rsImage';
+export const NOTE_NODE = 'rsNote';
 
 /** Marques que l'éditeur sait afficher et conserver. */
 const MARKS = new Set([
@@ -40,31 +36,23 @@ export interface SceneBlock {
   readonly node: BlockNode;
 }
 
-type Inline = Extract<InlineNode, { type: 'text' } | { type: 'hardBreak' }>;
-type Mark = NonNullable<Extract<InlineNode, { type: 'text' }>['marks']>[number];
+/** Nœud RS-DOC lu sans présupposer sa forme exacte (validée par le domaine). */
+interface RsNode {
+  readonly type: string;
+  readonly attrs?: Record<string, unknown>;
+  readonly content?: readonly RsNode[];
+  readonly text?: string;
+  readonly marks?: readonly { type: string; attrs?: Record<string, unknown> }[];
+}
 
-/** Libellé affiché pour un bloc protégé (lecture seule jusqu'à L06.05). */
+export type NoteKind = 'footnote' | 'endnote';
+
+/** Libellé affiché pour un bloc protégé. */
 export function preservedLabel(node: BlockNode): string {
-  switch (node.type) {
-    case 'sceneBreak':
-      return 'Changement de scène';
-    case 'pageBreak':
-      return 'Saut de page';
-    case 'table':
-      return 'Tableau (modifiable dans une prochaine version)';
-    case 'image':
-      return 'Image (modifiable dans une prochaine version)';
-    default:
-      return 'Contenu avec note (modifiable dans une prochaine version)';
-  }
+  return node.type === 'pageBreak' ? 'Saut de page' : 'Changement de scène';
 }
 
-/** Vrai si l'éditeur modifie ce bloc ; sinon il est protégé. */
-function editable(node: BlockNode): boolean {
-  return !usesVersion2(node) && node.type !== 'sceneBreak' && node.type !== 'pageBreak';
-}
-
-function attrsOf(node: { attrs?: object | undefined }): string | null {
+function attrsOf(node: RsNode): string | null {
   const { attrs } = node;
 
   if (attrs === undefined) {
@@ -75,27 +63,61 @@ function attrsOf(node: { attrs?: object | undefined }): string | null {
   return Object.keys(kept).length === 0 ? null : canonicalJson(kept);
 }
 
-function inlineToEditor(inline: Inline): JSONContent {
-  if (inline.type === 'hardBreak') {
-    return { type: 'hardBreak' };
-  }
+/** Texte d'une note, sans mise en forme (aperçu et lecteurs d'écran). */
+export function noteText(paragraphs: readonly RsNode[]): string {
+  return paragraphs
+    .map((paragraph) =>
+      (paragraph.content ?? [])
+        .map((inline) => (inline.type === 'text' ? (inline.text ?? '') : '\n'))
+        .join(''),
+    )
+    .join('\n');
+}
 
-  return inline.marks === undefined
-    ? { type: 'text', text: inline.text }
-    : {
-        type: 'text',
-        text: inline.text,
-        marks: inline.marks.map((mark) =>
-          'attrs' in mark && mark.attrs !== undefined
-            ? { type: mark.type, attrs: { ...mark.attrs } }
-            : { type: mark.type },
-        ),
+/** Paragraphes d'une note saisie en texte simple (une ligne = un paragraphe). */
+export function noteParagraphs(text: string): RsNode[] {
+  const lines = text.split(/\r?\n/u).map((line) => line.trim());
+  const kept = lines.filter((line) => line !== '');
+  return (kept.length === 0 ? [''] : kept).map((line) =>
+    line === ''
+      ? { type: 'paragraph' }
+      : { type: 'paragraph', content: [{ type: 'text', text: line }] },
+  );
+}
+
+function inlineToEditor(inline: RsNode): JSONContent {
+  switch (inline.type) {
+    case 'hardBreak':
+      return { type: 'hardBreak' };
+    case 'note': {
+      const paragraphs = inline.content ?? [];
+      return {
+        type: NOTE_NODE,
+        attrs: {
+          kind: inline.attrs?.['kind'] === 'endnote' ? 'endnote' : 'footnote',
+          source: canonicalJson(paragraphs),
+          preview: noteText(paragraphs),
+        },
       };
+    }
+    default:
+      return inline.marks === undefined
+        ? { type: 'text', text: inline.text ?? '' }
+        : {
+            type: 'text',
+            text: inline.text ?? '',
+            marks: inline.marks.map((mark) =>
+              mark.attrs === undefined
+                ? { type: mark.type }
+                : { type: mark.type, attrs: { ...mark.attrs } },
+            ),
+          };
+  }
 }
 
 function textBlockToEditor(
   type: 'paragraph' | 'heading',
-  node: { attrs?: object | undefined; content?: readonly Inline[] | undefined },
+  node: RsNode,
   extra: Record<string, unknown>,
 ): JSONContent {
   const content = (node.content ?? []).map(inlineToEditor);
@@ -106,44 +128,81 @@ function textBlockToEditor(
   };
 }
 
-function nodeToEditor(id: string, node: BlockNode): JSONContent {
-  if (!editable(node)) {
-    return {
-      type: PRESERVED_NODE,
-      attrs: { blockId: id, source: canonicalJson(node), label: preservedLabel(node) },
-    };
-  }
+function cellToEditor(cell: RsNode, header: boolean): JSONContent {
+  const colspan = Number(cell.attrs?.['colspan'] ?? 1);
+  const rowspan = Number(cell.attrs?.['rowspan'] ?? 1);
+  const paragraphs = cell.content ?? [];
+  return {
+    type: header ? 'tableHeader' : 'tableCell',
+    attrs: { colspan, rowspan, colwidth: null },
+    content:
+      paragraphs.length === 0
+        ? [{ type: 'paragraph', attrs: { rsAttrs: null } }]
+        : paragraphs.map((paragraph) => textBlockToEditor('paragraph', paragraph, {})),
+  };
+}
 
-  // Les blocs modifiables sont de la version 1 : schéma d'origine.
-  const v1 = blockNodeSchema.parse(node);
+function nodeToEditor(id: string, block: BlockNode): JSONContent {
+  const node = block as RsNode;
 
-  switch (v1.type) {
+  switch (node.type) {
     case 'paragraph':
-      return textBlockToEditor('paragraph', v1, { blockId: id });
+      return textBlockToEditor('paragraph', node, { blockId: id });
     case 'heading':
-      return textBlockToEditor('heading', v1, { blockId: id, level: v1.attrs.level });
+      return textBlockToEditor('heading', node, { blockId: id, level: node.attrs?.['level'] });
     case 'blockquote':
       return {
         type: 'blockquote',
         attrs: { blockId: id },
-        content: v1.content.map((paragraph) => textBlockToEditor('paragraph', paragraph, {})),
+        content: (node.content ?? []).map((paragraph) =>
+          textBlockToEditor('paragraph', paragraph, {}),
+        ),
       };
     case 'bulletList':
     case 'orderedList':
       return {
-        type: v1.type,
+        type: node.type,
         attrs: {
           blockId: id,
-          ...(v1.type === 'orderedList' && v1.attrs !== undefined ? { start: v1.attrs.start } : {}),
+          ...(node.type === 'orderedList' && node.attrs !== undefined
+            ? { start: node.attrs['start'] }
+            : {}),
         },
-        content: v1.content.map((item) => ({
+        content: (node.content ?? []).map((item) => ({
           type: 'listItem',
-          content: item.content.map((paragraph) => textBlockToEditor('paragraph', paragraph, {})),
+          content: (item.content ?? []).map((paragraph) =>
+            textBlockToEditor('paragraph', paragraph, {}),
+          ),
         })),
       };
+    case 'table': {
+      const header = node.attrs?.['headerRow'] === true;
+      return {
+        type: 'table',
+        attrs: { blockId: id },
+        content: (node.content ?? []).map((row, position) => ({
+          type: 'tableRow',
+          content: (row.content ?? []).map((cell) => cellToEditor(cell, header && position === 0)),
+        })),
+      };
+    }
+    case 'image':
+      return {
+        type: IMAGE_NODE,
+        attrs: {
+          blockId: id,
+          asset: node.attrs?.['asset'],
+          alt: node.attrs?.['alt'] ?? '',
+          caption: node.attrs?.['caption'] ?? null,
+          width: node.attrs?.['width'] ?? null,
+        },
+      };
     default:
-      // Séparateurs : traités comme blocs protégés plus haut.
-      throw new Error(`Bloc inattendu : ${v1.type}`);
+      // Changement de scène, saut de page : protégés.
+      return {
+        type: PRESERVED_NODE,
+        attrs: { blockId: id, source: canonicalJson(block), label: preservedLabel(block) },
+      };
   }
 }
 
@@ -158,7 +217,9 @@ export function blocksToDoc(blocks: readonly SceneBlock[]): JSONContent {
 
 // --- Éditeur → RS-DOC --------------------------------------------------------
 
-function markFromEditor(mark: { type: string; attrs?: Record<string, unknown> }): Mark | null {
+type RsMark = NonNullable<RsNode['marks']>[number];
+
+function markFromEditor(mark: { type: string; attrs?: Record<string, unknown> }): RsMark | null {
   if (!MARKS.has(mark.type)) {
     return null;
   }
@@ -170,19 +231,39 @@ function markFromEditor(mark: { type: string; attrs?: Record<string, unknown> })
       : { type: 'highlight' };
   }
 
-  return { type: mark.type } as Mark;
+  return { type: mark.type };
 }
 
-function inlinesFromEditor(content: readonly JSONContent[] | undefined): Inline[] {
-  const result: Inline[] = [];
+/**
+ * Contenu d'un paragraphe. `notes` : vrai là où RS-DOC admet une note
+ * (paragraphe de premier niveau ou de tableau). Ailleurs (citation,
+ * liste, titre), le texte de la note est gardé, entre parenthèses.
+ */
+function inlinesFromEditor(content: readonly JSONContent[] | undefined, notes: boolean): RsNode[] {
+  const result: RsNode[] = [];
 
   for (const inline of content ?? []) {
     if (inline.type === 'hardBreak') {
       result.push({ type: 'hardBreak' });
+    } else if (inline.type === NOTE_NODE) {
+      const paragraphs = JSON.parse(String(inline.attrs?.['source'] ?? '[]')) as RsNode[];
+
+      if (notes) {
+        result.push({
+          type: 'note',
+          attrs: { kind: inline.attrs?.['kind'] === 'endnote' ? 'endnote' : 'footnote' },
+          content: paragraphs,
+        });
+      } else {
+        result.push({
+          type: 'text',
+          text: ` (Note : ${noteText(paragraphs).replaceAll('\n', ' ')})`,
+        });
+      }
     } else if (inline.type === 'text' && typeof inline.text === 'string' && inline.text !== '') {
       const marks = (inline.marks ?? [])
         .map((mark) => markFromEditor(mark))
-        .filter((mark): mark is Mark => mark !== null);
+        .filter((mark) => mark !== null);
       result.push(
         marks.length === 0
           ? { type: 'text', text: inline.text }
@@ -199,54 +280,93 @@ function restoredAttrs(node: JSONContent): Record<string, unknown> {
   return typeof raw === 'string' && raw !== '' ? (JSON.parse(raw) as Record<string, unknown>) : {};
 }
 
-type Paragraph = Extract<BlockNodeV1, { type: 'paragraph' }>;
-
-function paragraphFromEditor(node: JSONContent): Paragraph {
+function paragraphFromEditor(node: JSONContent, notes: boolean): RsNode {
   const attrs = restoredAttrs(node);
-  const content = inlinesFromEditor(node.content);
+  const content = inlinesFromEditor(node.content, notes);
   return {
     type: 'paragraph',
     ...(Object.keys(attrs).length === 0 ? {} : { attrs }),
     ...(content.length === 0 ? {} : { content }),
-  } as Paragraph;
+  };
 }
 
 /**
- * Paragraphes contenus dans une citation ou un élément de liste : un titre
- * devient un paragraphe et une liste imbriquée est aplatie. Le texte et
- * ses marques sont toujours gardés.
+ * Paragraphes contenus dans une citation, un élément de liste ou une case
+ * de tableau : un titre devient un paragraphe et une liste imbriquée est
+ * aplatie. Le texte et ses marques sont toujours gardés.
  */
-function paragraphsIn(nodes: readonly JSONContent[] | undefined): Paragraph[] {
-  const result: Paragraph[] = [];
+function paragraphsIn(nodes: readonly JSONContent[] | undefined, notes: boolean): RsNode[] {
+  const result: RsNode[] = [];
 
   for (const node of nodes ?? []) {
     if (node.type === 'paragraph' || node.type === 'heading') {
-      result.push(paragraphFromEditor(node));
+      result.push(paragraphFromEditor(node, notes));
     } else {
-      result.push(...paragraphsIn(node.content));
+      result.push(...paragraphsIn(node.content, notes));
     }
   }
 
   return result.length === 0 ? [{ type: 'paragraph' }] : result;
 }
 
-function listItemsIn(nodes: readonly JSONContent[] | undefined) {
+function listItemsIn(nodes: readonly JSONContent[] | undefined): RsNode[] {
   return (nodes ?? []).map((item) => ({
-    type: 'listItem' as const,
-    content: paragraphsIn(item.content),
+    type: 'listItem',
+    content: paragraphsIn(item.content, false),
   }));
+}
+
+function tableFromEditor(node: JSONContent): RsNode {
+  const rows = node.content ?? [];
+  const first = rows[0]?.content ?? [];
+  const headerRow = first.length > 0 && first.every((cell) => cell.type === 'tableHeader');
+  return {
+    type: 'table',
+    ...(headerRow ? { attrs: { headerRow: true } } : {}),
+    content: rows.map((row) => ({
+      type: 'tableRow',
+      content: (row.content ?? []).map((cell) => {
+        const colspan = Number(cell.attrs?.['colspan'] ?? 1);
+        const rowspan = Number(cell.attrs?.['rowspan'] ?? 1);
+        const attrs = {
+          ...(colspan > 1 ? { colspan } : {}),
+          ...(rowspan > 1 ? { rowspan } : {}),
+        };
+        return {
+          type: 'tableCell',
+          ...(Object.keys(attrs).length === 0 ? {} : { attrs }),
+          content: paragraphsIn(cell.content, true),
+        };
+      }),
+    })),
+  };
 }
 
 function nodeFromEditor(node: JSONContent): BlockNode {
   switch (node.type) {
     case PRESERVED_NODE:
       return JSON.parse(String(node.attrs?.['source'])) as BlockNode;
+    case IMAGE_NODE: {
+      const caption: unknown = node.attrs?.['caption'];
+      const width: unknown = node.attrs?.['width'];
+      return {
+        type: 'image',
+        attrs: {
+          asset: String(node.attrs?.['asset']),
+          alt: String(node.attrs?.['alt'] ?? ''),
+          ...(typeof caption === 'string' && caption !== '' ? { caption } : {}),
+          ...(typeof width === 'number' ? { width } : {}),
+        },
+      };
+    }
+    case 'table':
+      return tableFromEditor(node) as unknown as BlockNode;
     case 'heading': {
-      const paragraph = paragraphFromEditor(node);
+      const paragraph = paragraphFromEditor(node, false);
 
       // Un titre vide n'est pas admis par RS-DOC : il reste un paragraphe vide.
       if (paragraph.content === undefined) {
-        return paragraph;
+        return paragraph as unknown as BlockNode;
       }
 
       const level = Number(node.attrs?.['level'] ?? 1);
@@ -254,22 +374,25 @@ function nodeFromEditor(node: JSONContent): BlockNode {
         type: 'heading',
         attrs: { ...restoredAttrs(node), level },
         content: paragraph.content,
-      } as BlockNode;
+      } as unknown as BlockNode;
     }
     case 'blockquote':
-      return { type: 'blockquote', content: paragraphsIn(node.content) };
+      return {
+        type: 'blockquote',
+        content: paragraphsIn(node.content, false),
+      } as unknown as BlockNode;
     case 'bulletList':
-      return { type: 'bulletList', content: listItemsIn(node.content) };
+      return { type: 'bulletList', content: listItemsIn(node.content) } as unknown as BlockNode;
     case 'orderedList': {
       const start = Number(node.attrs?.['start'] ?? 1);
       return {
         type: 'orderedList',
         ...(start === 1 ? {} : { attrs: { start } }),
         content: listItemsIn(node.content),
-      };
+      } as unknown as BlockNode;
     }
     default:
-      return paragraphFromEditor(node);
+      return paragraphFromEditor(node, true) as unknown as BlockNode;
   }
 }
 

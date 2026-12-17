@@ -4,6 +4,7 @@ import {
   diffBlocks,
   SceneEditor,
   type BlockChange,
+  type MediaServices,
   type SceneBlock,
   type SceneEditorHandle,
 } from '@roman-studio/editor';
@@ -53,6 +54,76 @@ const snapshotSchema = responseSchema(
     })
     .loose(),
 );
+
+const importedSchema = responseSchema(z.object({ sha256: z.string() }).loose());
+const chosenSchema = responseSchema(z.object({ token: z.string() }).loose());
+const imageSchema = responseSchema(
+  z.object({ dataUrl: z.string().startsWith('data:image/') }).loose(),
+);
+
+/**
+ * Images d'un roman (L06.05) : choix par la fenêtre du système (jeton,
+ * jamais de chemin), copie, rattachement au roman, puis affichage par
+ * assets:read. Une image déjà lue n'est pas relue.
+ */
+function mediaServices(manuscriptId: string): MediaServices {
+  const cache = new Map<string, Promise<string>>();
+
+  return {
+    async pickImage() {
+      const chosen = chosenSchema.parse(
+        await window.romanStudio.invoke('assets:choose', request({})),
+      );
+
+      if (!chosen.ok) {
+        return chosen.error.code === 'CANCELLED' ? null : { error: chosen.error.message };
+      }
+
+      const imported = await saves.track(async () =>
+        importedSchema.parse(
+          await window.romanStudio.invoke('assets:import', mutation({ token: chosen.data.token })),
+        ),
+      );
+
+      if (!imported.ok) {
+        return { error: imported.error.message };
+      }
+
+      const linked = await saves.track(async () =>
+        responseSchema(z.unknown()).parse(
+          await window.romanStudio.invoke(
+            'assets:link',
+            mutation({ manuscriptId, sha256: imported.data.sha256 }),
+          ),
+        ),
+      );
+
+      return linked.ok ? { asset: imported.data.sha256 } : { error: linked.error.message };
+    },
+    imageSource(asset) {
+      const known = cache.get(asset);
+
+      if (known !== undefined) {
+        return known;
+      }
+
+      const loading = window.romanStudio
+        .invoke('assets:read', request({ manuscriptId, sha256: asset }))
+        .then((response) => {
+          const parsed = imageSchema.parse(response);
+
+          if (!parsed.ok) {
+            cache.delete(asset);
+            throw new Error(parsed.error.message);
+          }
+
+          return parsed.data.dataUrl;
+        });
+      cache.set(asset, loading);
+      return loading;
+    },
+  };
+}
 
 const changedSchema = responseSchema(
   z.object({ revision: z.object({ sequence: z.number() }).loose() }).loose(),
@@ -255,6 +326,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
   const [actionError, setActionError] = useState<string | undefined>(undefined);
   /** Recharge l'éditeur après une scission ou une fusion (texte déplacé). */
   const [epoch, setEpoch] = useState(0);
+  const [media] = useState(() => mediaServices(novel.manuscriptId));
 
   const sequence = useRef(0);
   const editor = useRef<SceneEditorHandle>(null);
@@ -814,6 +886,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
             <SceneEditor
               key={`${located.scene.id}:${String(epoch)}`}
               editable={!locked}
+              media={media}
               blocks={saved.current.get(located.scene.id) ?? located.scene.blocks}
               label={`Texte de la scène ${sceneTitle(located.scene)}`}
               handle={editor}

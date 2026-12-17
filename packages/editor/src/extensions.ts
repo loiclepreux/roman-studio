@@ -3,7 +3,8 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 
-import { PRESERVED_NODE } from './convert.ts';
+import { IMAGE_NODE, PRESERVED_NODE } from './convert.ts';
+import { mediaExtensions, type ImageSource } from './media.ts';
 
 /**
  * Extensions de l'éditeur de scène (L06.02). L'éditeur ne produit que ce
@@ -18,10 +19,12 @@ export const BLOCK_TYPES = [
   'blockquote',
   'bulletList',
   'orderedList',
+  'table',
+  IMAGE_NODE,
   PRESERVED_NODE,
 ] as const;
 
-const WRAPPER_TYPES = new Set(['blockquote', 'bulletList', 'orderedList']);
+const WRAPPER_TYPES = new Set(['blockquote', 'bulletList', 'orderedList', 'table']);
 
 export type IdGenerator = () => string;
 
@@ -314,7 +317,10 @@ const Shortcuts = Extension.create({
   },
 });
 
-export function createEditorExtensions(generateId?: IdGenerator): AnyExtension[] {
+export function createEditorExtensions(
+  generateId?: IdGenerator,
+  imageSource?: ImageSource,
+): AnyExtension[] {
   return [
     StarterKit.configure({
       code: false,
@@ -328,6 +334,7 @@ export function createEditorExtensions(generateId?: IdGenerator): AnyExtension[]
     simpleMark('subscript', 'sub'),
     Highlight,
     Preserved,
+    ...mediaExtensions(imageSource),
     RsAttributes,
     generateId === undefined ? BlockId : BlockId.configure({ generateId }),
     Shortcuts,

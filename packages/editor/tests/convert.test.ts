@@ -84,45 +84,15 @@ describe('Aller-retour sans perte (CA-029.01)', () => {
     expect(diffBlocks('s', blocks, back)).toEqual([]);
   });
 
-  it('tableau, image, note et séparateurs : protégés, jamais modifiés ni perdus', () => {
-    const preserved: BlockNode[] = [
-      { type: 'sceneBreak' },
-      { type: 'pageBreak' },
-      {
-        type: 'table',
-        content: [
-          {
-            type: 'tableRow',
-            content: [
-              {
-                type: 'tableCell',
-                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'case' }] }],
-              },
-            ],
-          },
-        ],
-      } as unknown as BlockNode,
-      {
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Avec note' },
-          {
-            type: 'note',
-            attrs: { kind: 'footnote' },
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Note fictive.' }] }],
-          },
-        ],
-      } as unknown as BlockNode,
-    ];
+  it('changement de scène et saut de page : protégés, jamais modifiés ni perdus', () => {
+    const preserved: BlockNode[] = [{ type: 'sceneBreak' }, { type: 'pageBreak' }];
     const blocks = preserved.map((node) => createRsBlock(ids(), node));
     const doc = blocksToDoc(blocks);
 
-    expect(doc.content?.map((node) => node.type)).toEqual(Array(4).fill(PRESERVED_NODE));
+    expect(doc.content?.map((node) => node.type)).toEqual([PRESERVED_NODE, PRESERVED_NODE]);
     expect(doc.content?.map((node) => node.attrs?.['label'])).toEqual([
       'Changement de scène',
       'Saut de page',
-      'Tableau (modifiable dans une prochaine version)',
-      'Contenu avec note (modifiable dans une prochaine version)',
     ]);
     expect(diffBlocks('s', blocks, docToBlocks(doc, ids))).toEqual([]);
   });

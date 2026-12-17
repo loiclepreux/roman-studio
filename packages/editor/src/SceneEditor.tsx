@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 
 import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
@@ -7,6 +15,8 @@ import { Button } from '@roman-studio/ui';
 
 import { blocksToDoc, docToBlocks, type SceneBlock } from './convert.ts';
 import { createEditorExtensions, handleHeadingShortcut, moveCurrentBlock } from './extensions.ts';
+import { canInsertNote } from './media.ts';
+import { editDialogFor, MediaTools, type MediaDialog, type MediaServices } from './MediaTools.tsx';
 
 /** Accès de l'écran Écriture au contenu de l'éditeur. */
 export interface SceneEditorHandle {
@@ -28,6 +38,8 @@ export interface SceneEditorProps {
   readonly generateId?: () => string;
   /** Faux : texte en lecture seule (chapitre verrouillé, L06.04). */
   readonly editable?: boolean;
+  /** Images (L06.05) : sans ces services, l'insertion d'image n'est pas proposée. */
+  readonly media?: MediaServices;
 }
 
 /** Texte modifiable : faux, toutes les commandes de mise en forme sont grisées. */
@@ -204,13 +216,17 @@ export function SceneEditor({
   handle,
   generateId,
   editable = true,
+  media,
 }: SceneEditorProps) {
+  const [dialog, setDialog] = useState<MediaDialog | null>(null);
+  const editableRef = useRef(editable);
+  editableRef.current = editable;
   const newId = generateId ?? (() => crypto.randomUUID());
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
   const editor = useEditor({
-    extensions: createEditorExtensions(newId),
+    extensions: createEditorExtensions(newId, media?.imageSource),
     content: blocksToDoc(blocks),
     immediatelyRender: true,
     editorProps: {
@@ -230,7 +246,9 @@ export function SceneEditor({
     },
   });
 
-  // Raccourcis des titres lus sur la touche physique (AZERTY, AltGr).
+  // Raccourcis lus sur la touche physique (AZERTY, AltGr) : titres,
+  // note (Ctrl+Alt+N) ; Entrée sur une note ou une image l'ouvre ; un clic
+  // sur un appel de note aussi (L06.05).
   useEffect(() => {
     if (editor === null) {
       return undefined;
@@ -239,7 +257,54 @@ export function SceneEditor({
     editor.setOptions({
       editorProps: {
         ...editor.options.editorProps,
-        handleKeyDown: (_view, event) => handleHeadingShortcut(editor, event),
+        handleKeyDown: (_view, event) => {
+          if (!editableRef.current) {
+            return false;
+          }
+
+          if (
+            event.ctrlKey &&
+            event.altKey &&
+            !event.shiftKey &&
+            !event.getModifierState('AltGraph') &&
+            event.code === 'KeyN'
+          ) {
+            event.preventDefault();
+
+            if (canInsertNote(editor)) {
+              setDialog({
+                kind: 'note',
+                position: null,
+                note: 'footnote',
+                text: '',
+                formatted: false,
+              });
+            }
+
+            return true;
+          }
+
+          if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
+            const opened = editDialogFor(editor);
+
+            if (opened !== null) {
+              event.preventDefault();
+              setDialog(opened);
+              return true;
+            }
+          }
+
+          return handleHeadingShortcut(editor, event);
+        },
+        handleClickOn: (_view, _position, node, nodePosition) => {
+          if (editableRef.current && node.type.name === 'rsNote') {
+            editor.commands.setNodeSelection(nodePosition);
+            setDialog(editDialogFor(editor));
+            return true;
+          }
+
+          return false;
+        },
       },
     });
     return undefined;
@@ -280,6 +345,13 @@ export function SceneEditor({
   return (
     <div className="rs-editor">
       <Toolbar editor={editor} editable={editable} />
+      <MediaTools
+        editor={editor}
+        editable={editable}
+        services={media}
+        dialog={dialog}
+        setDialog={setDialog}
+      />
       <EditorContent editor={editor} />
     </div>
   );

@@ -2,7 +2,7 @@
 import { createRef } from 'react';
 
 import { Editor } from '@tiptap/core';
-import { TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,8 +10,18 @@ import { createRsBlock, type BlockNode } from '@roman-studio/shared';
 
 import {
   blocksToDoc,
+  canInsertNote,
   createEditorExtensions,
+  diffBlocks,
   docToBlocks,
+  insertImage,
+  insertNote,
+  insertTable,
+  isInTable,
+  noteAttrs,
+  selectedMedia,
+  tableCommands,
+  updateMedia,
   handleHeadingShortcut,
   moveCurrentBlock,
   SceneEditor,
@@ -286,5 +296,203 @@ describe('Lecture seule et bloc courant (L06.04)', () => {
     expect((screen.getByRole('button', { name: 'Gras' }) as HTMLButtonElement).disabled).toBe(
       false,
     );
+  });
+});
+
+describe('Tableaux, images et notes (L06.05 ; CA-029.02)', () => {
+  const ASSET = 'a'.repeat(64);
+  const MEDIA: BlockNode[] = [
+    {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'Elle attend' },
+        {
+          type: 'note',
+          attrs: { kind: 'footnote' },
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Note fictive', marks: [{ type: 'italic' }] }],
+            },
+          ],
+        },
+        { type: 'text', text: ' le navire.' },
+      ],
+    } as unknown as BlockNode,
+    {
+      type: 'table',
+      attrs: { headerRow: true },
+      content: [
+        {
+          type: 'tableRow',
+          content: [
+            {
+              type: 'tableCell',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lieu' }] }],
+            },
+            {
+              type: 'tableCell',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Date' }] }],
+            },
+          ],
+        },
+        {
+          type: 'tableRow',
+          content: [
+            {
+              type: 'tableCell',
+              attrs: { colspan: 2 },
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [
+                    { type: 'text', text: 'Phare', marks: [{ type: 'bold' }] },
+                    {
+                      type: 'note',
+                      attrs: { kind: 'endnote' },
+                      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Fin.' }] }],
+                    },
+                  ],
+                },
+                { type: 'paragraph' },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as BlockNode,
+    {
+      type: 'image',
+      attrs: { asset: ASSET, alt: 'Un phare sous la pluie', caption: 'Le phare fictif', width: 60 },
+    } as unknown as BlockNode,
+    { type: 'sceneBreak' },
+  ];
+
+  const mediaEditor = (source?: (asset: string) => Promise<string>) => {
+    const blocks = MEDIA.map((node, position) =>
+      createRsBlock(`7777777${String(position)}-7777-4777-8777-777777777777`, node),
+    );
+    const editor = new Editor({
+      extensions: createEditorExtensions(newId, source),
+      content: blocksToDoc(blocks),
+    });
+    editors.push(editor);
+    return { editor, blocks };
+  };
+
+  it('passage par le vrai éditeur : tableau, image et notes restitués à l’identique', () => {
+    const { editor, blocks } = mediaEditor();
+
+    expect(blocksOf(editor)).toEqual(blocks.map((block) => ({ id: block.id, node: block.node })));
+    expect(diffBlocks('s', blocks, blocksOf(editor))).toEqual([]);
+    expect(editor.view.dom.querySelectorAll('th')).toHaveLength(2);
+    expect(editor.view.dom.querySelector('td')?.getAttribute('colspan')).toBe('2');
+    expect(
+      [...editor.view.dom.querySelectorAll('.rs-note')].map((note) => note.textContent),
+    ).toEqual(['Note de bas de page : Note fictive', 'Note de fin : Fin.']);
+  });
+
+  it('image : texte alternatif et légende affichés, source demandée à l’application', async () => {
+    const asked: string[] = [];
+    const { editor } = mediaEditor((asset) => {
+      asked.push(asset);
+      return Promise.resolve('data:image/png;base64,AAAA');
+    });
+    await Promise.resolve();
+
+    const image = editor.view.dom.querySelector('figure.rs-image img');
+    expect(image?.getAttribute('alt')).toBe('Un phare sous la pluie');
+    expect(editor.view.dom.querySelector('figcaption')?.textContent).toBe('Le phare fictif');
+    expect(asked).toEqual([ASSET]);
+    expect(image?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+  });
+
+  it('insérer un tableau 2 × 3 avec en-tête, Tab de case en case, Tab en fin ajoute une ligne', () => {
+    const editor = editorWith([[A, 'avant']]);
+    caretIn(editor, 0, 1);
+    expect(insertTable(editor, 2, 3, true)).toBe(true);
+    expect(isInTable(editor.state)).toBe(true);
+
+    const tableBlock = () =>
+      blocksOf(editor)[1]?.node as unknown as {
+        content: { content: { type: string }[] }[];
+        attrs?: unknown;
+      };
+    expect(tableBlock().attrs).toEqual({ headerRow: true });
+    expect(tableBlock().content.map((row) => row.content.length)).toEqual([3, 3]);
+
+    // 6 cases : 5 Tab vont à la dernière, le 6e ajoute une ligne.
+    const tab = () =>
+      editor.view.someProp('handleKeyDown', (handler) =>
+        handler(editor.view, new KeyboardEvent('keydown', { key: 'Tab' })),
+      );
+    for (let step = 0; step < 5; step += 1) {
+      expect(tab()).toBe(true);
+    }
+    expect(tableBlock().content).toHaveLength(2);
+    expect(tab()).toBe(true);
+    expect(tableBlock().content).toHaveLength(3);
+
+    expect(tableCommands.addColumn(editor)).toBe(true);
+    expect(tableBlock().content.map((row) => row.content.length)).toEqual([4, 4, 4]);
+    expect(tableCommands.deleteRow(editor)).toBe(true);
+    expect(tableBlock().content).toHaveLength(2);
+    expect(tableCommands.deleteTable(editor)).toBe(true);
+    expect(blocksOf(editor).map((block) => block.node.type)).toEqual(['paragraph']);
+  });
+
+  it('note : seulement dans un paragraphe de premier niveau ou de tableau ; modifiable', () => {
+    const editor = editorWith([[A, 'Texte fictif']]);
+    caretIn(editor, 0, 5);
+    expect(insertNote(editor, 'footnote', 'Première ligne\n\nSeconde ligne')).toBe(true);
+
+    const block = () =>
+      blocksOf(editor)[0]?.node as unknown as { content: Record<string, unknown>[] };
+    expect(block().content[1]).toEqual({
+      type: 'note',
+      attrs: { kind: 'footnote' },
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'Première ligne' }] },
+        { type: 'paragraph', content: [{ type: 'text', text: 'Seconde ligne' }] },
+      ],
+    });
+
+    // Sélection de la note (comme un clic), puis modification.
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 6)));
+    const selected = selectedMedia(editor);
+    expect(selected?.kind).toBe('note');
+    expect(updateMedia(editor, selected?.position ?? 0, noteAttrs('endnote', 'Corrigée'))).toBe(
+      true,
+    );
+    expect(block().content[1]).toEqual({
+      type: 'note',
+      attrs: { kind: 'endnote' },
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Corrigée' }] }],
+    });
+
+    // Dans un titre : refusé (RS-DOC ne l'admet pas).
+    editor.commands.setTextSelection(2);
+    editor.commands.setHeading({ level: 2 });
+    expect(canInsertNote(editor)).toBe(false);
+    expect(insertNote(editor, 'footnote', 'x')).toBe(false);
+
+    // Dans une citation ou une liste : refusé aussi (paragraphes sans note en RS-DOC).
+    editor.commands.setParagraph();
+    editor.commands.toggleBlockquote();
+    expect(editor.state.selection.$from.depth).toBe(2);
+    expect(canInsertNote(editor)).toBe(false);
+    editor.commands.toggleBlockquote();
+    editor.commands.toggleBulletList();
+    expect(canInsertNote(editor)).toBe(false);
+  });
+
+  it('image insérée : bloc image rattaché, texte alternatif obligatoire côté contrat', () => {
+    const editor = editorWith([[A, 'avant']]);
+    caretIn(editor, 0, 1);
+    expect(insertImage(editor, { asset: ASSET, alt: 'Phare', caption: '' })).toBe(true);
+    expect(blocksOf(editor)[1]?.node).toEqual({
+      type: 'image',
+      attrs: { asset: ASSET, alt: 'Phare' },
+    });
   });
 });

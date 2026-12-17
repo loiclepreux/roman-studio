@@ -7,3 +7,5 @@ export {
   planBlockIds,
 } from './extensions.ts';
 export * from './SceneEditor.tsx';
+export * from './media.ts';
+export * from './MediaTools.tsx';

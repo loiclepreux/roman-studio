@@ -177,4 +177,44 @@ describe('Module « assets » (L04.03b)', () => {
     expect(existsSync(store.filePath(unused))).toBe(false);
     expect(store.recover().purged).toBe(1);
   });
+
+  it('assets:read : l’image d’un roman en data: URL, jamais un chemin, jamais celle d’un autre roman (L06.05)', async () => {
+    const image = fakeImage(7);
+    const imported = await data<{ sha256: string }>(
+      invoke('assets:import', { token: await chooseImage('phare.png', image) }),
+    );
+    const { projectId } = await data<{ projectId: string }>(
+      invoke('manuscripts:createProject', { title: 'Projet fictif' }),
+    );
+    const mine = await data<{ manuscriptId: string }>(
+      invoke('manuscripts:createManuscript', { projectId, title: 'Roman fictif' }),
+    );
+    const other = await data<{ manuscriptId: string }>(
+      invoke('manuscripts:createManuscript', { projectId, title: 'Autre roman fictif' }),
+    );
+
+    // Pas encore rattachée : introuvable.
+    expect(
+      await invoke('assets:read', { manuscriptId: mine.manuscriptId, sha256: imported.sha256 }),
+    ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+
+    await data(invoke('assets:link', { manuscriptId: mine.manuscriptId, sha256: imported.sha256 }));
+    const read = await invoke('assets:read', {
+      manuscriptId: mine.manuscriptId,
+      sha256: imported.sha256,
+    });
+    expect(read).toEqual({
+      ok: true,
+      data: {
+        sha256: imported.sha256,
+        mediaType: 'image/png',
+        dataUrl: `data:image/png;base64,${image.toString('base64')}`,
+      },
+    });
+    expect(JSON.stringify(read)).not.toContain(directory);
+
+    expect(
+      await invoke('assets:read', { manuscriptId: other.manuscriptId, sha256: imported.sha256 }),
+    ).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+  });
 });
