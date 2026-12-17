@@ -58,18 +58,19 @@ describe('Migrations versionnées du roman (REQ-FUN-014.03)', () => {
       '2fab84d1b6130df4cc30a4948deb1b09cfb17796e659a32d45da0116d0dd7b27',
       'f4e214f4cf89a6c9dd907d388cb3f74fcc1fd19a5c6d5d4b3168fce5d7122cf9',
       '7ee46202192f33fc159549543fe2d1fa101db8fe38ec445c7eb3540546eea667',
+      'afa7697addd03843f02c76543dcfbeb561e903b6f76421698a8449eb9cdfc85c',
     ]);
   });
 
-  it('une base neuve reçoit les 10 migrations, une seule fois', async () => {
+  it('une base neuve reçoit les 11 migrations, une seule fois', async () => {
     await withTempDirectory(async (directory) => {
       const path = join(directory, 'roman-studio.db');
 
-      for (const expected of [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], []]) {
+      for (const expected of [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], []]) {
         const database = openDatabase(path);
         try {
           expect(migrateDatabase(database, migrations)).toEqual(expected);
-          expect(currentSchemaVersion(database)).toBe(10);
+          expect(currentSchemaVersion(database)).toBe(11);
         } finally {
           database.close();
         }
@@ -133,8 +134,8 @@ describe('Migrations versionnées du roman (REQ-FUN-014.03)', () => {
 
       const database = openDatabase(path);
       try {
-        expect(migrateDatabase(database, migrations)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
-        expect(currentSchemaVersion(database)).toBe(10);
+        expect(migrateDatabase(database, migrations)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+        expect(currentSchemaVersion(database)).toBe(11);
 
         expect(
           database
@@ -165,13 +166,13 @@ describe('Migrations versionnées du roman (REQ-FUN-014.03)', () => {
     });
   });
 
-  it('une migration suivante en échec laisse la base à la version 10, intacte', async () => {
+  it('une migration suivante en échec laisse la base à la version 11, intacte', async () => {
     await withDatabase((database) => {
       const seeded = seedManuscript(database);
-      const broken = { version: 11, name: 'cassée', sql: 'CREATE TABLE essai (x INTEGER); SELEC;' };
+      const broken = { version: 12, name: 'cassée', sql: 'CREATE TABLE essai (x INTEGER); SELEC;' };
 
       expect(() => migrateDatabase(database, [...migrations, broken])).toThrow();
-      expect(currentSchemaVersion(database)).toBe(10);
+      expect(currentSchemaVersion(database)).toBe(11);
       expect(userTables(database)).not.toContain('essai');
       expect(
         database

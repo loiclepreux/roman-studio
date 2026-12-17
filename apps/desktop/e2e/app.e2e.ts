@@ -19,11 +19,11 @@ const invoke = (command: string, request: unknown) =>
   ] as const);
 
 describe('Démarrage', () => {
-  it('affiche l’écran du socle : base au schéma 10, hors ligne', async () => {
+  it('affiche l’écran du socle : base au schéma 11, hors ligne', async () => {
     const { page } = launched;
 
     expect(page.url()).toBe('app://roman-studio/index.html');
-    expect(await page.textContent('[data-testid=schema-version]')).toBe('schéma 10');
+    expect(await page.textContent('[data-testid=schema-version]')).toBe('schéma 11');
     expect(await page.textContent('[data-testid=offline]')).toContain('hors ligne');
   });
 });

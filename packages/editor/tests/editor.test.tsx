@@ -247,3 +247,44 @@ describe('Composant SceneEditor', () => {
     );
   });
 });
+
+describe('Lecture seule et bloc courant (L06.04)', () => {
+  it('chapitre verrouillé : texte non modifiable, annoncé, barre grisée ; bloc courant connu', () => {
+    const handle = createRef<SceneEditorHandle>();
+    const { rerender } = render(
+      <SceneEditor
+        blocks={[
+          { id: A, node: paragraph('un') },
+          { id: B, node: paragraph('deux') },
+        ]}
+        label="Texte"
+        onChange={() => undefined}
+        handle={handle}
+        generateId={newId}
+        editable={false}
+      />,
+    );
+
+    const text = screen.getByRole('textbox', { name: 'Texte' });
+    expect(text.getAttribute('contenteditable')).toBe('false');
+    expect(text.getAttribute('aria-readonly')).toBe('true');
+    expect((screen.getByRole('button', { name: 'Gras' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(handle.current?.currentBlockId()).toBe(A);
+
+    rerender(
+      <SceneEditor
+        blocks={[]}
+        label="Texte"
+        onChange={() => undefined}
+        handle={handle}
+        generateId={newId}
+        editable
+      />,
+    );
+    expect(text.getAttribute('contenteditable')).toBe('true');
+    expect(text.getAttribute('aria-readonly')).toBe('false');
+    expect((screen.getByRole('button', { name: 'Gras' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+});

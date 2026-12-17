@@ -13,13 +13,22 @@ import { z } from 'zod';
 
 import { leaveGuard, mutation, request, saves } from './api.ts';
 import type { Novel } from './library.ts';
+import {
+  mergeWithNext,
+  moveSceneTo,
+  nextScene,
+  shiftScene,
+  splitScene,
+  STATUS_LABELS,
+  type SceneStatus,
+  type StructureChange,
+} from './structure.ts';
 
 /**
  * Atelier Écriture (L06.02 ; REQ-FUN-027.01, 027.02, 029.01, 029.03,
  * 029.04) : plan du roman (chapitres, scènes), une scène ouverte à la fois
- * dans l'éditeur. Le texte est enregistré avec Ctrl+S, au changement de
- * scène ou d'atelier et à la fermeture de l'application ; l'enregistrement
- * automatique viendra en L06.03.
+ * dans l'éditeur. Enregistrement automatique (L06.03). Structure (L06.04) :
+ * scinder, fusionner, déplacer des scènes, statuts, verrou de chapitre.
  */
 
 const sceneSchema = z.object({
@@ -29,7 +38,12 @@ const sceneSchema = z.object({
   blocks: z.array(rsBlockSchema),
 });
 
-const chapterSchema = z.object({ id: z.string(), title: z.string(), scenes: z.array(sceneSchema) });
+const chapterSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  locked: z.boolean().optional(),
+  scenes: z.array(sceneSchema),
+});
 
 const snapshotSchema = responseSchema(
   z
@@ -59,7 +73,10 @@ type TreeChange =
       readonly title: string;
     }
   | { readonly op: 'renameChapter'; readonly chapterId: string; readonly title: string }
-  | { readonly op: 'renameScene'; readonly sceneId: string; readonly title: string };
+  | { readonly op: 'renameScene'; readonly sceneId: string; readonly title: string }
+  | { readonly op: 'setSceneStatus'; readonly sceneId: string; readonly status: SceneStatus }
+  | { readonly op: 'setChapterLock'; readonly chapterId: string; readonly locked: boolean }
+  | StructureChange;
 
 const sceneTitle = (scene: { readonly title: string }) =>
   scene.title.trim() === '' ? 'Sans titre' : scene.title;
@@ -69,10 +86,12 @@ function RenameDialog({
   what,
   current,
   onRename,
+  disabled = false,
 }: {
   readonly what: 'le chapitre' | 'la scène';
   readonly current: string;
   readonly onRename: (title: string) => Promise<string | undefined>;
+  readonly disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(current);
@@ -90,7 +109,7 @@ function RenameDialog({
       title={`Renommer ${what}`}
       closeLabel="Annuler"
       trigger={
-        <Button variant="quiet" className="writing__small" aria-label={label}>
+        <Button variant="quiet" className="writing__small" aria-label={label} disabled={disabled}>
           Renommer
         </Button>
       }
@@ -117,6 +136,80 @@ function RenameDialog({
           {...(error === undefined ? {} : { error })}
         />
         <Button type="submit">Renommer</Button>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Fenêtre « Déplacer vers… » : choix du chapitre d'arrivée (L06.04). */
+function MoveDialog({
+  scene,
+  targets,
+  disabled,
+  onMove,
+}: {
+  readonly scene: string;
+  readonly targets: readonly { readonly id: string; readonly title: string }[];
+  readonly disabled: boolean;
+  readonly onMove: (chapterId: string) => Promise<string | undefined>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState('');
+  const [error, setError] = useState<string | undefined>(undefined);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setTarget(targets[0]?.id ?? '');
+        setError(undefined);
+      }}
+      title={`Déplacer la scène « ${scene} »`}
+      description="La scène est placée à la fin du chapitre choisi, avec tout son texte."
+      closeLabel="Annuler"
+      trigger={
+        <Button
+          variant="quiet"
+          className="writing__small"
+          disabled={disabled || targets.length === 0}
+        >
+          Déplacer vers…
+        </Button>
+      }
+    >
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onMove(target).then((failure) => {
+            if (failure === undefined) {
+              setOpen(false);
+            } else {
+              setError(failure);
+            }
+          });
+        }}
+      >
+        <div className="rs-field">
+          <label className="rs-field__label" htmlFor="rs-move-target">
+            Chapitre d’arrivée
+          </label>
+          <select
+            id="rs-move-target"
+            className="rs-field__input"
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+          >
+            {targets.map((chapter) => (
+              <option key={chapter.id} value={chapter.id}>
+                {sceneTitle(chapter)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {error === undefined ? null : <StatusMessage status={{ state: 'error', message: error }} />}
+        <Button type="submit">Déplacer</Button>
       </form>
     </Dialog>
   );
@@ -160,6 +253,8 @@ function Writer({ novel }: { readonly novel: Novel }) {
   const [sceneId, setSceneId] = useState<string | null>(null);
   const [text, setText] = useState<TextState>({ kind: 'saved', at: null });
   const [actionError, setActionError] = useState<string | undefined>(undefined);
+  /** Recharge l'éditeur après une scission ou une fusion (texte déplacé). */
+  const [epoch, setEpoch] = useState(0);
 
   const sequence = useRef(0);
   const editor = useRef<SceneEditorHandle>(null);
@@ -351,7 +446,26 @@ function Writer({ novel }: { readonly novel: Novel }) {
     [saveText],
   );
 
-  const structure = async (changes: TreeChange[], message: string, open?: string) => {
+  /** Plan à jour : chaque scène avec son dernier texte enregistré. */
+  const current = (): Chapter[] =>
+    (chapters ?? []).map((chapter) => ({
+      ...chapter,
+      scenes: chapter.scenes.map((scene) => ({
+        ...scene,
+        blocks: [...(saved.current.get(scene.id) ?? scene.blocks)] as Scene['blocks'],
+      })),
+    }));
+
+  /**
+   * Modification de structure : le texte en cours est d'abord enregistré,
+   * puis les modifications sont calculées sur l'état à jour (une fonction
+   * peut renvoyer un message au lieu de modifications).
+   */
+  const structure = async (
+    changes: readonly TreeChange[] | (() => readonly TreeChange[] | string),
+    message: string,
+    open?: string,
+  ) => {
     setActionError(undefined);
     const textFailed = await saveText();
 
@@ -360,17 +474,40 @@ function Writer({ novel }: { readonly novel: Novel }) {
       return textFailed;
     }
 
-    const failed = await commit(changes, message);
+    const list = typeof changes === 'function' ? changes() : changes;
+
+    if (typeof list === 'string') {
+      setActionError(list);
+      return list;
+    }
+
+    const failed = await commit(list, message);
     await read();
 
     if (failed !== undefined) {
       setActionError(failed);
-    } else if (open !== undefined) {
-      setSceneId(open);
-      setText({ kind: 'saved', at: null });
+    } else {
+      setEpoch((value) => value + 1);
+
+      if (open !== undefined) {
+        setSceneId(open);
+        setText({ kind: 'saved', at: null });
+      }
     }
 
     return failed;
+  };
+
+  const split = (sceneIdToSplit: string) => {
+    const from = editor.current?.currentBlockId() ?? null;
+    const created = crypto.randomUUID();
+    void structure(
+      () =>
+        (from === null ? undefined : splitScene(current(), sceneIdToSplit, from, created)) ??
+        'Placez le curseur dans un paragraphe après le premier : la scène est scindée avant ce paragraphe.',
+      'Scène scindée',
+      created,
+    );
   };
 
   const addChapter = () => {
@@ -427,10 +564,25 @@ function Writer({ novel }: { readonly novel: Novel }) {
   const located = chapters
     .flatMap((chapter) => chapter.scenes.map((scene) => ({ chapter, scene })))
     .find((entry) => entry.scene.id === sceneId);
+  const locked = located?.chapter.locked === true;
 
   return (
     <div
       className="writing"
+      onKeyDownCapture={(event) => {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          event.shiftKey &&
+          !event.altKey &&
+          event.key === 'Enter' &&
+          located !== undefined &&
+          located.chapter.locked !== true
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          split(located.scene.id);
+        }
+      }}
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
           event.preventDefault();
@@ -447,8 +599,35 @@ function Writer({ novel }: { readonly novel: Novel }) {
               <li key={chapter.id} className="writing__chapter" data-testid="chapter">
                 <div className="writing__row">
                   <span className="writing__chapter-title">{sceneTitle(chapter)}</span>
+                  {chapter.locked === true ? (
+                    <span className="writing__badge" data-testid="chapter-locked">
+                      Verrouillé
+                    </span>
+                  ) : null}
+                </div>
+                <div className="writing__row writing__row--actions">
+                  <Button
+                    variant="quiet"
+                    className="writing__small"
+                    aria-label={`${chapter.locked === true ? 'Déverrouiller' : 'Verrouiller'} le chapitre ${sceneTitle(chapter)}`}
+                    onClick={() =>
+                      void structure(
+                        [
+                          {
+                            op: 'setChapterLock',
+                            chapterId: chapter.id,
+                            locked: chapter.locked !== true,
+                          },
+                        ],
+                        chapter.locked === true ? 'Chapitre déverrouillé' : 'Chapitre verrouillé',
+                      )
+                    }
+                  >
+                    {chapter.locked === true ? 'Déverrouiller' : 'Verrouiller'}
+                  </Button>
                   <RenameDialog
                     what="le chapitre"
+                    disabled={chapter.locked === true}
                     current={chapter.title}
                     onRename={(title) =>
                       structure(
@@ -460,7 +639,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
                 </div>
                 <ol className="writing__scenes">
                   {chapter.scenes.map((scene) => (
-                    <li key={scene.id}>
+                    <li key={scene.id} className="writing__scene-item">
                       <button
                         type="button"
                         className="writing__scene"
@@ -469,6 +648,9 @@ function Writer({ novel }: { readonly novel: Novel }) {
                       >
                         {sceneTitle(scene)}
                       </button>
+                      <span className="writing__status" data-testid="scene-status">
+                        {STATUS_LABELS[scene.status as SceneStatus]}
+                      </span>
                     </li>
                   ))}
                 </ol>
@@ -476,6 +658,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
                   variant="quiet"
                   className="writing__small"
                   aria-label={`Nouvelle scène dans ${sceneTitle(chapter)}`}
+                  disabled={chapter.locked === true}
                   onClick={() => addScene(chapter)}
                 >
                   + Nouvelle scène
@@ -512,6 +695,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
               <h2 data-testid="scene-title">{sceneTitle(located.scene)}</h2>
               <RenameDialog
                 what="la scène"
+                disabled={locked}
                 current={located.scene.title}
                 onRename={(title) =>
                   structure(
@@ -520,6 +704,35 @@ function Writer({ novel }: { readonly novel: Novel }) {
                   )
                 }
               />
+              <div className="rs-field writing__status-field">
+                <label className="rs-field__label" htmlFor="rs-scene-status">
+                  Statut
+                </label>
+                <select
+                  id="rs-scene-status"
+                  className="rs-field__input"
+                  value={located.scene.status}
+                  disabled={locked}
+                  onChange={(event) =>
+                    void structure(
+                      [
+                        {
+                          op: 'setSceneStatus',
+                          sceneId: located.scene.id,
+                          status: event.target.value as SceneStatus,
+                        },
+                      ],
+                      'Statut de la scène',
+                    )
+                  }
+                >
+                  {(Object.keys(STATUS_LABELS) as SceneStatus[]).map((status) => (
+                    <option key={status} value={status}>
+                      {STATUS_LABELS[status]}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <p
                 className="writing__state"
                 aria-live="polite"
@@ -529,8 +742,78 @@ function Writer({ novel }: { readonly novel: Novel }) {
                 {textLabel(text)}
               </p>
             </div>
+            <div className="writing__structure" role="group" aria-label="Structure de la scène">
+              <Button
+                variant="quiet"
+                className="writing__small"
+                aria-keyshortcuts="Control+Shift+Enter"
+                title="Scinder ici (Ctrl + Maj + Entrée)"
+                disabled={locked}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => split(located.scene.id)}
+              >
+                Scinder ici
+              </Button>
+              <Button
+                variant="quiet"
+                className="writing__small"
+                disabled={locked || nextScene(chapters, located.scene.id) === undefined}
+                onClick={() =>
+                  void structure(
+                    () =>
+                      mergeWithNext(current(), located.scene.id) ??
+                      'Aucune scène suivante dans ce chapitre.',
+                    'Scènes fusionnées',
+                  )
+                }
+              >
+                Fusionner avec la suivante
+              </Button>
+              <Button
+                variant="quiet"
+                className="writing__small"
+                disabled={locked || shiftScene(chapters, located.scene.id, -1) === undefined}
+                onClick={() =>
+                  void structure(shiftScene(chapters, located.scene.id, -1) ?? [], 'Scène déplacée')
+                }
+              >
+                Monter la scène
+              </Button>
+              <Button
+                variant="quiet"
+                className="writing__small"
+                disabled={locked || shiftScene(chapters, located.scene.id, 1) === undefined}
+                onClick={() =>
+                  void structure(shiftScene(chapters, located.scene.id, 1) ?? [], 'Scène déplacée')
+                }
+              >
+                Descendre la scène
+              </Button>
+              <MoveDialog
+                scene={sceneTitle(located.scene)}
+                disabled={locked}
+                targets={chapters.filter(
+                  (chapter) => chapter.id !== located.chapter.id && chapter.locked !== true,
+                )}
+                onMove={(chapterId) =>
+                  structure(
+                    () =>
+                      moveSceneTo(current(), located.scene.id, chapterId) ??
+                      'Choisissez un autre chapitre.',
+                    'Scène déplacée',
+                  )
+                }
+              />
+            </div>
+            {locked ? (
+              <p className="writing__locked" role="note" data-testid="locked-note">
+                Chapitre verrouillé : le texte est en lecture seule. Déverrouillez le chapitre dans
+                le plan pour le modifier.
+              </p>
+            ) : null}
             <SceneEditor
-              key={located.scene.id}
+              key={`${located.scene.id}:${String(epoch)}`}
+              editable={!locked}
               blocks={saved.current.get(located.scene.id) ?? located.scene.blocks}
               label={`Texte de la scène ${sceneTitle(located.scene)}`}
               handle={editor}

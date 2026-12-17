@@ -41,6 +41,7 @@ export const changeSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('renameChapter'), chapterId: uuidSchema, title: titleSchema }),
   z.strictObject({ op: z.literal('moveChapter'), chapterId: uuidSchema, index }),
   z.strictObject({ op: z.literal('removeChapter'), chapterId: uuidSchema }),
+  z.strictObject({ op: z.literal('setChapterLock'), chapterId: uuidSchema, locked: z.boolean() }),
   z.strictObject({
     op: z.literal('addScene'),
     chapterId: uuidSchema,
@@ -82,7 +83,14 @@ function insertAt<T>(items: readonly T[], item: T, position: number | undefined)
 
 /** Arbre modifiable le temps d'appliquer une série de modifications. */
 interface Draft {
-  chapters: { id: string; title: string; scenes: DraftScene[] }[];
+  chapters: DraftChapter[];
+}
+
+interface DraftChapter {
+  id: string;
+  title: string;
+  locked: boolean;
+  scenes: DraftScene[];
 }
 
 interface DraftScene {
@@ -97,6 +105,7 @@ function toDraft(state: ManuscriptState): Draft {
     chapters: state.chapters.map((chapter) => ({
       id: chapter.id,
       title: chapter.title,
+      locked: chapter.locked === true,
       scenes: chapter.scenes.map((scene) => ({ ...scene, blocks: [...scene.blocks] })),
     })),
   };
@@ -132,7 +141,7 @@ function findBlock(draft: Draft, blockId: string) {
       const position = scene.blocks.findIndex((block) => block.id === blockId);
 
       if (position >= 0) {
-        return { scene, position };
+        return { chapter, scene, position };
       }
     }
   }
@@ -140,7 +149,55 @@ function findBlock(draft: Draft, blockId: string) {
   throw notFound('Bloc');
 }
 
+/**
+ * Chapitres que la modification touche (L06.04 ; CA-028.02) : un chapitre
+ * verrouillé refuse toute modification de son contenu, de ses scènes et de
+ * son titre. Restent permis : le déplacer dans le plan, le déverrouiller,
+ * ajouter un autre chapitre.
+ */
+function touchedChapters(draft: Draft, change: Change): DraftChapter[] {
+  switch (change.op) {
+    case 'setBlock':
+    case 'removeBlock':
+      return [findBlock(draft, change.blockId).chapter];
+    case 'insertBlock':
+    case 'renameScene':
+    case 'setSceneStatus':
+    case 'removeScene':
+      return [findScene(draft, change.sceneId).chapter];
+    case 'moveBlock':
+      return [findBlock(draft, change.blockId).chapter, findScene(draft, change.sceneId).chapter];
+    case 'moveScene':
+      return [
+        findScene(draft, change.sceneId).chapter,
+        findChapter(draft, change.chapterId).chapter,
+      ];
+    case 'addScene':
+    case 'renameChapter':
+    case 'removeChapter':
+      return [findChapter(draft, change.chapterId).chapter];
+    case 'addChapter':
+    case 'moveChapter':
+    case 'setChapterLock':
+      return [];
+  }
+}
+
+function assertUnlocked(draft: Draft, change: Change): void {
+  const locked = touchedChapters(draft, change).find((chapter) => chapter.locked);
+
+  if (locked !== undefined) {
+    const name = locked.title.trim() === '' ? 'sans titre' : `« ${locked.title} »`;
+    throw new AppError(
+      'CONFLICT',
+      `Le chapitre ${name} est verrouillé : déverrouillez-le pour le modifier.`,
+    );
+  }
+}
+
 function apply(draft: Draft, change: Change, newId: () => string): void {
+  assertUnlocked(draft, change);
+
   switch (change.op) {
     case 'setBlock': {
       const { scene, position } = findBlock(draft, change.blockId);
@@ -172,7 +229,7 @@ function apply(draft: Draft, change: Change, newId: () => string): void {
     case 'addChapter':
       draft.chapters = insertAt(
         draft.chapters,
-        { id: change.chapterId ?? newId(), title: change.title, scenes: [] },
+        { id: change.chapterId ?? newId(), title: change.title, locked: false, scenes: [] },
         change.index,
       );
       return;
@@ -187,6 +244,9 @@ function apply(draft: Draft, change: Change, newId: () => string): void {
     }
     case 'removeChapter':
       draft.chapters.splice(findChapter(draft, change.chapterId).position, 1);
+      return;
+    case 'setChapterLock':
+      findChapter(draft, change.chapterId).chapter.locked = change.locked;
       return;
     case 'addScene': {
       const { chapter } = findChapter(draft, change.chapterId);
@@ -239,6 +299,7 @@ export function applyChanges(
     chapters: draft.chapters.map((chapter): ChapterState => ({
       id: chapter.id,
       title: chapter.title,
+      ...(chapter.locked ? { locked: true as const } : {}),
       scenes: chapter.scenes,
     })),
   };

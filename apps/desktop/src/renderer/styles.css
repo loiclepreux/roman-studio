@@ -423,3 +423,52 @@ dd {
     position: static;
   }
 }
+
+/* Structure du roman (L06.04) */
+.writing__row--actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.writing__badge {
+  padding: 0 var(--rs-space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--rs-radius);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.writing__scene-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rs-space-2);
+}
+
+.writing__status {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.writing__status-field {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-2);
+}
+
+.writing__status-field .rs-field__input {
+  width: auto;
+}
+
+.writing__structure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-1);
+  margin-bottom: var(--rs-space-3);
+}
+
+.writing__locked {
+  margin: 0 0 var(--rs-space-3);
+  padding: var(--rs-space-2) var(--rs-space-3);
+  border-left: 3px solid var(--rs-color-accent);
+  background: var(--rs-color-surface);
+}

@@ -40,6 +40,8 @@ export interface SceneState {
 export interface ChapterState {
   readonly id: string;
   readonly title: string;
+  /** Chapitre verrouillé (L06.04 ; REQ-FUN-028.02) ; absent = modifiable. */
+  readonly locked?: true;
   readonly scenes: readonly SceneState[];
 }
 
@@ -57,6 +59,7 @@ export const sceneStateSchema = z.strictObject({
 export const chapterStateSchema = z.strictObject({
   id: uuidSchema,
   title: titleSchema,
+  locked: z.literal(true).optional(),
   scenes: z.array(sceneStateSchema).max(MAX_SCENES_PER_CHAPTER),
 });
 

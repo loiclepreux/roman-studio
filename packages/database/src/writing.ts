@@ -431,11 +431,12 @@ export class SqliteManuscriptStore implements ManuscriptStore {
 
     return {
       chapters: this.#all(
-        'SELECT chapter_id, title FROM revision_chapters WHERE revision_id = ? ORDER BY position',
+        'SELECT chapter_id, title, locked FROM revision_chapters WHERE revision_id = ? ORDER BY position',
         revisionId,
       ).map((row): ChapterState => ({
         id: String(row['chapter_id']),
         title: String(row['title']),
+        ...(Number(row['locked']) === 1 ? { locked: true as const } : {}),
         scenes: scenes.get(String(row['chapter_id'])) ?? [],
       })),
     };
@@ -718,13 +719,14 @@ export class SqliteManuscriptStore implements ManuscriptStore {
 
     for (const [position, chapter] of state.chapters.entries()) {
       this.#run(
-        `INSERT INTO revision_chapters (revision_id, manuscript_id, chapter_id, position, title)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO revision_chapters (revision_id, manuscript_id, chapter_id, position, title, locked)
+         VALUES (?, ?, ?, ?, ?, ?)`,
         revisionId,
         manuscriptId,
         chapter.id,
         position,
         chapter.title,
+        chapter.locked === true ? 1 : 0,
       );
 
       for (const [scenePosition, scene] of chapter.scenes.entries()) {

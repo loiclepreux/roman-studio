@@ -551,3 +551,61 @@ describe('Stockage SQLite des manuscrits (L04.01b)', () => {
     });
   });
 });
+
+describe('Verrou de chapitre stocké (L06.04 ; CA-028.02)', () => {
+  it('verrou enregistré dans la révision, gardé à la relecture ; refus sans rien écrire ; réouverture', async () => {
+    await withWorkspace(async (context) => {
+      const { manuscriptId } = await seed(context);
+      const read = () =>
+        context.data<ManuscriptSnapshot>(context.invoke('manuscripts:read', { manuscriptId }));
+
+      await context.data(
+        context.invoke(
+          'manuscripts:change',
+          { manuscriptId, changes: [{ op: 'setChapterLock', chapterId: CHAPTER, locked: true }] },
+          2,
+        ),
+      );
+      const locked = await read();
+      expect(locked.revision.sequence).toBe(3);
+      expect(locked.state.chapters.map((chapter) => chapter.locked)).toEqual([true, undefined]);
+
+      const rows = context.count('revisions');
+      const refused = (await context.invoke(
+        'manuscripts:change',
+        {
+          manuscriptId,
+          changes: [{ op: 'setBlock', blockId: BLOCKS[0], node: paragraph('Interdit.') }],
+        },
+        3,
+      )) as { ok: boolean; error?: { code: string } };
+      expect(refused).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+      expect(context.count('revisions')).toBe(rows);
+      expect(textOf(await read())[0]).toBe('Il était une fois un été à Nîmes.');
+
+      await context.data(
+        context.invoke(
+          'manuscripts:change',
+          {
+            manuscriptId,
+            changes: [
+              { op: 'setChapterLock', chapterId: CHAPTER, locked: false },
+              { op: 'setBlock', blockId: BLOCKS[0], node: paragraph('Permis.') },
+            ],
+          },
+          3,
+        ),
+      );
+      const reopened = await read();
+      expect(reopened.state.chapters[0]).not.toHaveProperty('locked');
+      expect(textOf(reopened)[0]).toBe('Permis.');
+
+      // L'historique garde la révision verrouillée.
+      expect(
+        context.database
+          .prepare('SELECT sum(locked) AS n FROM revision_chapters WHERE manuscript_id = ?')
+          .get(manuscriptId)?.['n'],
+      ).toBe(1);
+    });
+  });
+});

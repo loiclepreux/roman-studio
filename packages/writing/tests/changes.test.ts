@@ -132,3 +132,180 @@ describe('Modifications d’un manuscrit (domaine pur, REQ-FUN-011.01)', () => {
     }).not.toThrow();
   });
 });
+
+describe('Verrou de chapitre (L06.04 ; CA-028.02)', () => {
+  const CHAPTER_2 = '55555555-5555-4555-8555-000000000009';
+  const locked = () =>
+    applyChanges(
+      base(),
+      [
+        { op: 'addChapter', chapterId: CHAPTER_2, title: 'Chapitre 2' },
+        { op: 'setChapterLock', chapterId: CHAPTER, locked: true },
+      ],
+      newId,
+    );
+
+  const refusal = (state: ManuscriptState, change: Change) => {
+    try {
+      applyChanges(state, [change], newId);
+    } catch (error) {
+      return isAppError(error) ? `${error.code} : ${error.message}` : String(error);
+    }
+
+    return 'accepté';
+  };
+
+  it('le verrou est enregistré dans l’arbre, absent tant que le chapitre est libre', () => {
+    expect(base().chapters[0]).not.toHaveProperty('locked');
+    expect(locked().chapters[0]?.locked).toBe(true);
+    expect(locked().chapters[1]).not.toHaveProperty('locked');
+  });
+
+  it('toute modification du chapitre verrouillé est refusée, par le domaine', () => {
+    const state = locked();
+    const message =
+      'CONFLICT : Le chapitre « Chapitre 1 » est verrouillé : déverrouillez-le pour le modifier.';
+    const refused: Change[] = [
+      { op: 'setBlock', blockId: BLOCK, node: paragraph('modifié') },
+      { op: 'insertBlock', sceneId: SCENE, node: paragraph('ajouté') },
+      { op: 'removeBlock', blockId: BLOCK },
+      { op: 'moveBlock', blockId: BLOCK, sceneId: OTHER_SCENE, index: 0 },
+      { op: 'addScene', chapterId: CHAPTER, title: 'Nouvelle' },
+      { op: 'renameScene', sceneId: SCENE, title: 'Renommée' },
+      { op: 'setSceneStatus', sceneId: SCENE, status: 'final' },
+      { op: 'removeScene', sceneId: SCENE },
+      { op: 'moveScene', sceneId: SCENE, chapterId: CHAPTER_2, index: 0 },
+      { op: 'renameChapter', chapterId: CHAPTER, title: 'Autre' },
+      { op: 'removeChapter', chapterId: CHAPTER },
+    ];
+
+    for (const change of refused) {
+      expect([change.op, refusal(state, change)]).toEqual([change.op, message]);
+    }
+  });
+
+  it('une scène d’un chapitre libre ne peut pas entrer dans un chapitre verrouillé', () => {
+    const state = applyChanges(
+      locked(),
+      [{ op: 'addScene', chapterId: CHAPTER_2, sceneId: newId(), title: 'Ailleurs' }],
+      newId,
+    );
+    const outside = state.chapters[1]?.scenes[0]?.id ?? '';
+
+    expect(
+      refusal(state, { op: 'moveScene', sceneId: outside, chapterId: CHAPTER, index: 0 }),
+    ).toMatch(/^CONFLICT/u);
+  });
+
+  it('restent permis : déplacer le chapitre, en ajouter un autre, déverrouiller', () => {
+    const moved = applyChanges(
+      locked(),
+      [{ op: 'moveChapter', chapterId: CHAPTER, index: 1 }],
+      newId,
+    );
+    expect(moved.chapters.map((chapter) => chapter.title)).toEqual(['Chapitre 2', 'Chapitre 1']);
+    expect(refusal(locked(), { op: 'addChapter', title: 'Chapitre 3' })).toBe('accepté');
+
+    const reopened = applyChanges(
+      locked(),
+      [
+        { op: 'setChapterLock', chapterId: CHAPTER, locked: false },
+        { op: 'setBlock', blockId: BLOCK, node: paragraph('Modifié après réouverture.') },
+      ],
+      newId,
+    );
+    expect(reopened.chapters[0]).not.toHaveProperty('locked');
+    expect(texts(reopened)[0]).toEqual([['Modifié après réouverture.'], []]);
+  });
+
+  it('verrouiller puis modifier dans la même écriture : refusé, rien n’est appliqué', () => {
+    expect(
+      (() => {
+        try {
+          applyChanges(
+            base(),
+            [
+              { op: 'setChapterLock', chapterId: CHAPTER, locked: true },
+              { op: 'setBlock', blockId: BLOCK, node: paragraph('trop tard') },
+            ],
+            newId,
+          );
+          return 'accepté';
+        } catch {
+          return 'refusé';
+        }
+      })(),
+    ).toBe('refusé');
+  });
+});
+
+describe('Scinder, fusionner, déplacer (L06.04 ; CA-028.01)', () => {
+  const NEW_SCENE = '55555555-5555-4555-8555-00000000000a';
+  const blocks = ['a', 'b', 'c', 'd'].map((letter, position) => ({
+    id: `66666666-6666-4666-8666-00000000000${String(position + 1)}`,
+    text: `Paragraphe ${letter}.`,
+  }));
+  const start = () =>
+    applyChanges(
+      base(),
+      blocks.map((block, position) => ({
+        op: 'insertBlock' as const,
+        sceneId: OTHER_SCENE,
+        blockId: block.id,
+        index: position,
+        node: paragraph(block.text),
+      })),
+      newId,
+    );
+  const sceneOf = (state: ManuscriptState, sceneId: string) =>
+    state.chapters.flatMap((chapter) => chapter.scenes).find((scene) => scene.id === sceneId);
+
+  it('scinder puis fusionner : texte, ordre et identifiants identiques', () => {
+    const before = start();
+    const split = applyChanges(
+      before,
+      [
+        {
+          op: 'addScene',
+          chapterId: CHAPTER,
+          sceneId: NEW_SCENE,
+          title: 'Départ (suite)',
+          index: 2,
+        },
+        ...blocks.slice(2).map((block, position) => ({
+          op: 'moveBlock' as const,
+          blockId: block.id,
+          sceneId: NEW_SCENE,
+          index: position,
+        })),
+      ],
+      newId,
+    );
+    expect(split.chapters[0]?.scenes.map((scene) => scene.title)).toEqual([
+      'Arrivée',
+      'Départ',
+      'Départ (suite)',
+    ]);
+    expect(sceneOf(split, OTHER_SCENE)?.blocks.map((block) => block.id)).toEqual(
+      blocks.slice(0, 2).map((block) => block.id),
+    );
+    expect(sceneOf(split, NEW_SCENE)?.blocks.map((block) => block.id)).toEqual(
+      blocks.slice(2).map((block) => block.id),
+    );
+
+    const merged = applyChanges(
+      split,
+      [
+        ...blocks.slice(2).map((block, position) => ({
+          op: 'moveBlock' as const,
+          blockId: block.id,
+          sceneId: OTHER_SCENE,
+          index: 2 + position,
+        })),
+        { op: 'removeScene' as const, sceneId: NEW_SCENE },
+      ],
+      newId,
+    );
+    expect(merged).toEqual(before);
+  });
+});

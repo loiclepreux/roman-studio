@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { createContext, useContext, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 
 import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
@@ -12,6 +12,8 @@ import { createEditorExtensions, handleHeadingShortcut, moveCurrentBlock } from 
 export interface SceneEditorHandle {
   /** Blocs RS-DOC du texte affiché, identifiants compris. */
   blocks(): SceneBlock[];
+  /** Identifiant du bloc où se trouve le curseur (L06.04 : scinder ici). */
+  currentBlockId(): string | null;
   focus(): void;
 }
 
@@ -24,7 +26,12 @@ export interface SceneEditorProps {
   readonly onChange: () => void;
   readonly handle: Ref<SceneEditorHandle>;
   readonly generateId?: () => string;
+  /** Faux : texte en lecture seule (chapitre verrouillé, L06.04). */
+  readonly editable?: boolean;
 }
+
+/** Texte modifiable : faux, toutes les commandes de mise en forme sont grisées. */
+const EditableContext = createContext(true);
 
 interface ToolState {
   readonly bold: boolean;
@@ -41,7 +48,7 @@ function Tool({
   label,
   shortcut,
   pressed,
-  disabled,
+  disabled = false,
   onRun,
   children,
 }: {
@@ -52,6 +59,8 @@ function Tool({
   readonly onRun: () => void;
   readonly children: string;
 }) {
+  const editable = useContext(EditableContext);
+
   return (
     <Button
       variant={pressed === true ? 'secondary' : 'quiet'}
@@ -60,7 +69,7 @@ function Tool({
       aria-keyshortcuts={shortcut}
       title={`${label} (${shortcut.replaceAll('Control', 'Ctrl').replaceAll('+', ' + ')})`}
       {...(pressed === undefined ? {} : { 'aria-pressed': pressed })}
-      disabled={disabled}
+      disabled={disabled || !editable}
       // Garder le curseur dans le texte pendant le clic.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onRun}
@@ -70,7 +79,7 @@ function Tool({
   );
 }
 
-function Toolbar({ editor }: { readonly editor: Editor }) {
+function Toolbar({ editor, editable }: { readonly editor: Editor; readonly editable: boolean }) {
   const state = useEditorState<ToolState>({
     editor,
     selector: ({ editor: current }) => ({
@@ -90,95 +99,97 @@ function Toolbar({ editor }: { readonly editor: Editor }) {
     };
 
   return (
-    <div className="rs-editor__toolbar" role="group" aria-label="Mise en forme">
-      <Tool
-        label="Gras"
-        shortcut="Control+B"
-        pressed={state.bold}
-        onRun={run((c) => c.toggleBold())}
-      >
-        G
-      </Tool>
-      <Tool
-        label="Italique"
-        shortcut="Control+I"
-        pressed={state.italic}
-        onRun={run((c) => c.toggleItalic())}
-      >
-        I
-      </Tool>
-      <Tool
-        label="Souligné"
-        shortcut="Control+U"
-        pressed={state.underline}
-        onRun={run((c) => c.toggleUnderline())}
-      >
-        S
-      </Tool>
-      <Tool
-        label="Barré"
-        shortcut="Control+Shift+X"
-        pressed={state.strike}
-        onRun={run((c) => c.toggleStrike())}
-      >
-        B
-      </Tool>
-      <span className="rs-editor__separator" aria-hidden="true" />
-      {([1, 2, 3] as const).map((level) => (
+    <EditableContext.Provider value={editable}>
+      <div className="rs-editor__toolbar" role="group" aria-label="Mise en forme">
         <Tool
-          key={level}
-          label={`Titre ${String(level)}`}
-          shortcut={`Control+Alt+${String(level)}`}
-          pressed={state.heading === level}
-          onRun={run((c) => c.setHeading({ level }))}
+          label="Gras"
+          shortcut="Control+B"
+          pressed={state.bold}
+          onRun={run((c) => c.toggleBold())}
         >
-          {`Titre ${String(level)}`}
+          G
         </Tool>
-      ))}
-      <Tool label="Paragraphe" shortcut="Control+Alt+0" onRun={run((c) => c.setParagraph())}>
-        ¶
-      </Tool>
-      <Tool
-        label="Citation"
-        shortcut="Control+Shift+B"
-        pressed={state.blockquote}
-        onRun={run((c) => c.toggleBlockquote())}
-      >
-        «»
-      </Tool>
-      <span className="rs-editor__separator" aria-hidden="true" />
-      <Tool
-        label="Monter le paragraphe"
-        shortcut="Alt+Shift+ArrowUp"
-        onRun={() => moveCurrentBlock(editor, 'up')}
-      >
-        ↑
-      </Tool>
-      <Tool
-        label="Descendre le paragraphe"
-        shortcut="Alt+Shift+ArrowDown"
-        onRun={() => moveCurrentBlock(editor, 'down')}
-      >
-        ↓
-      </Tool>
-      <span className="rs-editor__separator" aria-hidden="true" />
-      <Tool
-        label="Annuler"
-        shortcut="Control+Z"
-        disabled={!state.canUndo}
-        onRun={run((c) => c.undo())}
-      >
-        ↶
-      </Tool>
-      <Tool
-        label="Rétablir"
-        shortcut="Control+Y"
-        disabled={!state.canRedo}
-        onRun={run((c) => c.redo())}
-      >
-        ↷
-      </Tool>
-    </div>
+        <Tool
+          label="Italique"
+          shortcut="Control+I"
+          pressed={state.italic}
+          onRun={run((c) => c.toggleItalic())}
+        >
+          I
+        </Tool>
+        <Tool
+          label="Souligné"
+          shortcut="Control+U"
+          pressed={state.underline}
+          onRun={run((c) => c.toggleUnderline())}
+        >
+          S
+        </Tool>
+        <Tool
+          label="Barré"
+          shortcut="Control+Shift+X"
+          pressed={state.strike}
+          onRun={run((c) => c.toggleStrike())}
+        >
+          B
+        </Tool>
+        <span className="rs-editor__separator" aria-hidden="true" />
+        {([1, 2, 3] as const).map((level) => (
+          <Tool
+            key={level}
+            label={`Titre ${String(level)}`}
+            shortcut={`Control+Alt+${String(level)}`}
+            pressed={state.heading === level}
+            onRun={run((c) => c.setHeading({ level }))}
+          >
+            {`Titre ${String(level)}`}
+          </Tool>
+        ))}
+        <Tool label="Paragraphe" shortcut="Control+Alt+0" onRun={run((c) => c.setParagraph())}>
+          ¶
+        </Tool>
+        <Tool
+          label="Citation"
+          shortcut="Control+Shift+B"
+          pressed={state.blockquote}
+          onRun={run((c) => c.toggleBlockquote())}
+        >
+          «»
+        </Tool>
+        <span className="rs-editor__separator" aria-hidden="true" />
+        <Tool
+          label="Monter le paragraphe"
+          shortcut="Alt+Shift+ArrowUp"
+          onRun={() => moveCurrentBlock(editor, 'up')}
+        >
+          ↑
+        </Tool>
+        <Tool
+          label="Descendre le paragraphe"
+          shortcut="Alt+Shift+ArrowDown"
+          onRun={() => moveCurrentBlock(editor, 'down')}
+        >
+          ↓
+        </Tool>
+        <span className="rs-editor__separator" aria-hidden="true" />
+        <Tool
+          label="Annuler"
+          shortcut="Control+Z"
+          disabled={!state.canUndo}
+          onRun={run((c) => c.undo())}
+        >
+          ↶
+        </Tool>
+        <Tool
+          label="Rétablir"
+          shortcut="Control+Y"
+          disabled={!state.canRedo}
+          onRun={run((c) => c.redo())}
+        >
+          ↷
+        </Tool>
+      </div>
+    </EditableContext.Provider>
   );
 }
 
@@ -186,7 +197,14 @@ function Toolbar({ editor }: { readonly editor: Editor }) {
  * Éditeur d'une scène (L06.02 ; REQ-FUN-029.01, 029.03, 029.04). Une
  * instance par scène : l'historique d'annulation est propre à la scène.
  */
-export function SceneEditor({ blocks, label, onChange, handle, generateId }: SceneEditorProps) {
+export function SceneEditor({
+  blocks,
+  label,
+  onChange,
+  handle,
+  generateId,
+  editable = true,
+}: SceneEditorProps) {
   const newId = generateId ?? (() => crypto.randomUUID());
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -227,10 +245,29 @@ export function SceneEditor({ blocks, label, onChange, handle, generateId }: Sce
     return undefined;
   }, [editor]);
 
+  // Lecture seule : ni frappe, ni mise en forme, annoncée aux lecteurs d'écran.
+  useEffect(() => {
+    if (editor === null) {
+      return;
+    }
+
+    editor.setEditable(editable, false);
+    editor.view.dom.setAttribute('aria-readonly', String(!editable));
+  }, [editor, editable]);
+
   useImperativeHandle(
     handle,
     () => ({
       blocks: () => (editor === null ? [] : docToBlocks(editor.getJSON(), newId)),
+      currentBlockId: () => {
+        if (editor === null) {
+          return null;
+        }
+
+        const { doc, selection } = editor.state;
+        const id: unknown = doc.child(selection.$from.index(0)).attrs['blockId'];
+        return typeof id === 'string' ? id : null;
+      },
       focus: () => editor?.commands.focus('end'),
     }),
     [editor, newId],
@@ -242,7 +279,7 @@ export function SceneEditor({ blocks, label, onChange, handle, generateId }: Sce
 
   return (
     <div className="rs-editor">
-      <Toolbar editor={editor} />
+      <Toolbar editor={editor} editable={editable} />
       <EditorContent editor={editor} />
     </div>
   );
