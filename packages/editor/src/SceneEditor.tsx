@@ -16,6 +16,7 @@ import { Button } from '@roman-studio/ui';
 import { blocksToDoc, docToBlocks, type SceneBlock } from './convert.ts';
 import { createEditorExtensions, handleHeadingShortcut, moveCurrentBlock } from './extensions.ts';
 import { canInsertNote } from './media.ts';
+import { revealPassage } from './reveal.ts';
 import { editDialogFor, MediaTools, type MediaDialog, type MediaServices } from './MediaTools.tsx';
 
 /** Accès de l'écran Écriture au contenu de l'éditeur. */
@@ -25,6 +26,19 @@ export interface SceneEditorHandle {
   /** Identifiant du bloc où se trouve le curseur (L06.04 : scinder ici). */
   currentBlockId(): string | null;
   focus(): void;
+  /**
+   * Montre un passage trouvé (L07.04) : sélectionne la n-ième occurrence
+   * du texte visible du bloc, ou, à défaut (note, légende), place le
+   * curseur au début du bloc. Faux si le bloc n'est pas dans la scène.
+   */
+  reveal(target: RevealTarget): boolean;
+}
+
+export interface RevealTarget {
+  readonly blockId: string;
+  readonly query?: string;
+  readonly nth?: number;
+  readonly matchCase?: boolean;
 }
 
 export interface SceneEditorProps {
@@ -334,6 +348,7 @@ export function SceneEditor({
         return typeof id === 'string' ? id : null;
       },
       focus: () => editor?.commands.focus('end'),
+      reveal: (target) => (editor === null ? false : revealPassage(editor, target)),
     }),
     [editor, newId],
   );

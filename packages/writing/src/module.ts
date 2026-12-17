@@ -9,9 +9,10 @@ import {
   type ModuleDefinition,
 } from '@roman-studio/core';
 
-import { createRsBlock } from '@roman-studio/shared';
+import { createRsBlock, queryWords } from '@roman-studio/shared';
 
 import { applyChanges, changesSchema } from './changes.ts';
+import { findInManuscript } from './find.ts';
 import { LIBRARY_VIEWS, NOVEL_KINDS, type ManuscriptStore } from './store.ts';
 import { nameSchema, uuidSchema, type ManuscriptState } from './tree.ts';
 
@@ -312,6 +313,37 @@ export function manuscriptsModule(
         payload: z.strictObject({ manuscriptId: uuidSchema }),
         async handle({ manuscriptId }) {
           return { revisions: await store.history(manuscriptId) };
+        },
+      }),
+      defineCommand({
+        // Rechercher dans tout le roman (L07.04 ; REQ-FUN-033.01).
+        name: 'manuscripts:find',
+        mutates: false,
+        payload: z.strictObject({
+          manuscriptId: uuidSchema,
+          query: z
+            .string()
+            .max(200)
+            .refine((value) => value.trim() !== ''),
+          matchCase: z.boolean().optional(),
+        }),
+        async handle({ manuscriptId, query, matchCase }) {
+          const words = queryWords(query);
+
+          if (words.length === 0) {
+            throw new AppError('INVALID', 'Tapez au moins une lettre ou un chiffre.');
+          }
+
+          await activeEntry(manuscriptId);
+          const head = await store.head(manuscriptId);
+          const candidates = await store.findBlocks(manuscriptId, words);
+          return {
+            sequence: head.revision.sequence,
+            ...findInManuscript(head.state, query, {
+              candidates,
+              ...(matchCase === undefined ? {} : { matchCase }),
+            }),
+          };
         },
       }),
       defineCommand({

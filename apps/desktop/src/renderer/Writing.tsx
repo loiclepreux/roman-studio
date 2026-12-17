@@ -13,6 +13,7 @@ import { Button, Dialog, StatusMessage, TextField } from '@roman-studio/ui';
 import { z } from 'zod';
 
 import { leaveGuard, mutation, request, saves } from './api.ts';
+import { FindPanel, type Occurrence } from './FindPanel.tsx';
 import type { Novel } from './library.ts';
 import {
   mergeWithNext,
@@ -327,6 +328,21 @@ function Writer({ novel }: { readonly novel: Novel }) {
   /** Recharge l'éditeur après une scission ou une fusion (texte déplacé). */
   const [epoch, setEpoch] = useState(0);
   const [media] = useState(() => mediaServices(novel.manuscriptId));
+  /** Recherche dans le roman (L07.04). */
+  const [findOpen, setFindOpen] = useState(false);
+  const [findFocus, setFindFocus] = useState(0);
+  const [revealError, setRevealError] = useState<string | undefined>(undefined);
+  const [revealTick, setRevealTick] = useState(0);
+  const pendingReveal = useRef<
+    | {
+        sceneId: string;
+        blockId: string | undefined;
+        nth: number | undefined;
+        query: string;
+        matchCase: boolean;
+      }
+    | undefined
+  >(undefined);
 
   const sequence = useRef(0);
   const editor = useRef<SceneEditorHandle>(null);
@@ -509,6 +525,52 @@ function Writer({ novel }: { readonly novel: Novel }) {
     };
   }, [saveText]);
 
+  // Ctrl+Maj+F, n'importe où dans l'atelier : la recherche s'ouvre, son champ prend le focus.
+  useEffect(() => {
+    const open = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        !event.altKey &&
+        !event.getModifierState('AltGraph') &&
+        event.code === 'KeyF'
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        setFindOpen(true);
+        setFindFocus((value) => value + 1);
+      }
+    };
+    document.addEventListener('keydown', open, true);
+    return () => document.removeEventListener('keydown', open, true);
+  }, []);
+
+  // Passage demandé depuis la recherche : montré une fois la scène ouverte.
+  useEffect(() => {
+    const pending = pendingReveal.current;
+
+    if (pending === undefined || pending.sceneId !== sceneId || editor.current === null) {
+      return;
+    }
+
+    pendingReveal.current = undefined;
+
+    if (pending.blockId === undefined) {
+      return;
+    }
+
+    const shown = editor.current.reveal({
+      blockId: pending.blockId,
+      query: pending.query,
+      matchCase: pending.matchCase,
+      ...(pending.nth === undefined ? {} : { nth: pending.nth }),
+    });
+
+    if (!shown) {
+      setRevealError('Passage introuvable : le texte a changé depuis la recherche. Relancez-la.');
+    }
+  }, [sceneId, epoch, revealTick]);
+
   // Changement d'atelier : l'éditeur existe encore pendant ce nettoyage.
   useLayoutEffect(
     () => () => {
@@ -625,6 +687,40 @@ function Writer({ novel }: { readonly novel: Novel }) {
     });
   };
 
+  /** Aller au passage trouvé : la scène est ouverte (texte enregistré d'abord). */
+  const goTo = (occurrence: Occurrence, query: string, matchCase: boolean) => {
+    const chapter = chapters?.find((candidate) => candidate.id === occurrence.chapterId);
+    const target = occurrence.sceneId ?? chapter?.scenes[0]?.id;
+    setRevealError(undefined);
+
+    if (target === undefined) {
+      setRevealError('Ce chapitre ne contient encore aucune scène.');
+      return;
+    }
+
+    pendingReveal.current = {
+      sceneId: target,
+      blockId: occurrence.blockId,
+      nth: occurrence.kind === 'text' ? occurrence.nth : undefined,
+      query,
+      matchCase,
+    };
+
+    if (target === sceneId) {
+      setRevealTick((value) => value + 1);
+      return;
+    }
+
+    void saveText().then((failed) => {
+      if (failed === undefined) {
+        setSceneId(target);
+        setText({ kind: 'saved', at: null });
+      } else {
+        pendingReveal.current = undefined;
+      }
+    });
+  };
+
   if (loadError !== undefined) {
     return <StatusMessage status={{ state: 'error', message: loadError }} />;
   }
@@ -639,263 +735,302 @@ function Writer({ novel }: { readonly novel: Novel }) {
   const locked = located?.chapter.locked === true;
 
   return (
-    <div
-      className="writing"
-      onKeyDownCapture={(event) => {
-        if (
-          (event.ctrlKey || event.metaKey) &&
-          event.shiftKey &&
-          !event.altKey &&
-          event.key === 'Enter' &&
-          located !== undefined &&
-          located.chapter.locked !== true
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          split(located.scene.id);
-        }
-      }}
-      onKeyDown={(event) => {
-        if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
-          event.preventDefault();
-          void saveText();
-        }
-      }}
-    >
-      <nav className="writing__plan" aria-label="Plan du roman">
-        {chapters.length === 0 ? (
-          <p className="writing__empty">Commencez par créer un chapitre.</p>
-        ) : (
-          <ol className="writing__chapters">
-            {chapters.map((chapter) => (
-              <li key={chapter.id} className="writing__chapter" data-testid="chapter">
-                <div className="writing__row">
-                  <span className="writing__chapter-title">{sceneTitle(chapter)}</span>
-                  {chapter.locked === true ? (
-                    <span className="writing__badge" data-testid="chapter-locked">
-                      Verrouillé
-                    </span>
-                  ) : null}
-                </div>
-                <div className="writing__row writing__row--actions">
+    <>
+      <div className="writing__tools">
+        <Button
+          variant={findOpen ? 'secondary' : 'quiet'}
+          aria-expanded={findOpen}
+          aria-keyshortcuts="Control+Shift+F"
+          title="Rechercher dans le roman (Ctrl + Maj + F)"
+          onClick={() => {
+            setFindOpen((open) => !open);
+            setFindFocus((value) => value + 1);
+          }}
+        >
+          Rechercher dans le roman
+        </Button>
+      </div>
+      {findOpen ? (
+        <FindPanel
+          manuscriptId={novel.manuscriptId}
+          outline={chapters}
+          focusSignal={findFocus}
+          beforeSearch={saveText}
+          onGo={goTo}
+          onClose={() => setFindOpen(false)}
+        />
+      ) : null}
+      {revealError === undefined ? null : (
+        <StatusMessage status={{ state: 'error', message: revealError }} />
+      )}
+      <div
+        className="writing"
+        onKeyDownCapture={(event) => {
+          if (
+            (event.ctrlKey || event.metaKey) &&
+            event.shiftKey &&
+            !event.altKey &&
+            event.key === 'Enter' &&
+            located !== undefined &&
+            located.chapter.locked !== true
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            split(located.scene.id);
+          }
+        }}
+        onKeyDown={(event) => {
+          if (
+            (event.ctrlKey || event.metaKey) &&
+            !event.altKey &&
+            event.key.toLowerCase() === 's'
+          ) {
+            event.preventDefault();
+            void saveText();
+          }
+        }}
+      >
+        <nav className="writing__plan" aria-label="Plan du roman">
+          {chapters.length === 0 ? (
+            <p className="writing__empty">Commencez par créer un chapitre.</p>
+          ) : (
+            <ol className="writing__chapters">
+              {chapters.map((chapter) => (
+                <li key={chapter.id} className="writing__chapter" data-testid="chapter">
+                  <div className="writing__row">
+                    <span className="writing__chapter-title">{sceneTitle(chapter)}</span>
+                    {chapter.locked === true ? (
+                      <span className="writing__badge" data-testid="chapter-locked">
+                        Verrouillé
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="writing__row writing__row--actions">
+                    <Button
+                      variant="quiet"
+                      className="writing__small"
+                      aria-label={`${chapter.locked === true ? 'Déverrouiller' : 'Verrouiller'} le chapitre ${sceneTitle(chapter)}`}
+                      onClick={() =>
+                        void structure(
+                          [
+                            {
+                              op: 'setChapterLock',
+                              chapterId: chapter.id,
+                              locked: chapter.locked !== true,
+                            },
+                          ],
+                          chapter.locked === true ? 'Chapitre déverrouillé' : 'Chapitre verrouillé',
+                        )
+                      }
+                    >
+                      {chapter.locked === true ? 'Déverrouiller' : 'Verrouiller'}
+                    </Button>
+                    <RenameDialog
+                      what="le chapitre"
+                      disabled={chapter.locked === true}
+                      current={chapter.title}
+                      onRename={(title) =>
+                        structure(
+                          [{ op: 'renameChapter', chapterId: chapter.id, title }],
+                          'Chapitre renommé',
+                        )
+                      }
+                    />
+                  </div>
+                  <ol className="writing__scenes">
+                    {chapter.scenes.map((scene) => (
+                      <li key={scene.id} className="writing__scene-item">
+                        <button
+                          type="button"
+                          className="writing__scene"
+                          aria-current={scene.id === sceneId ? 'true' : undefined}
+                          onClick={() => openScene(scene)}
+                        >
+                          {sceneTitle(scene)}
+                        </button>
+                        <span className="writing__status" data-testid="scene-status">
+                          {STATUS_LABELS[scene.status as SceneStatus]}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
                   <Button
                     variant="quiet"
                     className="writing__small"
-                    aria-label={`${chapter.locked === true ? 'Déverrouiller' : 'Verrouiller'} le chapitre ${sceneTitle(chapter)}`}
-                    onClick={() =>
+                    aria-label={`Nouvelle scène dans ${sceneTitle(chapter)}`}
+                    disabled={chapter.locked === true}
+                    onClick={() => addScene(chapter)}
+                  >
+                    + Nouvelle scène
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <Button variant="secondary" onClick={addChapter}>
+            Nouveau chapitre
+          </Button>
+        </nav>
+
+        <section className="writing__scene-panel" aria-label="Scène ouverte">
+          {actionError === undefined ? null : (
+            <StatusMessage status={{ state: 'error', message: actionError }} />
+          )}
+          {text.kind === 'error' ? (
+            <div data-testid="text-error">
+              <StatusMessage
+                status={{
+                  state: 'error',
+                  message: `Échec de l’enregistrement. ${text.message} Votre texte est toujours affiché.`,
+                  onRetry: () => retryText.current(),
+                }}
+              />
+            </div>
+          ) : null}
+          {located === undefined ? (
+            <p className="writing__empty">Choisissez ou créez une scène dans le plan.</p>
+          ) : (
+            <>
+              <div className="writing__scene-header">
+                <h2 data-testid="scene-title">{sceneTitle(located.scene)}</h2>
+                <RenameDialog
+                  what="la scène"
+                  disabled={locked}
+                  current={located.scene.title}
+                  onRename={(title) =>
+                    structure(
+                      [{ op: 'renameScene', sceneId: located.scene.id, title }],
+                      'Scène renommée',
+                    )
+                  }
+                />
+                <div className="rs-field writing__status-field">
+                  <label className="rs-field__label" htmlFor="rs-scene-status">
+                    Statut
+                  </label>
+                  <select
+                    id="rs-scene-status"
+                    className="rs-field__input"
+                    value={located.scene.status}
+                    disabled={locked}
+                    onChange={(event) =>
                       void structure(
                         [
                           {
-                            op: 'setChapterLock',
-                            chapterId: chapter.id,
-                            locked: chapter.locked !== true,
+                            op: 'setSceneStatus',
+                            sceneId: located.scene.id,
+                            status: event.target.value as SceneStatus,
                           },
                         ],
-                        chapter.locked === true ? 'Chapitre déverrouillé' : 'Chapitre verrouillé',
+                        'Statut de la scène',
                       )
                     }
                   >
-                    {chapter.locked === true ? 'Déverrouiller' : 'Verrouiller'}
-                  </Button>
-                  <RenameDialog
-                    what="le chapitre"
-                    disabled={chapter.locked === true}
-                    current={chapter.title}
-                    onRename={(title) =>
-                      structure(
-                        [{ op: 'renameChapter', chapterId: chapter.id, title }],
-                        'Chapitre renommé',
-                      )
-                    }
-                  />
+                    {(Object.keys(STATUS_LABELS) as SceneStatus[]).map((status) => (
+                      <option key={status} value={status}>
+                        {STATUS_LABELS[status]}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <ol className="writing__scenes">
-                  {chapter.scenes.map((scene) => (
-                    <li key={scene.id} className="writing__scene-item">
-                      <button
-                        type="button"
-                        className="writing__scene"
-                        aria-current={scene.id === sceneId ? 'true' : undefined}
-                        onClick={() => openScene(scene)}
-                      >
-                        {sceneTitle(scene)}
-                      </button>
-                      <span className="writing__status" data-testid="scene-status">
-                        {STATUS_LABELS[scene.status as SceneStatus]}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
+                <p
+                  className="writing__state"
+                  aria-live="polite"
+                  data-testid="text-state"
+                  data-state={text.kind}
+                >
+                  {textLabel(text)}
+                </p>
+              </div>
+              <div className="writing__structure" role="group" aria-label="Structure de la scène">
                 <Button
                   variant="quiet"
                   className="writing__small"
-                  aria-label={`Nouvelle scène dans ${sceneTitle(chapter)}`}
-                  disabled={chapter.locked === true}
-                  onClick={() => addScene(chapter)}
-                >
-                  + Nouvelle scène
-                </Button>
-              </li>
-            ))}
-          </ol>
-        )}
-        <Button variant="secondary" onClick={addChapter}>
-          Nouveau chapitre
-        </Button>
-      </nav>
-
-      <section className="writing__scene-panel" aria-label="Scène ouverte">
-        {actionError === undefined ? null : (
-          <StatusMessage status={{ state: 'error', message: actionError }} />
-        )}
-        {text.kind === 'error' ? (
-          <div data-testid="text-error">
-            <StatusMessage
-              status={{
-                state: 'error',
-                message: `Échec de l’enregistrement. ${text.message} Votre texte est toujours affiché.`,
-                onRetry: () => retryText.current(),
-              }}
-            />
-          </div>
-        ) : null}
-        {located === undefined ? (
-          <p className="writing__empty">Choisissez ou créez une scène dans le plan.</p>
-        ) : (
-          <>
-            <div className="writing__scene-header">
-              <h2 data-testid="scene-title">{sceneTitle(located.scene)}</h2>
-              <RenameDialog
-                what="la scène"
-                disabled={locked}
-                current={located.scene.title}
-                onRename={(title) =>
-                  structure(
-                    [{ op: 'renameScene', sceneId: located.scene.id, title }],
-                    'Scène renommée',
-                  )
-                }
-              />
-              <div className="rs-field writing__status-field">
-                <label className="rs-field__label" htmlFor="rs-scene-status">
-                  Statut
-                </label>
-                <select
-                  id="rs-scene-status"
-                  className="rs-field__input"
-                  value={located.scene.status}
+                  aria-keyshortcuts="Control+Shift+Enter"
+                  title="Scinder ici (Ctrl + Maj + Entrée)"
                   disabled={locked}
-                  onChange={(event) =>
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => split(located.scene.id)}
+                >
+                  Scinder ici
+                </Button>
+                <Button
+                  variant="quiet"
+                  className="writing__small"
+                  disabled={locked || nextScene(chapters, located.scene.id) === undefined}
+                  onClick={() =>
                     void structure(
-                      [
-                        {
-                          op: 'setSceneStatus',
-                          sceneId: located.scene.id,
-                          status: event.target.value as SceneStatus,
-                        },
-                      ],
-                      'Statut de la scène',
+                      () =>
+                        mergeWithNext(current(), located.scene.id) ??
+                        'Aucune scène suivante dans ce chapitre.',
+                      'Scènes fusionnées',
                     )
                   }
                 >
-                  {(Object.keys(STATUS_LABELS) as SceneStatus[]).map((status) => (
-                    <option key={status} value={status}>
-                      {STATUS_LABELS[status]}
-                    </option>
-                  ))}
-                </select>
+                  Fusionner avec la suivante
+                </Button>
+                <Button
+                  variant="quiet"
+                  className="writing__small"
+                  disabled={locked || shiftScene(chapters, located.scene.id, -1) === undefined}
+                  onClick={() =>
+                    void structure(
+                      shiftScene(chapters, located.scene.id, -1) ?? [],
+                      'Scène déplacée',
+                    )
+                  }
+                >
+                  Monter la scène
+                </Button>
+                <Button
+                  variant="quiet"
+                  className="writing__small"
+                  disabled={locked || shiftScene(chapters, located.scene.id, 1) === undefined}
+                  onClick={() =>
+                    void structure(
+                      shiftScene(chapters, located.scene.id, 1) ?? [],
+                      'Scène déplacée',
+                    )
+                  }
+                >
+                  Descendre la scène
+                </Button>
+                <MoveDialog
+                  scene={sceneTitle(located.scene)}
+                  disabled={locked}
+                  targets={chapters.filter(
+                    (chapter) => chapter.id !== located.chapter.id && chapter.locked !== true,
+                  )}
+                  onMove={(chapterId) =>
+                    structure(
+                      () =>
+                        moveSceneTo(current(), located.scene.id, chapterId) ??
+                        'Choisissez un autre chapitre.',
+                      'Scène déplacée',
+                    )
+                  }
+                />
               </div>
-              <p
-                className="writing__state"
-                aria-live="polite"
-                data-testid="text-state"
-                data-state={text.kind}
-              >
-                {textLabel(text)}
-              </p>
-            </div>
-            <div className="writing__structure" role="group" aria-label="Structure de la scène">
-              <Button
-                variant="quiet"
-                className="writing__small"
-                aria-keyshortcuts="Control+Shift+Enter"
-                title="Scinder ici (Ctrl + Maj + Entrée)"
-                disabled={locked}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => split(located.scene.id)}
-              >
-                Scinder ici
-              </Button>
-              <Button
-                variant="quiet"
-                className="writing__small"
-                disabled={locked || nextScene(chapters, located.scene.id) === undefined}
-                onClick={() =>
-                  void structure(
-                    () =>
-                      mergeWithNext(current(), located.scene.id) ??
-                      'Aucune scène suivante dans ce chapitre.',
-                    'Scènes fusionnées',
-                  )
-                }
-              >
-                Fusionner avec la suivante
-              </Button>
-              <Button
-                variant="quiet"
-                className="writing__small"
-                disabled={locked || shiftScene(chapters, located.scene.id, -1) === undefined}
-                onClick={() =>
-                  void structure(shiftScene(chapters, located.scene.id, -1) ?? [], 'Scène déplacée')
-                }
-              >
-                Monter la scène
-              </Button>
-              <Button
-                variant="quiet"
-                className="writing__small"
-                disabled={locked || shiftScene(chapters, located.scene.id, 1) === undefined}
-                onClick={() =>
-                  void structure(shiftScene(chapters, located.scene.id, 1) ?? [], 'Scène déplacée')
-                }
-              >
-                Descendre la scène
-              </Button>
-              <MoveDialog
-                scene={sceneTitle(located.scene)}
-                disabled={locked}
-                targets={chapters.filter(
-                  (chapter) => chapter.id !== located.chapter.id && chapter.locked !== true,
-                )}
-                onMove={(chapterId) =>
-                  structure(
-                    () =>
-                      moveSceneTo(current(), located.scene.id, chapterId) ??
-                      'Choisissez un autre chapitre.',
-                    'Scène déplacée',
-                  )
-                }
+              {locked ? (
+                <p className="writing__locked" role="note" data-testid="locked-note">
+                  Chapitre verrouillé : le texte est en lecture seule. Déverrouillez le chapitre
+                  dans le plan pour le modifier.
+                </p>
+              ) : null}
+              <SceneEditor
+                key={`${located.scene.id}:${String(epoch)}`}
+                editable={!locked}
+                media={media}
+                blocks={saved.current.get(located.scene.id) ?? located.scene.blocks}
+                label={`Texte de la scène ${sceneTitle(located.scene)}`}
+                handle={editor}
+                onChange={changed}
               />
-            </div>
-            {locked ? (
-              <p className="writing__locked" role="note" data-testid="locked-note">
-                Chapitre verrouillé : le texte est en lecture seule. Déverrouillez le chapitre dans
-                le plan pour le modifier.
-              </p>
-            ) : null}
-            <SceneEditor
-              key={`${located.scene.id}:${String(epoch)}`}
-              editable={!locked}
-              media={media}
-              blocks={saved.current.get(located.scene.id) ?? located.scene.blocks}
-              label={`Texte de la scène ${sceneTitle(located.scene)}`}
-              handle={editor}
-              onChange={changed}
-            />
-          </>
-        )}
-      </section>
-    </div>
+            </>
+          )}
+        </section>
+      </div>
+    </>
   );
 }
 

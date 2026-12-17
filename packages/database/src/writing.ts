@@ -815,6 +815,23 @@ export class SqliteManuscriptStore implements ManuscriptStore {
     }
   }
 
+  findBlocks(manuscriptId: string, words: readonly string[]): Promise<ReadonlySet<string>> {
+    // Les mots ne contiennent que des lettres et des chiffres : la phrase est sûre.
+    if (words.length === 0 || words.some((word) => !/^[\p{L}\p{N}]+$/u.test(word))) {
+      return Promise.resolve(new Set());
+    }
+
+    return Promise.resolve(
+      new Set(
+        this.#all(
+          'SELECT block_id FROM search_index WHERE search_index MATCH ? AND manuscript_id = ?',
+          `text : "${words.join(' ')}"`,
+          manuscriptId,
+        ).map((row) => String(row['block_id'])),
+      ),
+    );
+  }
+
   search(projectId: string, query: string, limit: number): Promise<readonly SearchHit[]> {
     const fts = toFtsQuery(query);
 

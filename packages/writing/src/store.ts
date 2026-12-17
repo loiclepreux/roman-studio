@@ -134,4 +134,10 @@ export interface ManuscriptStore {
   annex(manuscriptId: string, sequence: number): Promise<ImportAnnex | undefined>;
 
   search(projectId: string, query: string, limit: number): Promise<readonly SearchHit[]>;
+
+  /**
+   * Blocs publiés du manuscrit contenant ces mots, consécutifs, dans
+   * l'ordre (index FTS5 ; L07.04). Mots repliés : minuscules, sans accent.
+   */
+  findBlocks(manuscriptId: string, words: readonly string[]): Promise<ReadonlySet<string>>;
 }

@@ -245,4 +245,16 @@ export class MemoryManuscriptStore implements ManuscriptStore {
 
     return Promise.resolve(hits);
   }
+
+  /** Sans index : tous les blocs publiés (la vérification exacte fait le tri). */
+  findBlocks(manuscriptId: string): Promise<ReadonlySet<string>> {
+    const state = this.manuscripts.get(manuscriptId)?.revisions.at(-1)?.state ?? EMPTY_MANUSCRIPT;
+    return Promise.resolve(
+      new Set(
+        state.chapters.flatMap((chapter) =>
+          chapter.scenes.flatMap((scene) => scene.blocks.map((block) => block.id)),
+        ),
+      ),
+    );
+  }
 }
