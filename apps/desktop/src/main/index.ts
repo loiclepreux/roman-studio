@@ -16,7 +16,10 @@ import {
   AssetStore,
   migrations,
   openWorkspaceDatabase,
+  SOURCES_FOLDER,
+  SourceStore,
   SqliteIdempotencyStore,
+  SqliteImportStore,
   SqliteManuscriptStore,
   SqlitePrivacyStore,
   SqliteSettingsStore,
@@ -28,6 +31,7 @@ import { manuscriptsModule } from '@roman-studio/writing';
 
 import { assetsModule } from './assetsModule.ts';
 import { FileTokenStore } from './fileTokens.ts';
+import { importsModule } from './importsModule.ts';
 import { filesModule } from './filesModule.ts';
 import { runIsolated, unpackedPath } from './isolatedWorker.ts';
 import { FileJournal } from './journal.ts';
@@ -72,6 +76,10 @@ const trustedOrigin = developmentOrigin ?? APP_ORIGIN;
 const csp = contentSecurityPolicy(developmentOrigin);
 const rendererRoot = join(import.meta.dirname, '../renderer');
 const inspectWorker = unpackedPath(join(import.meta.dirname, 'inspect.js'));
+const docxWorker = unpackedPath(join(import.meta.dirname, 'docx.js'));
+
+/** Analyse Word (L07.02) : jusqu'à 2 minutes et 256 Mo de réponse (images comprises). */
+const DOCX_WORKER_LIMITS = { timeoutMs: 120_000, maxOutputBytes: 256 * 1024 * 1024 };
 
 /**
  * Durée de vie des jetons de fichier. Raccourcie uniquement pour les
@@ -411,6 +419,24 @@ void app.whenReady().then(() => {
       tokens,
       // Le type est vérifié au contenu à l'import ; le filtre n'aide qu'au choix.
       chooseImage: () => chooseFile([{ name: 'Images', extensions: ['png', 'jpg', 'jpeg'] }]),
+    }),
+  );
+
+  // Importation Word (L07.02) : copies immuables dans Documents\Roman Studio\sources ;
+  // au démarrage, l'attente est vidée et les copies orphelines retirées.
+  const imports = new SqliteImportStore(database);
+  const sources = new SourceStore(join(workspaceDirectory(documents, override), SOURCES_FOLDER));
+  sources.cleanup(imports.referencedSources());
+  registry.register(
+    importsModule({
+      tokens,
+      chooseDocument: () => chooseFile([{ name: 'Documents Word', extensions: ['docx'] }]),
+      analyze: (document) =>
+        runIsolated(docxWorker, { document: document.toString('base64') }, DOCX_WORKER_LIMITS),
+      sources,
+      assets,
+      manuscripts,
+      imports,
     }),
   );
 

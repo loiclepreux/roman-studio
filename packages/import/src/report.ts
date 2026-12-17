@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
 
-import { z } from 'zod';
-
 import { blockPlainText } from '@roman-studio/shared';
 
 import { analyzeDocx, type Analysis, type Anomaly, type Variant } from './analyze.ts';
-import { DEFAULT_LIMITS, type ImportLimits } from './config.ts';
+import type { ImportLimits } from './config.ts';
+import { ANALYSIS_VERSION, APP_LIMITS, importReportSchema, type ImportReport } from './contract.ts';
 import { compareWithMammoth, type MammothComparison } from './mammothCheck.ts';
 import { splitManuscript, type ImportedManuscript } from './structure.ts';
 import { IMPORTABLE_IMAGES, upgradeToV2 } from './upgrade.ts';
@@ -16,15 +15,6 @@ import { IMPORTABLE_IMAGES, upgradeToV2 } from './upgrade.ts';
  * scènes, inventaire, pertes nommées, éléments exclus. Rien n'est écrit :
  * la création du roman, après confirmation, vient en L07.02.
  */
-
-export const ANALYSIS_VERSION = 1;
-
-/** Limites de l'application : document de 64 Mo, image de 25 Mo (comme L04.03). */
-export const APP_LIMITS: ImportLimits = {
-  ...DEFAULT_LIMITS,
-  maxDocxBytes: 64 * 1024 * 1024,
-  maxResourceBytes: 25 * 1024 * 1024,
-};
 
 /** Libellés français des pertes (texte gardé, mise en forme ou objet non repris). */
 const LOSS_LABELS: Readonly<Record<string, string>> = {
@@ -64,89 +54,6 @@ const LOSS_LABELS: Readonly<Record<string, string>> = {
   'table-too-large': 'Tableau trop grand : texte gardé hors tableau',
   'title-format': 'Mise en forme des titres de chapitre ou de scène',
 };
-
-const lossSchema = z.strictObject({
-  code: z.string(),
-  label: z.string(),
-  count: z.number().int().positive(),
-});
-
-const excludedSchema = z.strictObject({
-  kind: z.enum([
-    'macros',
-    'ole',
-    'external',
-    'comments',
-    'headers-footers',
-    'textboxes',
-    'equations',
-    'fields',
-    'links',
-    'bookmarks',
-    'shapes',
-    'toc',
-  ]),
-  label: z.string(),
-  count: z.number().int().positive(),
-  names: z.array(z.string()).max(50),
-});
-
-const inventorySchema = z.strictObject({
-  chapters: z.number().int(),
-  scenes: z.number().int(),
-  paragraphs: z.number().int(),
-  headings: z.number().int(),
-  lists: z.number().int(),
-  tables: z.number().int(),
-  images: z.number().int(),
-  footnotes: z.number().int(),
-  endnotes: z.number().int(),
-  sceneBreaks: z.number().int(),
-  sections: z.number().int(),
-  comments: z.number().int(),
-  trackedChanges: z.number().int(),
-  characters: z.number().int(),
-});
-
-export const importReportSchema = z.strictObject({
-  version: z.literal(ANALYSIS_VERSION),
-  source: z.strictObject({
-    sha256: z.string(),
-    size: z.number().int(),
-    title: z.string().optional(),
-  }),
-  inventory: inventorySchema,
-  losses: z.array(lossSchema),
-  excluded: z.array(excludedSchema),
-  trackedChanges: z.strictObject({
-    insertions: z.number().int(),
-    deletions: z.number().int(),
-    moves: z.number().int(),
-    formatting: z.number().int(),
-    authors: z.array(z.string()),
-  }),
-  noChapter: z.boolean(),
-  textChecks: z.array(
-    z.strictObject({
-      part: z.string(),
-      equal: z.boolean(),
-      missing: z.number(),
-      extra: z.number(),
-    }),
-  ),
-  mammoth: z.strictObject({ available: z.boolean(), missing: z.number(), extra: z.number() }),
-  anomalies: z.array(
-    z.strictObject({
-      code: z.string(),
-      severity: z.enum(['blocking', 'major', 'minor', 'info']),
-      message: z.string(),
-    }),
-  ),
-  /** Faux tant qu'une anomalie bloquante (texte divergent…) existe. */
-  activationAllowed: z.boolean(),
-});
-
-export type ImportReport = z.infer<typeof importReportSchema>;
 
 export interface ImportedImage {
   readonly sha256: string;
@@ -279,11 +186,25 @@ function prepareVariant(variant: Variant, media: ReadonlySet<string>) {
   return { upgrade, manuscript };
 }
 
-const publicAnomaly = (anomaly: Anomaly) => ({
-  code: anomaly.code,
-  severity: anomaly.severity,
-  message: anomaly.message,
-});
+/** Regroupe les anomalies par code, la plus grave d'abord. */
+function groupAnomalies(anomalies: readonly Anomaly[]): ImportReport['anomalies'] {
+  const order = ['blocking', 'major', 'minor', 'info'];
+  const groups = new Map<string, ImportReport['anomalies'][number]>();
+
+  for (const anomaly of anomalies) {
+    const known = groups.get(anomaly.code);
+    groups.set(
+      anomaly.code,
+      known === undefined
+        ? { code: anomaly.code, severity: anomaly.severity, message: anomaly.message, count: 1 }
+        : { ...known, count: known.count + 1 },
+    );
+  }
+
+  return [...groups.values()]
+    .sort((left, right) => order.indexOf(left.severity) - order.indexOf(right.severity))
+    .slice(0, 200);
+}
 
 /**
  * Analyse un document Word reçu en mémoire. Aucune écriture, aucun accès
@@ -330,7 +251,7 @@ export async function analyzeDocument(
     noChapter: final.manuscript.noChapter,
     textChecks: analysis.textChecks,
     mammoth,
-    anomalies: anomalies.map(publicAnomaly),
+    anomalies: groupAnomalies(anomalies),
     activationAllowed: !anomalies.some((anomaly) => anomaly.severity === 'blocking'),
   } satisfies ImportReport);
 

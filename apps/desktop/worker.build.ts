@@ -23,7 +23,7 @@ export async function buildIsolatedWorker(
       minify: false,
       target: 'node22',
       rollupOptions: {
-        output: { entryFileNames: `${name}.js`, format: 'es', inlineDynamicImports: true },
+        output: { entryFileNames: `${name}.js`, format: 'es', codeSplitting: false },
       },
     },
   });

@@ -17,6 +17,7 @@ import { buildIsolatedWorker } from './worker.build.ts';
 const bundledPackages = [
   '@roman-studio/core',
   '@roman-studio/database',
+  '@roman-studio/import',
   '@roman-studio/shared',
   '@roman-studio/writing',
   'zod',

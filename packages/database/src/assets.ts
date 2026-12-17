@@ -12,6 +12,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -53,6 +54,7 @@ const STAGING_FOLDER = '.staging';
 /** Fichiers retirés en attente : effacés seulement une fois la ligne supprimée pour de bon. */
 const REMOVED_FOLDER = '.retires';
 const PARTIAL_SUFFIX = '.partial';
+const INCOMING_SUFFIX = '.entrant';
 const SHA256 = /^[0-9a-f]{64}$/u;
 
 export interface AssetInfo {
@@ -187,7 +189,8 @@ export class AssetStore {
     }
 
     for (const name of readdirSync(staging)) {
-      if (name.endsWith(PARTIAL_SUFFIX)) {
+      // .entrant : image reçue en mémoire, coupée avant sa copie (importBytes).
+      if (name.endsWith(PARTIAL_SUFFIX) || name.endsWith(INCOMING_SUFFIX)) {
         rmSync(join(staging, name), { force: true });
         removed += 1;
       }
@@ -329,6 +332,28 @@ export class AssetStore {
   }
 
   /** Importe une image depuis un chemin du disque (déjà autorisé). */
+  /**
+   * Importe une image reçue en mémoire (L07.02 : images d'un document
+   * Word). Même chemin que importFile : copie en deux temps, type vérifié
+   * au contenu, déduplication par empreinte.
+   */
+  async importBytes(bytes: Uint8Array): Promise<ImportedAsset> {
+    if (bytes.length > ASSET_MAX_BYTES) {
+      throw tooLarge();
+    }
+
+    const staging = join(this.#root, STAGING_FOLDER);
+    const incoming = join(staging, `${randomUUID()}${INCOMING_SUFFIX}`);
+    mkdirSync(staging, { recursive: true });
+    writeFileSync(incoming, bytes, { flag: 'wx' });
+
+    try {
+      return await this.importFile(incoming);
+    } finally {
+      rmSync(incoming, { force: true });
+    }
+  }
+
   async importFile(source: string): Promise<ImportedAsset> {
     let size: number;
 

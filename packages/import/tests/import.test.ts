@@ -266,6 +266,43 @@ describe('Découpage en chapitres et scènes (décision de l’auteur)', () => {
   });
 });
 
+describe('Rapport : anomalies regroupées (L07.02)', () => {
+  it('une ligne par sorte, avec son nombre ; les plus graves d’abord', async () => {
+    const analysis = await analyze({
+      macros: true,
+      blocks: [
+        h1('Chapitre'),
+        p('', { style: 'Heading1', runs: [] }),
+        p('Texte fictif.'),
+        p('', { style: 'Heading1', runs: [] }),
+        p('', { runs: [{ t: 'Liées ' }, { image: 0 }, { image: 1 }] }),
+        { table: true, grid: 3, rows: [{ cells: [{ content: [p('A')] }, { content: [p('B')] }] }] },
+      ],
+      images: [
+        {
+          part: 'word/media/image1.png',
+          bytes: png(2, 2, 1),
+          external: 'https://exemple.invalid/a.png',
+        },
+        {
+          part: 'word/media/image2.png',
+          bytes: png(2, 2, 2),
+          external: 'https://exemple.invalid/b.png',
+        },
+      ],
+    });
+
+    expect(
+      analysis.report.anomalies.map((anomaly) => [anomaly.code, anomaly.severity, anomaly.count]),
+    ).toEqual([
+      ['TABLE_STRUCTURE_INCONSISTENT', 'major', 1],
+      ['MACROS_PRESENT', 'minor', 1],
+      ['EMPTY_HEADING', 'minor', 2],
+      ['IMAGE_EXTERNAL', 'minor', 2],
+    ]);
+  });
+});
+
 describe('Éléments exclus, jamais exécutés (CA-031.03, CA-002.03)', () => {
   it('macro : signalée comme exclue, jamais exécutée ; le texte est importé', async () => {
     const analysis = await analyze({ blocks: [h1('Chapitre'), p('Texte fictif.')], macros: true });
