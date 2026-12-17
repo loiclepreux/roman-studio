@@ -8,6 +8,25 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Lot L06 — projets, manuscrits et éditeur (2026-12-17)
+
+- Réceptionné par l'auteur (D33) : 15 exigences conformes, sans réserve ;
+  contrôle complet sous Windows 1 574 essais réussis, aucun échec ;
+  72 essais de bout en bout ; application empaquetée (schéma 11) et
+  vérification réseau conformes.
+- Vie des ouvrages : roman ou nouvelle, métadonnées et synopsis, copie,
+  archives, corbeille, suppression définitive après le titre retapé
+  (migration 10).
+- `packages/editor` : éditeur Tiptap limité au format RS-DOC, une scène à
+  la fois, identifiants de blocs stables, raccourcis compatibles AZERTY,
+  tableaux, images (texte alternatif obligatoire) et notes.
+- Enregistrement automatique 2 s après la frappe, états « en attente »,
+  « enregistré à », échec explicite avec « Réessayer » ; texte retrouvé
+  après une coupure brutale.
+- Structure : scinder, fusionner, déplacer des scènes, statuts, verrou de
+  chapitre refusé par le domaine (migration 11).
+- Constats techniques L06-C1 à L06-C5 dans `docs/project/l06-closure.md`.
+
 ### Lot L05 — interface Royal Midnight (2026-12-16)
 
 - Réceptionné par l'auteur (D31) : 16 exigences conformes, sans réserve,
