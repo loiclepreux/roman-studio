@@ -176,6 +176,14 @@ describe('Copie immuable de l’original (CA-002.01)', () => {
 
     expect(await app.data('imports:list', {})).toEqual({ manuscriptIds: [manuscriptId] });
 
+    // Instantané automatique de la version importée (L08.01).
+    expect(
+      (await app.data<{ snapshots: unknown[] }>('manuscripts:versions', { manuscriptId }))
+        .snapshots,
+    ).toMatchObject([
+      { name: 'Importation de « phare-fictif.docx »', sequence: 2, origin: 'auto' },
+    ]);
+
     const report = await app.data<{
       sourceName: string;
       report: { inventory: { images: number } };

@@ -627,3 +627,80 @@ dd {
 .find__blocked {
   font-style: italic;
 }
+
+/* Historique et instantanés (L08.01) */
+.history {
+  margin-bottom: var(--rs-space-4);
+  padding: var(--rs-space-4);
+  border: 1px solid var(--rs-color-slate);
+  border-radius: var(--rs-radius);
+  background: var(--rs-color-surface);
+}
+
+.history__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rs-space-2);
+}
+
+.history__title {
+  margin: 0 auto 0 0;
+  font-size: 1.15rem;
+}
+
+.history__heading {
+  margin: var(--rs-space-4) 0 var(--rs-space-2);
+  font-size: 1rem;
+}
+
+.history__snapshots,
+.history__versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history__snapshot,
+.history__version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rs-space-2);
+  padding: var(--rs-space-1) 0;
+  border-bottom: 1px solid var(--rs-color-slate);
+}
+
+.history__days {
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.history__date {
+  margin: var(--rs-space-3) 0 var(--rs-space-1);
+  font-size: 0.95rem;
+  text-transform: capitalize;
+}
+
+.history__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.history__message,
+.history__badge {
+  font-style: italic;
+}
+
+.history__actions {
+  display: flex;
+  gap: var(--rs-space-2);
+}
+
+.history__text h3 {
+  margin: var(--rs-space-4) 0 var(--rs-space-2);
+}
+
+.history__text h4 {
+  margin: var(--rs-space-3) 0 var(--rs-space-1);
+}

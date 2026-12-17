@@ -8,10 +8,13 @@ import type {
   NovelKind,
   CommitRequest,
   CommitResult,
+  HistoryPage,
   ManuscriptSnapshot,
   ManuscriptStore,
   RevisionInfo,
   SearchHit,
+  SnapshotInfo,
+  SnapshotRequest,
 } from '../../src/store.ts';
 import { EMPTY_MANUSCRIPT, type ManuscriptState } from '../../src/tree.ts';
 
@@ -212,6 +215,63 @@ export class MemoryManuscriptStore implements ManuscriptStore {
       ...(request.annex === undefined ? {} : { annex: request.annex }),
     });
     return Promise.resolve({ revision: info, reindexedBlocks: 0 });
+  }
+
+  readonly snapshotsByManuscript = new Map<string, SnapshotInfo[]>();
+
+  historyPage(
+    manuscriptId: string,
+    before: number | undefined,
+    limit: number,
+  ): Promise<HistoryPage> {
+    const older = this.#get(manuscriptId)
+      .revisions.map((entry) => entry.info)
+      .filter((info) => before === undefined || info.sequence < before)
+      .reverse();
+    return Promise.resolve({ revisions: older.slice(0, limit), more: older.length > limit });
+  }
+
+  snapshots(manuscriptId: string): Promise<readonly SnapshotInfo[]> {
+    this.#get(manuscriptId);
+    return Promise.resolve([...(this.snapshotsByManuscript.get(manuscriptId) ?? [])].reverse());
+  }
+
+  createSnapshot(request: SnapshotRequest): Promise<SnapshotInfo> {
+    if (this.#get(request.manuscriptId).revisions[request.sequence - 1] === undefined) {
+      return Promise.reject(new AppError('NOT_FOUND', 'Révision introuvable.'));
+    }
+
+    const info: SnapshotInfo = {
+      snapshotId: request.snapshotId,
+      sequence: request.sequence,
+      name: request.name,
+      origin: request.origin,
+      createdAt: request.now,
+    };
+    this.snapshotsByManuscript.set(request.manuscriptId, [
+      ...(this.snapshotsByManuscript.get(request.manuscriptId) ?? []),
+      info,
+    ]);
+    return Promise.resolve(info);
+  }
+
+  renameSnapshot(
+    manuscriptId: string,
+    snapshotId: string,
+    name: string,
+    now: string,
+  ): Promise<SnapshotInfo> {
+    const list = this.snapshotsByManuscript.get(manuscriptId) ?? [];
+    const index = list.findIndex((snapshot) => snapshot.snapshotId === snapshotId);
+    const current = list[index];
+
+    if (current === undefined) {
+      return Promise.reject(new AppError('NOT_FOUND', 'Instantané introuvable.'));
+    }
+
+    const renamed = { ...current, name, renamedAt: now };
+    list[index] = renamed;
+    return Promise.resolve(renamed);
   }
 
   history(manuscriptId: string): Promise<readonly RevisionInfo[]> {

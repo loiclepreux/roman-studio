@@ -346,6 +346,16 @@ export function importsModule(dependencies: ImportsModuleDependencies): ModuleDe
             now: at,
             annex,
           });
+          // Instantané automatique de la version importée (L08.01 ; RM-069).
+          const label = `Importation de « ${entry.name} »`;
+          await dependencies.manuscripts.createSnapshot({
+            snapshotId: randomUUID(),
+            manuscriptId,
+            sequence: revision.sequence,
+            name: label.length > 200 ? `${label.slice(0, 199)}…` : label,
+            origin: 'auto',
+            now: at,
+          });
 
           for (const asset of used) {
             dependencies.assets.link(manuscriptId, asset, at);

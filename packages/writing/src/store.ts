@@ -17,6 +17,34 @@ export interface RevisionInfo {
   readonly createdAt: string;
 }
 
+/** Instantané (L08.01 ; REQ-FUN-069.01) : étiquette nommée sur une révision immuable. */
+export type SnapshotOrigin = 'manual' | 'auto';
+
+export interface SnapshotInfo {
+  readonly snapshotId: string;
+  readonly sequence: number;
+  readonly name: string;
+  readonly origin: SnapshotOrigin;
+  readonly createdAt: string;
+  readonly renamedAt?: string;
+}
+
+export interface SnapshotRequest {
+  readonly snapshotId: string;
+  readonly manuscriptId: string;
+  readonly sequence: number;
+  readonly name: string;
+  readonly origin: SnapshotOrigin;
+  readonly now: string;
+}
+
+/** Page d'historique (L08.01 ; REQ-FUN-069.02) : de la plus récente à la plus ancienne. */
+export interface HistoryPage {
+  readonly revisions: readonly RevisionInfo[];
+  /** Vrai s'il reste des révisions plus anciennes. */
+  readonly more: boolean;
+}
+
 export interface ManuscriptSnapshot {
   readonly projectId: string;
   readonly manuscriptId: string;
@@ -140,4 +168,25 @@ export interface ManuscriptStore {
    * l'ordre (index FTS5 ; L07.04). Mots repliés : minuscules, sans accent.
    */
   findBlocks(manuscriptId: string, words: readonly string[]): Promise<ReadonlySet<string>>;
+
+  /** Révisions antérieures à la séquence « before » (toutes si absente), plus récentes d'abord. */
+  historyPage(
+    manuscriptId: string,
+    before: number | undefined,
+    limit: number,
+  ): Promise<HistoryPage>;
+
+  /** Instantanés du manuscrit, du plus récent au plus ancien. */
+  snapshots(manuscriptId: string): Promise<readonly SnapshotInfo[]>;
+
+  /** Pose un instantané sur une révision existante (NOT_FOUND sinon). */
+  createSnapshot(request: SnapshotRequest): Promise<SnapshotInfo>;
+
+  /** Renomme un instantané du manuscrit (NOT_FOUND s'il n'en fait pas partie). */
+  renameSnapshot(
+    manuscriptId: string,
+    snapshotId: string,
+    name: string,
+    now: string,
+  ): Promise<SnapshotInfo>;
 }

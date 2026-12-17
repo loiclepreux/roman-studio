@@ -23,6 +23,23 @@ export interface ManuscriptsModuleOptions {
 }
 
 const messageSchema = z.string().max(500).optional();
+
+/** Nom d'instantané (L08.01) : 1 à 200 caractères visibles, sans retour à la ligne. */
+const snapshotNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine(
+    (value) =>
+      ![...value].some((character) => {
+        const code = character.charCodeAt(0);
+        return code < 0x20 || code === 0x7f;
+      }),
+  );
+
+/** Nom d'un instantané automatique, raccourci si besoin. */
+const autoName = (name: string) => (name.length > 200 ? `${name.slice(0, 199)}…` : name);
 const kindSchema = z.enum(NOVEL_KINDS);
 const synopsisSchema = z.string().max(5000);
 
@@ -296,6 +313,15 @@ export function manuscriptsModule(
         async handle({ manuscriptId, sequence, message }, context) {
           const expectedSequence = expectedRevision(context);
           const target = await store.revision(manuscriptId, sequence);
+          // Instantané automatique de la version remplacée (RM-069 : avant opération massive).
+          await store.createSnapshot({
+            snapshotId: newId(),
+            manuscriptId,
+            sequence: expectedSequence,
+            name: `Avant la restauration de la version ${String(sequence)}`,
+            origin: 'auto',
+            now: now(),
+          });
 
           return store.commit({
             manuscriptId,
@@ -306,6 +332,53 @@ export function manuscriptsModule(
             state: target.state,
             now: now(),
           });
+        },
+      }),
+      defineCommand({
+        // Historique paginé et instantanés (L08.01 ; REQ-FUN-069.01, 069.02).
+        name: 'manuscripts:versions',
+        mutates: false,
+        payload: z.strictObject({
+          manuscriptId: uuidSchema,
+          before: z.number().int().min(1).optional(),
+          limit: z.number().int().min(1).max(100).optional(),
+        }),
+        async handle({ manuscriptId, before, limit }) {
+          const page = await store.historyPage(manuscriptId, before, limit ?? 50);
+          return { ...page, snapshots: await store.snapshots(manuscriptId) };
+        },
+      }),
+      defineCommand({
+        name: 'manuscripts:createSnapshot',
+        mutates: true,
+        payload: z.strictObject({
+          manuscriptId: uuidSchema,
+          sequence: z.number().int().min(1),
+          name: snapshotNameSchema,
+        }),
+        async handle({ manuscriptId, sequence, name }) {
+          await activeEntry(manuscriptId);
+          return store.createSnapshot({
+            snapshotId: newId(),
+            manuscriptId,
+            sequence,
+            name,
+            origin: 'manual',
+            now: now(),
+          });
+        },
+      }),
+      defineCommand({
+        name: 'manuscripts:renameSnapshot',
+        mutates: true,
+        payload: z.strictObject({
+          manuscriptId: uuidSchema,
+          snapshotId: uuidSchema,
+          name: snapshotNameSchema,
+        }),
+        async handle({ manuscriptId, snapshotId, name }) {
+          await activeEntry(manuscriptId);
+          return store.renameSnapshot(manuscriptId, snapshotId, name, now());
         },
       }),
       defineCommand({
@@ -394,6 +467,14 @@ export function manuscriptsModule(
             occurrenceIds,
             matchCase === undefined ? {} : { matchCase },
           );
+          await store.createSnapshot({
+            snapshotId: newId(),
+            manuscriptId,
+            sequence: expectedSequence,
+            name: autoName(`Avant le remplacement de « ${query.trim()} » par « ${replacement} »`),
+            origin: 'auto',
+            now: now(),
+          });
           const result = await store.commit({
             manuscriptId,
             expectedSequence,

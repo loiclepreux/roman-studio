@@ -8,6 +8,7 @@ import { revisionsMigration } from './revisions.ts';
 import { searchMigration } from './search.ts';
 import { settingsMigration } from './settings.ts';
 import { importsMigration } from './imports.ts';
+import { snapshotsMigration } from './snapshots.ts';
 import { locksMigration } from './locks.ts';
 import { worksMigration } from './works.ts';
 import { structureMigration } from './structure.ts';
@@ -25,6 +26,7 @@ export { revisionsMigration } from './revisions.ts';
 export { searchMigration } from './search.ts';
 export { settingsMigration } from './settings.ts';
 export { importsMigration } from './imports.ts';
+export { snapshotsMigration } from './snapshots.ts';
 export { locksMigration } from './locks.ts';
 export { worksMigration } from './works.ts';
 export { ENTITY_KINDS, structureMigration, type EntityKind } from './structure.ts';
@@ -47,4 +49,5 @@ export const migrations: readonly Migration[] = [
   worksMigration,
   locksMigration,
   importsMigration,
+  snapshotsMigration,
 ];

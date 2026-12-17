@@ -13,6 +13,7 @@ import {
   type ChapterState,
   type CommitRequest,
   type CommitResult,
+  type HistoryPage,
   type ImportAnnex,
   type LibraryEntry,
   type LibraryView,
@@ -24,6 +25,9 @@ import {
   type RevisionKind,
   type SceneState,
   type SearchHit,
+  type SnapshotInfo,
+  type SnapshotOrigin,
+  type SnapshotRequest,
 } from '@roman-studio/writing';
 
 import { translateStorageError } from './sqliteErrors.ts';
@@ -36,6 +40,7 @@ const LIBRARY_SELECT = `SELECT p.id AS project_id, m.id AS manuscript_id, p.titl
 
 /** Tables portant project_id, effacées après celles qui n'ont que manuscript_id. */
 const PURGED_BY_PROJECT = [
+  'snapshots',
   'imports',
   'revision_annexes',
   'scene_manifests',
@@ -778,6 +783,125 @@ export class SqliteManuscriptStore implements ManuscriptStore {
         createdAt: now,
       },
       reindexedBlocks: this.#reindex(published, versions, projectId, manuscriptId),
+    };
+  }
+
+  historyPage(
+    manuscriptId: string,
+    before: number | undefined,
+    limit: number,
+  ): Promise<HistoryPage> {
+    try {
+      this.#manuscript(manuscriptId);
+      const rows = this.#all(
+        `SELECT id FROM revisions WHERE manuscript_id = ? AND sequence < ?
+         ORDER BY sequence DESC LIMIT ?`,
+        manuscriptId,
+        before ?? Number.MAX_SAFE_INTEGER,
+        limit + 1,
+      );
+      return Promise.resolve({
+        revisions: rows.slice(0, limit).map((row) => this.#revisionInfo(String(row['id']))),
+        more: rows.length > limit,
+      });
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
+  }
+
+  snapshots(manuscriptId: string): Promise<readonly SnapshotInfo[]> {
+    try {
+      this.#manuscript(manuscriptId);
+      return Promise.resolve(
+        this.#all(
+          `SELECT s.id FROM snapshots s WHERE s.manuscript_id = ?
+           ORDER BY s.created_at DESC, s.id`,
+          manuscriptId,
+        ).map((row) => this.#snapshotInfo(String(row['id']))),
+      );
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
+  }
+
+  createSnapshot(request: SnapshotRequest): Promise<SnapshotInfo> {
+    try {
+      const { projectId } = this.#manuscript(request.manuscriptId);
+      const revision = this.#get(
+        'SELECT id FROM revisions WHERE manuscript_id = ? AND sequence = ?',
+        request.manuscriptId,
+        request.sequence,
+      );
+
+      if (revision === undefined) {
+        throw new AppError('NOT_FOUND', 'Révision introuvable.');
+      }
+
+      this.#run(
+        `INSERT INTO snapshots (id, project_id, manuscript_id, revision_id, name, origin, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        request.snapshotId,
+        projectId,
+        request.manuscriptId,
+        String(revision['id']),
+        request.name,
+        request.origin,
+        request.now,
+      );
+      return Promise.resolve(this.#snapshotInfo(request.snapshotId));
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
+  }
+
+  renameSnapshot(
+    manuscriptId: string,
+    snapshotId: string,
+    name: string,
+    now: string,
+  ): Promise<SnapshotInfo> {
+    try {
+      this.#manuscript(manuscriptId);
+      const row = this.#get(
+        'SELECT id FROM snapshots WHERE id = ? AND manuscript_id = ?',
+        snapshotId,
+        manuscriptId,
+      );
+
+      if (row === undefined) {
+        throw new AppError('NOT_FOUND', 'Instantané introuvable.');
+      }
+
+      this.#run(
+        'UPDATE snapshots SET name = ?, renamed_at = ? WHERE id = ?',
+        name,
+        now,
+        snapshotId,
+      );
+      return Promise.resolve(this.#snapshotInfo(snapshotId));
+    } catch (error) {
+      return Promise.reject(error as Error);
+    }
+  }
+
+  #snapshotInfo(snapshotId: string): SnapshotInfo {
+    const row = this.#get(
+      `SELECT s.id, s.name, s.origin, s.created_at, s.renamed_at, r.sequence
+       FROM snapshots s JOIN revisions r ON r.id = s.revision_id WHERE s.id = ?`,
+      snapshotId,
+    );
+
+    if (row === undefined) {
+      throw new AppError('NOT_FOUND', 'Instantané introuvable.');
+    }
+
+    return {
+      snapshotId: String(row['id']),
+      sequence: Number(row['sequence']),
+      name: String(row['name']),
+      origin: String(row['origin']) as SnapshotOrigin,
+      createdAt: String(row['created_at']),
+      ...(row['renamed_at'] === null ? {} : { renamedAt: String(row['renamed_at']) }),
     };
   }
 

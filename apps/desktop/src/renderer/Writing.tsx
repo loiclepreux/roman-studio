@@ -13,6 +13,7 @@ import { Button, Dialog, StatusMessage, TextField } from '@roman-studio/ui';
 import { z } from 'zod';
 
 import { leaveGuard, mutation, request, saves } from './api.ts';
+import { HistoryPanel } from './HistoryPanel.tsx';
 import {
   FindPanel,
   type Occurrence,
@@ -346,6 +347,8 @@ function Writer({ novel }: { readonly novel: Novel }) {
   const [media] = useState(() => mediaServices(novel.manuscriptId));
   /** Recherche dans le roman (L07.04). */
   const [findOpen, setFindOpen] = useState(false);
+  /** Historique et instantanés (L08.01). */
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [findFocus, setFindFocus] = useState(0);
   const [revealError, setRevealError] = useState<string | undefined>(undefined);
   const [revealTick, setRevealTick] = useState(0);
@@ -782,6 +785,45 @@ function Writer({ novel }: { readonly novel: Novel }) {
     });
   };
 
+  /** Historique (L08.01) : le texte en cours est enregistré, la version actuelle est rendue. */
+  const prepareHistory = useCallback(async (): Promise<
+    { sequence: number } | { failed: string }
+  > => {
+    const failed = await saveText();
+    return failed === undefined ? { sequence: sequence.current } : { failed };
+  }, [saveText]);
+
+  /** Restaurer une version : nouvelle version, refusée si le texte a changé entre-temps. */
+  const restoreVersion = async (target: number): Promise<string | undefined> => {
+    const failed = await saveText();
+
+    if (failed !== undefined) {
+      return failed;
+    }
+
+    return enqueue(async () => {
+      const response = await saves.track(async () =>
+        changedSchema.parse(
+          await window.romanStudio.invoke('manuscripts:restore', {
+            ...mutation({ manuscriptId: novel.manuscriptId, sequence: target }),
+            expectedRevision: sequence.current,
+          }),
+        ),
+      );
+
+      if (!response.ok) {
+        return response.error.code === 'CONFLICT'
+          ? 'Le texte a changé entre-temps : actualisez l’historique, puis recommencez.'
+          : response.error.message;
+      }
+
+      sequence.current = response.data.revision.sequence;
+      await read();
+      setEpoch((value) => value + 1);
+      return undefined;
+    });
+  };
+
   /** Aller au passage trouvé : la scène est ouverte (texte enregistré d'abord). */
   const goTo = (occurrence: Occurrence, query: string, matchCase: boolean) => {
     const chapter = chapters?.find((candidate) => candidate.id === occurrence.chapterId);
@@ -844,7 +886,22 @@ function Writer({ novel }: { readonly novel: Novel }) {
         >
           Rechercher dans le roman
         </Button>
+        <Button
+          variant={historyOpen ? 'secondary' : 'quiet'}
+          aria-expanded={historyOpen}
+          onClick={() => setHistoryOpen((open) => !open)}
+        >
+          Historique
+        </Button>
       </div>
+      {historyOpen ? (
+        <HistoryPanel
+          manuscriptId={novel.manuscriptId}
+          prepare={prepareHistory}
+          onRestore={restoreVersion}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
       {findOpen ? (
         <FindPanel
           manuscriptId={novel.manuscriptId}
