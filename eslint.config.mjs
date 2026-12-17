@@ -224,6 +224,47 @@ export default [
   },
 
   {
+    // Importation Word (L07.01 ; REQ-FUN-031) : analyse en mémoire, prévue
+    // pour le worker isolé. Ni Electron, ni réseau, ni disque, ni processus ;
+    // ni noyau, ni stockage, ni domaine.
+    name: 'roman-studio/boundaries-import',
+    files: ['packages/import/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['electron', 'electron/*'],
+              message: "L'importation n'a pas accès à Electron.",
+            },
+            {
+              group: [
+                'node:fs',
+                'node:fs/*',
+                'node:net',
+                'node:http',
+                'node:https',
+                'node:http2',
+                'node:tls',
+                'node:dns',
+                'node:dgram',
+                'node:child_process',
+                'node:worker_threads',
+              ],
+              message: "L'analyse est faite en mémoire : ni disque, ni réseau, ni processus.",
+            },
+            {
+              group: ['@roman-studio/core', '@roman-studio/database', '@roman-studio/writing'],
+              message: "L'importation ne dépend ni du noyau, ni du stockage, ni du domaine.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     // Éditeur de scène (L06.02 ; REQ-FUN-029) : Tiptap, React, design
     // system et contrats RS-DOC. Ni Node.js, ni Electron, ni noyau, ni
     // stockage, ni domaine : il ne fait que convertir et afficher.

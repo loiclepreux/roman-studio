@@ -22,6 +22,7 @@
     "@roman-studio/core": "workspace:*",
     "@roman-studio/database": "workspace:*",
     "@roman-studio/editor": "workspace:*",
+    "@roman-studio/import": "workspace:*",
     "@roman-studio/shared": "workspace:*",
     "@roman-studio/ui": "workspace:*",
     "@roman-studio/writing": "workspace:*",

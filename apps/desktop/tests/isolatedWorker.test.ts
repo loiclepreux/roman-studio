@@ -199,9 +199,11 @@ describe('Code du worker « inspect »', () => {
   });
 
   it('n’importe aucun module : ni disque, ni réseau, ni processus', () => {
+    // Le worker « docx » (L07.01) importe l'analyse Word : son fichier
+    // construit est contrôlé dans tests/docxWorker.test.ts.
     const workers = new URL('../src/worker/', import.meta.url);
 
-    for (const name of readdirSync(workers)) {
+    for (const name of readdirSync(workers).filter((file) => file !== 'docx.ts')) {
       const source = readFileSync(new URL(name, workers), 'utf8');
 
       expect(source, name).not.toMatch(/^\s*import\s/mu);

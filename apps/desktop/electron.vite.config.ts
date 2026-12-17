@@ -2,6 +2,9 @@ import { resolve } from 'node:path';
 
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
+import type { Plugin } from 'vite';
+
+import { buildIsolatedWorker } from './worker.build.ts';
 
 /**
  * Construction de l'application de bureau (L03.04a).
@@ -19,8 +22,18 @@ const bundledPackages = [
   'zod',
 ];
 
+/** Worker isolé construit à part, d'un seul tenant (L07.01, voir worker.build.ts). */
+function isolatedWorker(name: string, entry: string): Plugin {
+  return {
+    name: `roman-studio-worker-${name}`,
+    apply: 'build',
+    closeBundle: () => buildIsolatedWorker(entry, resolve('out/main'), name),
+  };
+}
+
 export default defineConfig({
   main: {
+    plugins: [isolatedWorker('docx', resolve('src/worker/docx.ts'))],
     build: {
       externalizeDeps: { exclude: bundledPackages },
       rollupOptions: {

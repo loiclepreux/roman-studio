@@ -1,0 +1,27 @@
+{
+  "name": "@roman-studio/import",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Importation Word de Roman Studio (L07) : lecture sous garde, analyse et conversion vers RS-DOC v2, inventaire et rapport des pertes",
+  "type": "module",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@roman-studio/shared": "workspace:*",
+    "mammoth": "1.13.1",
+    "parse5": "8.1.1",
+    "saxes": "6.0.0",
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/yauzl": "3.4.0",
+    "docx": "9.16.2"
+  }
+}

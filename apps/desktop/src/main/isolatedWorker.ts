@@ -56,6 +56,8 @@ export interface IsolatedOptions {
   /** Exécutable Electron ; par défaut celui du processus courant. */
   readonly executable?: string;
   readonly timeoutMs?: number;
+  /** Taille maximale de la réponse (L07.01 : un roman importé dépasse 1 Mo). */
+  readonly maxOutputBytes?: number;
 }
 
 /** Exécute un script isolé : requête JSON en entrée, réponse JSON en sortie. */
@@ -100,7 +102,7 @@ export function runIsolated(
     child.stdout.on('data', (chunk: Buffer) => {
       received += chunk.length;
 
-      if (received > WORKER_OUTPUT_MAX_BYTES) {
+      if (received > (options.maxOutputBytes ?? WORKER_OUTPUT_MAX_BYTES)) {
         settle(failed());
         return;
       }

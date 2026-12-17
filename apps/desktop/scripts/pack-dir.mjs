@@ -48,7 +48,7 @@ writeFileSync(
         electronVersion: source.devDependencies.electron,
         directories: { output: '..' },
         files: ['out/**/*', 'package.json'],
-        asarUnpack: ['out/main/inspect.js'],
+        asarUnpack: ['out/main/inspect.js', 'out/main/docx.js'],
         npmRebuild: false,
       },
     },
