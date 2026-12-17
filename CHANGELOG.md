@@ -8,6 +8,25 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Lot L07 — importation Word et recherche (2026-12-17)
+
+- Réceptionné par l'auteur (D37) : 8 exigences conformes, sans réserve ;
+  contrôle complet sous Windows 1 656 essais réussis, aucun échec ;
+  95 essais de bout en bout ; application empaquetée (schéma 12) et
+  vérification réseau conformes.
+- `packages/import` : analyse d'un document Word dans un worker isolé
+  (sans réseau, disque ni processus), inventaire, pertes et éléments
+  exclus (macros, objets intégrés) jamais exécutés.
+- Importation : zone d'attente de 30 minutes, copie immuable de
+  l'original dans `sources/`, rien créé avant « Importer », confirmation
+  en une transaction (migration 12) ; écran de la Bibliothèque avec le
+  rapport avant décision et le choix des modifications suivies.
+- Recherche dans tout le roman (Ctrl+Maj+F) : index FTS5 puis
+  vérification exacte, titres, notes, tableaux et légendes compris.
+- Remplacement prévisualisé, cas par cas : rien de coché d'avance,
+  chapitres verrouillés exclus, « Annuler ce remplacement ».
+- Constats techniques L07-C1 à L07-C5 dans `docs/project/l07-closure.md`.
+
 ### Lot L06 — projets, manuscrits et éditeur (2026-12-17)
 
 - Réceptionné par l'auteur (D33) : 15 exigences conformes, sans réserve ;

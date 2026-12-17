@@ -25,8 +25,8 @@ qui reste le référentiel détaillé des exigences.
 | Projet                 | Roman Studio           |
 | Version active         | V0.1                   |
 | Version stable cible   | V1.0                   |
-| Lot actif              | L07                    |
-| Étape active           | Préparation du lot L07 |
+| Lot actif              | L08                    |
+| Étape active           | Préparation du lot L08 |
 | Sous-étape active      | Préparation            |
 | Branche Git            | main                   |
 | État général           | Prototypage technique  |
@@ -151,12 +151,12 @@ Elle ne constitue pas une livraison officielle.
 | L04 | Persistance et intégrité des données   | Réceptionné |
 | L05 | Interface et design system             | Réceptionné |
 | L06 | Projets, manuscrits et éditeur         | Réceptionné |
-| L07 | Importation Word et recherche          | En cours    |
-| L08 | Révisions, sauvegardes et récupération | Planifié    |
+| L07 | Importation Word et recherche          | Réceptionné |
+| L08 | Révisions, sauvegardes et récupération | En cours    |
 | L09 | Exportation et distribution            | Planifié    |
 | L10 | Réception de la version V0.1           | Planifié    |
 
-Nombre de lots réceptionnés : 6 sur 10.
+Nombre de lots réceptionnés : 7 sur 10.
 Bilan de clôture du lot L02 : `docs/project/l02-closure.md`.
 Bilan de clôture du lot L03 : `docs/project/l03-closure.md`
 (preuves : `docs/project/l03-acceptance.md`).
@@ -166,6 +166,8 @@ Bilan de clôture du lot L05 : `docs/project/l05-closure.md`
 (preuves : `docs/project/l05-acceptance.md`).
 Bilan de clôture du lot L06 : `docs/project/l06-closure.md`
 (preuves : `docs/project/l06-acceptance.md`).
+Bilan de clôture du lot L07 : `docs/project/l07-closure.md`
+(preuves : `docs/project/l07-acceptance.md`).
 
 ## 9. Avancement du lot L01
 
