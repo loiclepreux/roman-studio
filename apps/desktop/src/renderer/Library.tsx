@@ -15,6 +15,7 @@ import {
   type NovelEntry,
   type NovelKind,
 } from './library.ts';
+import { ImportDialog, StoredReportDialog } from './ImportDialog.tsx';
 import { Onboarding } from './Onboarding.tsx';
 
 /**
@@ -45,6 +46,9 @@ const librarySchema = responseSchema(
 
 /** Réponse d'une commande d'écriture : seul le succès compte ici. */
 const writeSchema = responseSchema(z.unknown());
+
+/** Romans importés d'un document Word (L07.03). */
+const importedSchema = responseSchema(z.strictObject({ manuscriptIds: z.array(z.string()) }));
 
 export type LibraryView = 'active' | 'archives' | 'corbeille';
 
@@ -314,12 +318,14 @@ function PurgeDialog({
 function NovelCard({
   novel,
   view,
+  imported,
   onOpen,
   onChanged,
   onRemoved,
 }: {
   readonly novel: NovelEntry;
   readonly view: LibraryView;
+  readonly imported: boolean;
   readonly onOpen: (novel: Novel) => void;
   readonly onChanged: () => void;
   readonly onRemoved: (manuscriptId: string) => void;
@@ -380,6 +386,9 @@ function NovelCard({
               </Button>
             ) : null}
             <EditNovelDialog novel={novel} onSaved={onChanged} />
+            {imported ? (
+              <StoredReportDialog manuscriptId={novel.manuscriptId} title={novel.title} />
+            ) : null}
             <Button
               variant="quiet"
               aria-label={`Dupliquer ${novel.title}`}
@@ -434,9 +443,15 @@ export function LibraryPage({
   const [novels, setNovels] = useState<z.infer<typeof librarySchema> | null>(null);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<NovelKind | 'tous'>('tous');
+  const [imported, setImported] = useState<ReadonlySet<string>>(new Set());
+  const [notice, setNotice] = useState<string | undefined>(undefined);
 
   const load = useCallback(() => {
     setNovels(null);
+    void window.romanStudio.invoke('imports:list', request({})).then((response) => {
+      const parsed = importedSchema.parse(response);
+      setImported(new Set(parsed.ok ? parsed.data.manuscriptIds : []));
+    });
     void window.romanStudio.invoke('manuscripts:library', request({ view })).then((response) => {
       setNovels(librarySchema.parse(response));
     });
@@ -454,7 +469,16 @@ export function LibraryPage({
         <div className="page__actions">
           <NewNovelDialog
             onCreated={() => {
+              setNotice(undefined);
               setView('active');
+              load();
+            }}
+          />
+          <ImportDialog
+            onImported={(title) => {
+              setNotice(`Roman importé : « ${title} ».`);
+              setView('active');
+              setQuery('');
               load();
             }}
           />
@@ -472,6 +496,10 @@ export function LibraryPage({
           </Dialog>
         </div>
       </div>
+
+      {notice === undefined ? null : (
+        <StatusMessage status={{ state: 'success', message: notice }} />
+      )}
 
       {showOnboarding ? <Onboarding onDone={onOnboardingDone} /> : null}
 
@@ -518,7 +546,7 @@ export function LibraryPage({
       ) : novels.data.novels.length === 0 ? (
         <p className="library__empty">
           {view === 'active'
-            ? 'Aucun roman pour l’instant. Créez le premier avec « Nouveau roman ».'
+            ? 'Aucun roman pour l’instant. Créez le premier avec « Nouveau roman », ou importez un document Word.'
             : view === 'archives'
               ? 'Aucun ouvrage archivé.'
               : 'La corbeille est vide.'}
@@ -552,6 +580,7 @@ export function LibraryPage({
                 key={novel.manuscriptId}
                 novel={novel}
                 view={view}
+                imported={imported.has(novel.manuscriptId)}
                 onOpen={onOpen}
                 onChanged={load}
                 onRemoved={onRemoved}

@@ -472,3 +472,30 @@ dd {
   border-left: 3px solid var(--rs-color-accent);
   background: var(--rs-color-surface);
 }
+
+/* Importation Word (L07.03) */
+.import-report {
+  width: 100%;
+}
+
+.import-report h3 {
+  margin: var(--rs-space-4) 0 var(--rs-space-2);
+  font-size: 1rem;
+}
+
+.import-report p {
+  margin: 0;
+}
+
+.import-report__list {
+  margin: 0;
+  padding-left: var(--rs-space-5);
+}
+
+.import-report__list li + li {
+  margin-top: var(--rs-space-1);
+}
+
+.import-report__list [data-severity='blocking'] strong {
+  color: var(--rs-color-error);
+}

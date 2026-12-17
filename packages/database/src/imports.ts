@@ -226,6 +226,14 @@ export class SqliteImportStore {
     };
   }
 
+  /** Romans importés (lien « Rapport d'importation » de la Bibliothèque, L07.03). */
+  manuscriptIds(): string[] {
+    return this.#database
+      .prepare('SELECT manuscript_id AS id FROM imports ORDER BY imported_at, manuscript_id')
+      .all()
+      .map((row) => String(row['id']));
+  }
+
   /** Empreintes des copies encore citées (nettoyage au démarrage). */
   referencedSources(): Set<string> {
     return new Set(

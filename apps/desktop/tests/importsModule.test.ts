@@ -174,6 +174,8 @@ describe('Copie immuable de l’original (CA-002.01)', () => {
     });
     expect(app.count('SELECT COUNT(*) FROM revision_annexes')).toBe(1);
 
+    expect(await app.data('imports:list', {})).toEqual({ manuscriptIds: [manuscriptId] });
+
     const report = await app.data<{
       sourceName: string;
       report: { inventory: { images: number } };

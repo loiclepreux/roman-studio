@@ -373,6 +373,14 @@ export function importsModule(dependencies: ImportsModuleDependencies): ModuleDe
         },
       }),
       defineCommand({
+        name: 'imports:list',
+        mutates: false,
+        payload: z.strictObject({}),
+        handle() {
+          return Promise.resolve({ manuscriptIds: dependencies.imports.manuscriptIds() });
+        },
+      }),
+      defineCommand({
         name: 'imports:report',
         mutates: false,
         payload: z.strictObject({ manuscriptId: uuidSchema }),
