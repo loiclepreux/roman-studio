@@ -590,3 +590,40 @@ dd {
 .find__kind {
   font-style: italic;
 }
+
+/* Remplacement prévisualisé (L07.05) */
+.find__actions,
+.find__done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rs-space-2);
+  margin-top: var(--rs-space-3);
+}
+
+.find__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rs-space-2);
+  cursor: default;
+}
+
+.find__choice input {
+  margin-top: 0.3em;
+}
+
+.find__choice del {
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.find__choice ins {
+  text-decoration: underline;
+  background: var(--rs-color-accent);
+  color: var(--rs-color-background);
+  border-radius: 2px;
+}
+
+.find__blocked {
+  font-style: italic;
+}

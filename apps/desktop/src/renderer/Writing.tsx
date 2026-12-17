@@ -13,7 +13,12 @@ import { Button, Dialog, StatusMessage, TextField } from '@roman-studio/ui';
 import { z } from 'zod';
 
 import { leaveGuard, mutation, request, saves } from './api.ts';
-import { FindPanel, type Occurrence } from './FindPanel.tsx';
+import {
+  FindPanel,
+  type Occurrence,
+  type ReplaceOutcome,
+  type ReplaceRequest,
+} from './FindPanel.tsx';
 import type { Novel } from './library.ts';
 import {
   mergeWithNext,
@@ -128,6 +133,17 @@ function mediaServices(manuscriptId: string): MediaServices {
 
 const changedSchema = responseSchema(
   z.object({ revision: z.object({ sequence: z.number() }).loose() }).loose(),
+);
+
+/** Remplacement prévisualisé (L07.05). */
+const replacedSchema = responseSchema(
+  z
+    .object({
+      revision: z.object({ sequence: z.number() }).loose(),
+      replaced: z.number().int(),
+      previousSequence: z.number().int(),
+    })
+    .loose(),
 );
 
 type Chapter = z.infer<typeof chapterSchema>;
@@ -687,6 +703,85 @@ function Writer({ novel }: { readonly novel: Novel }) {
     });
   };
 
+  /**
+   * Remplacement confirmé (L07.05) : le texte en cours est enregistré, puis
+   * le remplacement est fait par le domaine, en une révision ; la scène
+   * ouverte est rechargée. Refusé si le texte a changé depuis l'aperçu.
+   */
+  const replaceText = async (wanted: ReplaceRequest): Promise<ReplaceOutcome> => {
+    const failed = await saveText();
+
+    if (failed !== undefined) {
+      return { ok: false, message: failed };
+    }
+
+    return enqueue(async () => {
+      const response = await saves.track(async () =>
+        replacedSchema.parse(
+          await window.romanStudio.invoke('manuscripts:replace', {
+            ...mutation({
+              manuscriptId: novel.manuscriptId,
+              query: wanted.query,
+              matchCase: wanted.matchCase,
+              replacement: wanted.replacement,
+              occurrenceIds: wanted.occurrenceIds,
+            }),
+            expectedRevision: wanted.sequence,
+          }),
+        ),
+      );
+
+      if (!response.ok) {
+        return { ok: false as const, message: response.error.message };
+      }
+
+      sequence.current = response.data.revision.sequence;
+      await read();
+      setEpoch((value) => value + 1);
+      return {
+        ok: true as const,
+        replaced: response.data.replaced,
+        before: response.data.previousSequence,
+        after: response.data.revision.sequence,
+      };
+    });
+  };
+
+  /** « Annuler ce remplacement » : la révision d'avant est rétablie, si rien n'a changé depuis. */
+  const undoReplace = async (before: number, after: number): Promise<string | undefined> => {
+    const failed = await saveText();
+
+    if (failed !== undefined) {
+      return failed;
+    }
+
+    return enqueue(async () => {
+      const response = await saves.track(async () =>
+        changedSchema.parse(
+          await window.romanStudio.invoke('manuscripts:restore', {
+            ...mutation({
+              manuscriptId: novel.manuscriptId,
+              sequence: before,
+              message: 'Remplacement annulé',
+            }),
+            expectedRevision: after,
+          }),
+        ),
+      );
+
+      if (!response.ok) {
+        return response.error.code === 'CONFLICT'
+          ? 'le texte a été modifié depuis le remplacement.'
+          : response.error.message;
+      }
+
+      sequence.current = response.data.revision.sequence;
+      await read();
+      setEpoch((value) => value + 1);
+      return undefined;
+    });
+  };
+
   /** Aller au passage trouvé : la scène est ouverte (texte enregistré d'abord). */
   const goTo = (occurrence: Occurrence, query: string, matchCase: boolean) => {
     const chapter = chapters?.find((candidate) => candidate.id === occurrence.chapterId);
@@ -757,6 +852,8 @@ function Writer({ novel }: { readonly novel: Novel }) {
           focusSignal={findFocus}
           beforeSearch={saveText}
           onGo={goTo}
+          onReplace={replaceText}
+          onUndo={undoReplace}
           onClose={() => setFindOpen(false)}
         />
       ) : null}

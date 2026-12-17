@@ -530,6 +530,11 @@ export function LibraryPage({
             variant={entry.id === view ? 'secondary' : 'quiet'}
             aria-pressed={entry.id === view}
             onClick={() => {
+              // Liste vidée dès le clic : l'ancienne vue n'apparaît jamais sous le nouveau bouton.
+              if (entry.id !== view) {
+                setNovels(null);
+              }
+
               setView(entry.id);
               setQuery('');
             }}

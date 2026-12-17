@@ -137,69 +137,255 @@ export interface TextSegment {
   /** « text » : texte visible dans l'éditeur, où le passage peut être sélectionné. */
   readonly kind: SegmentKind;
   readonly text: string;
+  /** Positions des appels de note dans le texte (aucun caractère : une note ne s'y lit pas). */
+  readonly anchors: readonly number[];
 }
 
-type Inline =
-  | { readonly type: 'text'; readonly text: string }
-  | { readonly type: 'hardBreak' }
-  | {
-      readonly type: 'note';
-      readonly content: readonly { readonly content?: readonly Inline[] }[];
-    };
+/** Élément en ligne RS-DOC, vu de façon générique (texte, saut de ligne, note). */
+export type InlineItem = Readonly<Record<string, unknown>> & { readonly type: string };
+
+const textOf = (inline: InlineItem) => (typeof inline['text'] === 'string' ? inline['text'] : '');
 
 /** Texte courant d'un paragraphe : le texte des notes n'y figure pas. */
-function flow(content: readonly Inline[] | undefined): string {
-  return (content ?? [])
-    .map((inline) => (inline.type === 'text' ? inline.text : inline.type === 'note' ? '' : '\n'))
-    .join('');
-}
+function flow(content: readonly InlineItem[] | undefined): { text: string; anchors: number[] } {
+  let text = '';
+  const anchors: number[] = [];
 
-function paragraphSegments(content: readonly Inline[] | undefined): TextSegment[] {
-  const notes = (content ?? []).flatMap((inline) =>
-    inline.type === 'note'
-      ? inline.content.map((paragraph) => ({
-          kind: 'note' as const,
-          text: flow(paragraph.content),
-        }))
-      : [],
-  );
-  return [{ kind: 'text', text: flow(content) }, ...notes];
+  for (const inline of content ?? []) {
+    if (inline.type === 'text') {
+      text += textOf(inline);
+    } else if (inline.type === 'note') {
+      anchors.push(text.length);
+    } else {
+      text += '\n';
+    }
+  }
+
+  return { text, anchors };
 }
 
 /**
- * Morceaux de texte d'un bloc, dans l'ordre des paragraphes de l'éditeur :
- * paragraphe, citation, liste, cellule de tableau ; puis notes et légende.
+ * Modification d'un morceau de texte : reçoit le contenu en ligne du
+ * paragraphe (ou de la légende) et renvoie le nouveau contenu, ou
+ * undefined pour ne rien changer.
  */
-export function blockSegments(node: BlockNode): TextSegment[] {
+export type SegmentEdit = (
+  kind: SegmentKind,
+  content: readonly InlineItem[],
+) => readonly InlineItem[] | undefined;
+
+type ParagraphLike = Readonly<Record<string, unknown>> & {
+  readonly content?: readonly InlineItem[] | undefined;
+};
+
+function editParagraph<P extends ParagraphLike>(
+  paragraph: P,
+  edit: SegmentEdit,
+  kind: SegmentKind,
+): P {
+  let content = edit(kind, paragraph.content ?? []) ?? paragraph.content;
+  let changed = content !== paragraph.content;
+
+  // Puis le texte des notes, dans l'ordre des appels (texte courant d'abord).
+  if (content?.some((inline) => inline.type === 'note') === true) {
+    content = content.map((inline) => {
+      if (inline.type !== 'note' || !Array.isArray(inline['content'])) {
+        return inline;
+      }
+
+      const paragraphs = inline['content'] as readonly ParagraphLike[];
+      const edited = paragraphs.map((note) => editParagraph(note, edit, 'note'));
+
+      if (edited.some((note, index) => note !== paragraphs[index])) {
+        changed = true;
+        return { ...inline, content: edited };
+      }
+
+      return inline;
+    });
+  }
+
+  if (!changed) {
+    return paragraph;
+  }
+
+  const { content: _old, ...rest } = paragraph;
+  return (content === undefined || content.length === 0 ? rest : { ...rest, content }) as P;
+}
+
+/**
+ * Parcourt les morceaux de texte d'un bloc, dans l'ordre des paragraphes
+ * de l'éditeur (paragraphe, citation, liste, cellule de tableau, puis le
+ * texte de leurs notes ; légende d'image), et renvoie le bloc modifié.
+ */
+export function editBlockText(node: BlockNode, edit: SegmentEdit): BlockNode {
+  const paragraphs = <P extends ParagraphLike>(list: readonly P[]) => {
+    const edited = list.map((paragraph) => editParagraph(paragraph, edit, 'text'));
+    return edited.some((paragraph, index) => paragraph !== list[index]) ? edited : list;
+  };
+
   switch (node.type) {
     case 'paragraph':
     case 'heading':
-      return paragraphSegments(node.content as readonly Inline[] | undefined);
-    case 'blockquote':
-      return node.content.flatMap((paragraph) =>
-        paragraphSegments(paragraph.content as readonly Inline[] | undefined),
-      );
+      return editParagraph(node as unknown as ParagraphLike, edit, 'text') as unknown as BlockNode;
+    case 'blockquote': {
+      const content = paragraphs(node.content);
+      return content === node.content ? node : ({ ...node, content } as BlockNode);
+    }
     case 'bulletList':
-    case 'orderedList':
-      return node.content.flatMap((item) =>
-        item.content.flatMap((paragraph) =>
-          paragraphSegments(paragraph.content as readonly Inline[] | undefined),
-        ),
-      );
-    case 'table':
-      return node.content.flatMap((row) =>
-        row.content.flatMap((cell) =>
-          cell.content.flatMap((paragraph) =>
-            paragraphSegments(paragraph.content as readonly Inline[] | undefined),
-          ),
-        ),
-      );
-    case 'image':
-      return node.attrs.caption === undefined || node.attrs.caption === ''
-        ? []
-        : [{ kind: 'caption', text: node.attrs.caption }];
+    case 'orderedList': {
+      const items = node.content.map((item) => {
+        const content = paragraphs(item.content);
+        return content === item.content ? item : { ...item, content };
+      });
+      return items.some((item, index) => item !== node.content[index])
+        ? ({ ...node, content: items } as BlockNode)
+        : node;
+    }
+    case 'table': {
+      const rows = node.content.map((row) => {
+        const cells = row.content.map((cell) => {
+          const content = paragraphs(cell.content as readonly ParagraphLike[]);
+          return content === cell.content ? cell : { ...cell, content };
+        });
+        return cells.some((cell, index) => cell !== row.content[index])
+          ? { ...row, content: cells }
+          : row;
+      });
+      return rows.some((row, index) => row !== node.content[index])
+        ? ({ ...node, content: rows } as BlockNode)
+        : node;
+    }
+    case 'image': {
+      const caption = node.attrs.caption;
+
+      if (caption === undefined || caption === '') {
+        return node;
+      }
+
+      const edited = edit('caption', [{ type: 'text', text: caption }]);
+
+      if (edited === undefined) {
+        return node;
+      }
+
+      const text = edited.map(textOf).join('');
+      const { caption: _old, ...attrs } = node.attrs;
+      return { ...node, attrs: text === '' ? attrs : { ...attrs, caption: text } } as BlockNode;
+    }
     case 'sceneBreak':
     case 'pageBreak':
-      return [];
+      return node;
   }
+}
+
+/** Morceaux de texte d'un bloc, dans l'ordre de editBlockText. */
+export function blockSegments(node: BlockNode): TextSegment[] {
+  const segments: TextSegment[] = [];
+  editBlockText(node, (kind, content) => {
+    segments.push({ kind, ...flow(content) });
+    return undefined;
+  });
+  return segments;
+}
+
+/**
+ * Remplace des passages du texte courant d'un paragraphe (positions de
+ * findMatches, triées, disjointes). Le nouveau texte prend la mise en forme
+ * du premier caractère remplacé ; les appels de note hors des passages
+ * sont gardés ; les morceaux voisins de même mise en forme sont réunis.
+ */
+export function replaceInContent(
+  content: readonly InlineItem[],
+  ranges: readonly TextMatch[],
+  replacement: string,
+): InlineItem[] {
+  type Unit = { readonly char: string; readonly marks: unknown; readonly item?: InlineItem };
+  const units: Unit[] = [];
+  const notes = new Map<number, InlineItem[]>();
+
+  for (const inline of content) {
+    if (inline.type === 'text') {
+      for (const char of textOf(inline)) {
+        for (let index = 0; index < char.length; index += 1) {
+          // Une unité par position UTF-16 : seule la première porte le caractère.
+          units.push({ char: index === 0 ? char : '', marks: inline['marks'] });
+        }
+      }
+    } else if (inline.type === 'note') {
+      notes.set(units.length, [...(notes.get(units.length) ?? []), inline]);
+    } else {
+      units.push({ char: '\n', marks: undefined, item: inline });
+    }
+  }
+
+  const out: InlineItem[] = [];
+  const pushText = (text: string, marks: unknown) => {
+    if (text === '') {
+      return;
+    }
+
+    const last = out.at(-1);
+
+    if (last?.type === 'text' && JSON.stringify(last['marks']) === JSON.stringify(marks)) {
+      out[out.length - 1] = { ...last, text: textOf(last) + text };
+    } else {
+      out.push(marks === undefined ? { type: 'text', text } : { type: 'text', text, marks });
+    }
+  };
+  let next = 0;
+
+  for (let position = 0; position <= units.length; position += 1) {
+    const range = ranges[next];
+
+    for (const note of notes.get(position) ?? []) {
+      if (range === undefined || position <= range.start || position >= range.end) {
+        out.push(note);
+      }
+    }
+
+    if (position === units.length) {
+      break;
+    }
+
+    if (range !== undefined && position >= range.start && position < range.end) {
+      if (position === range.start) {
+        const first = units.slice(range.start, range.end).find((unit) => unit.item === undefined);
+        pushText(replacement, first?.marks);
+      }
+
+      if (position === range.end - 1) {
+        next += 1;
+      }
+
+      continue;
+    }
+
+    const unit = units[position];
+
+    if (unit?.item !== undefined) {
+      out.push(unit.item);
+    } else if (unit !== undefined) {
+      pushText(unit.char, unit.marks);
+    }
+  }
+
+  return out;
+}
+
+/** Remplace des passages d'un texte simple (titre, légende). */
+export function replaceInText(
+  text: string,
+  ranges: readonly TextMatch[],
+  replacement: string,
+): string {
+  let result = '';
+  let from = 0;
+
+  for (const range of ranges) {
+    result += text.slice(from, range.start) + replacement;
+    from = range.end;
+  }
+
+  return result + text.slice(from);
 }

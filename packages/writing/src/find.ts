@@ -14,6 +14,8 @@ const CONTEXT = 40;
 export type OccurrenceKind = 'text' | 'note' | 'caption' | 'chapterTitle' | 'sceneTitle';
 
 export interface Occurrence {
+  /** Identifiant de l'occurrence dans cette révision (remplacement, L07.05). */
+  readonly id: string;
   readonly chapterId: string;
   /** Absent pour un titre de chapitre. */
   readonly sceneId?: string;
@@ -22,6 +24,10 @@ export interface Occurrence {
   readonly kind: OccurrenceKind;
   /** Rang de l'occurrence dans le texte visible du bloc (kind « text »), à partir de 0. */
   readonly nth: number;
+  /** Chapitre verrouillé : l'occurrence se lit mais ne se remplace pas. */
+  readonly locked: boolean;
+  /** Faux si un appel de note est au milieu du passage (le remplacer l'effacerait). */
+  readonly replaceable: boolean;
   readonly before: string;
   readonly match: string;
   readonly after: string;
@@ -74,7 +80,12 @@ export function findInManuscript(
   const scenes = new Set<string>();
   let total = 0;
 
-  const add = (occurrence: Omit<Occurrence, 'before' | 'match' | 'after'>, text: string) => {
+  const add = (
+    occurrence: Omit<Occurrence, 'id' | 'replaceable' | 'before' | 'match' | 'after'>,
+    place: string,
+    text: string,
+    anchors: readonly number[] = [],
+  ) => {
     for (const [index, match] of findMatches(text, query, options).entries()) {
       total += 1;
 
@@ -85,7 +96,9 @@ export function findInManuscript(
       if (occurrences.length < limit) {
         occurrences.push({
           ...occurrence,
+          id: `${place}/${String(match.start)}`,
           nth: occurrence.kind === 'text' ? occurrence.nth + index : 0,
+          replaceable: !anchors.some((anchor) => anchor > match.start && anchor < match.end),
           ...excerpt(text, match.start, match.end),
         });
       }
@@ -93,10 +106,19 @@ export function findInManuscript(
   };
 
   for (const chapter of state.chapters) {
-    add({ chapterId: chapter.id, kind: 'chapterTitle', nth: 0 }, chapter.title);
+    const locked = chapter.locked === true;
+    add(
+      { chapterId: chapter.id, kind: 'chapterTitle', nth: 0, locked },
+      `chapitre/${chapter.id}`,
+      chapter.title,
+    );
 
     for (const scene of chapter.scenes) {
-      add({ chapterId: chapter.id, sceneId: scene.id, kind: 'sceneTitle', nth: 0 }, scene.title);
+      add(
+        { chapterId: chapter.id, sceneId: scene.id, kind: 'sceneTitle', nth: 0, locked },
+        `scene/${scene.id}`,
+        scene.title,
+      );
 
       for (const block of scene.blocks) {
         if (options.candidates !== undefined && !options.candidates.has(block.id)) {
@@ -105,7 +127,7 @@ export function findInManuscript(
 
         let visible = 0;
 
-        for (const segment of blockSegments(block.node)) {
+        for (const [position, segment] of blockSegments(block.node).entries()) {
           const before = total;
           add(
             {
@@ -114,8 +136,11 @@ export function findInManuscript(
               blockId: block.id,
               kind: segment.kind,
               nth: visible,
+              locked,
             },
+            `bloc/${block.id}/${String(position)}`,
             segment.text,
+            segment.anchors,
           );
 
           if (segment.kind === 'text') {

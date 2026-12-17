@@ -12,7 +12,8 @@ import {
 import { createRsBlock, queryWords } from '@roman-studio/shared';
 
 import { applyChanges, changesSchema } from './changes.ts';
-import { findInManuscript } from './find.ts';
+import { FIND_LIMIT, findInManuscript } from './find.ts';
+import { planReplacement, STALE_PREVIEW } from './replace.ts';
 import { LIBRARY_VIEWS, NOVEL_KINDS, type ManuscriptStore } from './store.ts';
 import { nameSchema, uuidSchema, type ManuscriptState } from './tree.ts';
 
@@ -344,6 +345,69 @@ export function manuscriptsModule(
               ...(matchCase === undefined ? {} : { matchCase }),
             }),
           };
+        },
+      }),
+      defineCommand({
+        // Remplacement prévisualisé, cas par cas (L07.05 ; REQ-FUN-033.04).
+        name: 'manuscripts:replace',
+        mutates: true,
+        payload: z.strictObject({
+          manuscriptId: uuidSchema,
+          query: z
+            .string()
+            .max(200)
+            .refine((value) => value.trim() !== ''),
+          matchCase: z.boolean().optional(),
+          replacement: z.string().max(1000),
+          occurrenceIds: z.array(z.string().max(200)).min(1).max(FIND_LIMIT),
+        }),
+        async handle({ manuscriptId, query, matchCase, replacement, occurrenceIds }, context) {
+          const expectedSequence = expectedRevision(context);
+
+          const control = [...replacement].some((character) => {
+            const code = character.charCodeAt(0);
+            return code < 0x20 || code === 0x7f;
+          });
+
+          if (control) {
+            throw new AppError(
+              'INVALID',
+              'Le texte de remplacement ne peut contenir ni retour à la ligne ni tabulation.',
+            );
+          }
+
+          if (queryWords(query).length === 0) {
+            throw new AppError('INVALID', 'Tapez au moins une lettre ou un chiffre.');
+          }
+
+          await activeEntry(manuscriptId);
+          const head = await store.head(manuscriptId);
+
+          if (head.revision.sequence !== expectedSequence) {
+            throw new AppError('CONFLICT', STALE_PREVIEW);
+          }
+
+          const plan = planReplacement(
+            head.state,
+            query,
+            replacement,
+            occurrenceIds,
+            matchCase === undefined ? {} : { matchCase },
+          );
+          const result = await store.commit({
+            manuscriptId,
+            expectedSequence,
+            kind: 'edit',
+            commandId: context.commandId,
+            message:
+              `Remplacement de « ${query.trim()} » par « ${replacement} » (${String(plan.replaced)})`.slice(
+                0,
+                500,
+              ),
+            state: applyChanges(head.state, plan.changes, newId),
+            now: now(),
+          });
+          return { ...result, replaced: plan.replaced, previousSequence: expectedSequence };
         },
       }),
       defineCommand({

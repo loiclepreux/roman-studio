@@ -74,8 +74,9 @@ describe('Morceaux de texte d’un bloc', () => {
     } as unknown as BlockNode;
 
     expect(blockSegments(node)).toEqual([
-      { kind: 'text', text: 'Le phare\nbrille.' },
-      { kind: 'note', text: 'Note fictive' },
+      // L'appel de note se trouve juste après « Le phare » (position 8).
+      { kind: 'text', text: 'Le phare\nbrille.', anchors: [8] },
+      { kind: 'note', text: 'Note fictive', anchors: [] },
     ]);
   });
 
@@ -110,7 +111,7 @@ describe('Morceaux de texte d’un bloc', () => {
         type: 'image',
         attrs: { asset: 'a'.repeat(64), alt: 'Phare', caption: 'Le phare fictif' },
       } as BlockNode),
-    ).toEqual([{ kind: 'caption', text: 'Le phare fictif' }]);
+    ).toEqual([{ kind: 'caption', text: 'Le phare fictif', anchors: [] }]);
     expect(blockSegments({ type: 'sceneBreak' } as BlockNode)).toEqual([]);
   });
 });
