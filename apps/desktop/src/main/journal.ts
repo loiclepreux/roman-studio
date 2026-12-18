@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import type { BackupEvent } from '@roman-studio/backup';
 import { redactValue, type CommandJournal, type CommandJournalEntry } from '@roman-studio/core';
 
 import type { TokenRefusalReason } from './fileTokens.ts';
@@ -72,6 +73,11 @@ export class FileJournal implements CommandJournal {
   /** Tri de l'historique (L08.02) : jamais de texte ni de titre. */
   retention(event: RetentionEvent): void {
     this.#write({ type: 'retention', ...event });
+  }
+
+  /** Sauvegardes (L08.03) : nombres, tailles et codes ; jamais de chemin ni de texte. */
+  backup(event: BackupEvent): void {
+    this.#write({ type: 'backup', ...event });
   }
 
   /** Entrées perdues faute de pouvoir écrire (disque plein, fichier verrouillé). */

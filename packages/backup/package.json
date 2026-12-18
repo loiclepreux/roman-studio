@@ -1,0 +1,27 @@
+{
+  "name": "@roman-studio/backup",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sauvegardes de Roman Studio (L08.03) : archive .rsbackup vérifiée avant publication, rotation, reprise après coupure",
+  "type": "module",
+  "author": "Loic Lepreux",
+  "license": "UNLICENSED",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@roman-studio/database": "workspace:*",
+    "archiver": "8.0.0",
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@roman-studio/shared": "workspace:*",
+    "@roman-studio/writing": "workspace:*",
+    "@types/archiver": "8.0.0",
+    "@types/yauzl": "3.4.0"
+  }
+}

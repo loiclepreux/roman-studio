@@ -6,6 +6,7 @@ import logoUrl from '@roman-studio/ui/logo.svg';
 import { z } from 'zod';
 
 import { leaveGuard, mutation, request, saves } from './api.ts';
+import { BackupNotices } from './BackupNotices.tsx';
 import { LibraryPage, type ResumeOffer } from './Library.tsx';
 import { WritingPage } from './Writing.tsx';
 import type { Novel } from './library.ts';
@@ -345,6 +346,7 @@ export function App() {
         </ul>
       </nav>
       <main id="contenu" className="shell__main" tabIndex={-1}>
+        <BackupNotices />
         {content}
       </main>
       <footer className="shell__status">

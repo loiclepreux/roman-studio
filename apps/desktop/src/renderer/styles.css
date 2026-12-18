@@ -106,6 +106,26 @@
   font-size: 0.9rem;
 }
 
+/* Sauvegardes (L08.03) : échec signalé au démarrage, message de fermeture. */
+.backup-notice {
+  margin-bottom: var(--rs-space-4);
+}
+
+.closing-backup {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 60%);
+}
+
+.closing-backup .rs-status {
+  padding: var(--rs-space-4) var(--rs-space-5);
+  background: var(--rs-color-surface);
+  border-radius: var(--rs-radius);
+}
+
 .page__header {
   display: flex;
   flex-wrap: wrap;

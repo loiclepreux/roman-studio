@@ -19,6 +19,7 @@
     "check:network": "node scripts/check-network.mjs"
   },
   "dependencies": {
+    "@roman-studio/backup": "workspace:*",
     "@roman-studio/core": "workspace:*",
     "@roman-studio/database": "workspace:*",
     "@roman-studio/editor": "workspace:*",

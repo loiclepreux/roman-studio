@@ -10,11 +10,13 @@ import { buildIsolatedWorker } from './worker.build.ts';
  * Construction de l'application de bureau (L03.04a).
  *
  * Les paquets du dépôt (@roman-studio/*) sont livrés en TypeScript, et zod
- * est la seule dépendance du processus principal : tous sont intégrés au
- * bundle, si bien que l'application empaquetée n'a besoin d'aucun
- * node_modules (L03.05).
+ * est la seule dépendance directe du processus principal : tous sont
+ * intégrés au bundle, avec leurs propres dépendances (archiver et yauzl
+ * pour les sauvegardes, L08.03), si bien que l'application empaquetée n'a
+ * besoin d'aucun node_modules (L03.05).
  */
 const bundledPackages = [
+  '@roman-studio/backup',
   '@roman-studio/core',
   '@roman-studio/database',
   '@roman-studio/import',

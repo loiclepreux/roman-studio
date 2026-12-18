@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } from 'electron';
 
+import { BackupService, CLOSE_TIMEOUT_MS, DAILY_FIRST_DELAY_MS } from '@roman-studio/backup';
 import {
   AppError,
   CommandBus,
@@ -31,6 +32,7 @@ import { NIL_UUID } from '@roman-studio/shared';
 import { manuscriptsModule } from '@roman-studio/writing';
 
 import { assetsModule } from './assetsModule.ts';
+import { backupsModule } from './backupsModule.ts';
 import { FileTokenStore } from './fileTokens.ts';
 import { importsModule } from './importsModule.ts';
 import { filesModule } from './filesModule.ts';
@@ -56,6 +58,7 @@ import { startupFailureMessage } from './startupMessages.ts';
 import { systemModule } from './systemModule.ts';
 import {
   WORKSPACE_SWITCH,
+  workspaceBackupDirectory,
   workspaceDatabasePath,
   workspaceDirectory,
   workspaceMigrationBackupDirectory,
@@ -87,7 +90,12 @@ const DOCX_WORKER_LIMITS = { timeoutMs: 120_000, maxOutputBytes: 256 * 1024 * 10
  * essais de bout en bout, et jamais dans l'application installée.
  */
 function fileTokenTtl(): number | undefined {
-  const override = Number(process.env['ROMAN_STUDIO_TEST_TOKEN_TTL_MS']);
+  return testDuration('ROMAN_STUDIO_TEST_TOKEN_TTL_MS');
+}
+
+/** Durée raccourcie pour les essais de bout en bout ; jamais dans l'application installée. */
+function testDuration(name: string): number | undefined {
+  const override = Number(process.env[name]);
   return !app.isPackaged && Number.isInteger(override) && override > 0 ? override : undefined;
 }
 
@@ -229,7 +237,7 @@ function registerIpc(bus: CommandBus, journal: FileJournal): void {
   });
 }
 
-function createWindow(): BrowserWindow {
+function createWindow(beforeClose: (window: BrowserWindow) => Promise<void>): BrowserWindow {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -270,19 +278,24 @@ function createWindow(): BrowserWindow {
   });
 
   // Fermeture (L06.02 ; REQ-FUN-027.03) : la fenêtre enregistre le texte
-  // en cours avant de se fermer. Jamais plus de CLOSE_FLUSH_MS d'attente :
-  // la fermeture ne reste jamais bloquée.
-  let flushed = false;
+  // en cours avant de se fermer, puis la sauvegarde de fermeture est faite
+  // (L08.03). Chaque attente est bornée : la fermeture ne reste jamais
+  // bloquée. Une seconde demande de fermeture n'interrompt rien.
+  let closing = false;
   window.on('close', (event) => {
-    if (flushed) {
+    event.preventDefault();
+
+    if (closing) {
       return;
     }
 
-    event.preventDefault();
-    flushed = true;
-    void flushBeforeClose(window).finally(() => {
-      window.destroy();
-    });
+    closing = true;
+    void flushBeforeClose(window)
+      .then(() => beforeClose(window))
+      .catch(() => undefined)
+      .finally(() => {
+        window.destroy();
+      });
   });
 
   void window.loadURL(developmentUrl ?? APP_ENTRY);
@@ -290,6 +303,26 @@ function createWindow(): BrowserWindow {
 }
 
 const CLOSE_FLUSH_MS = 3000;
+
+/** Affiche « Sauvegarde avant fermeture… » ; jamais plus d'une seconde d'attente. */
+async function announceClosingBackup(window: BrowserWindow): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+
+  try {
+    await Promise.race([
+      window.webContents.executeJavaScript(
+        "typeof window.rsClosingBackup === 'function' ? window.rsClosingBackup() : undefined",
+      ),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, 1000);
+      }),
+    ]);
+  } catch {
+    // Fenêtre hors service : la sauvegarde se fait sans message.
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function flushBeforeClose(window: BrowserWindow): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
@@ -466,6 +499,38 @@ void app.whenReady().then(() => {
   });
   registry.register(privacyModule({ store: privacy, gate: egress }));
 
+  // Sauvegardes (L08.03 ; REQ-FUN-073.01) : Documents\Roman Studio\Sauvegardes ;
+  // à la fermeture si la base a changé, et une fois par jour. Au
+  // démarrage, les restes d'une sauvegarde interrompue sont retirés.
+  const workspaceRoot = workspaceDirectory(documents, override);
+  const backupDestination = workspaceBackupDirectory(documents, override);
+  const changes = database.prepare('SELECT total_changes() AS changes');
+  const backups = new BackupService({
+    workspace: {
+      database: workspaceDatabasePath(documents, override),
+      assets: join(workspaceRoot, ASSETS_FOLDER),
+      sources: join(workspaceRoot, SOURCES_FOLDER),
+    },
+    destination: backupDestination,
+    runtime: join(userData, 'sauvegarde'),
+    migrations,
+    appVersion: app.getVersion(),
+    changes: () => Number(changes.get()?.['changes']),
+    onEvent: (event) => {
+      journal.backup(event);
+    },
+  });
+  const backupsReady = backups.start().then(() => {
+    backups.scheduleDaily(
+      testDuration('ROMAN_STUDIO_TEST_BACKUP_DELAY_MS') ?? DAILY_FIRST_DELAY_MS,
+    );
+  });
+  registry.register(
+    backupsModule({ service: backups, destination: backupDestination, ready: backupsReady }),
+  );
+  const closeTimeout =
+    testDuration('ROMAN_STUDIO_TEST_BACKUP_CLOSE_TIMEOUT_MS') ?? CLOSE_TIMEOUT_MS;
+
   const bus = new CommandBus(registry, {
     idempotency: new SqliteIdempotencyStore(database),
     journal,
@@ -473,7 +538,17 @@ void app.whenReady().then(() => {
   });
 
   registerIpc(bus, journal);
-  mainWindow = createWindow();
+  mainWindow = createWindow(async (window) => {
+    await backupsReady;
+
+    if (!backups.needsCloseBackup()) {
+      backups.stop();
+      return;
+    }
+
+    await announceClosingBackup(window);
+    await backups.atClose(closeTimeout);
+  });
 
   app.on('window-all-closed', () => {
     database.close();

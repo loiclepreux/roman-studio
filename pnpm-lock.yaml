@@ -243,6 +243,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@roman-studio/backup':
+        specifier: workspace:*
+        version: link:../../packages/backup
       '@roman-studio/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -301,6 +304,34 @@ importers:
       vite:
         specifier: 8.4.1
         version: 8.4.1(@types/node@26.6.11)
+
+  packages/backup:
+    dependencies:
+      '@roman-studio/database':
+        specifier: workspace:*
+        version: link:../database
+      archiver:
+        specifier: 8.0.0
+        version: 8.0.0(bare-buffer@3.7.4)
+      yauzl:
+        specifier: 3.4.0
+        version: 3.4.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@roman-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@roman-studio/writing':
+        specifier: workspace:*
+        version: link:../writing
+      '@types/archiver':
+        specifier: 8.0.0
+        version: 8.0.0
+      '@types/yauzl':
+        specifier: 3.4.0
+        version: 3.4.0
 
   packages/core:
     dependencies:

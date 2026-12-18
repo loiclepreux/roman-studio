@@ -265,6 +265,26 @@ export default [
   },
 
   {
+    // Sauvegardes (L08.03 ; REQ-FUN-073) : moteur Node.js, branché par
+    // l'application. Ni interface, ni Electron.
+    name: 'roman-studio/boundaries-backup',
+    files: ['packages/backup/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['electron', 'electron/*', 'react', 'react/*', 'react-dom', 'react-dom/*'],
+              message: "Les sauvegardes ne dépendent ni de l'interface ni d'Electron.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     // Éditeur de scène (L06.02 ; REQ-FUN-029) : Tiptap, React, design
     // system et contrats RS-DOC. Ni Node.js, ni Electron, ni noyau, ni
     // stockage, ni domaine : il ne fait que convertir et afficher.

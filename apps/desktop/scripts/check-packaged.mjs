@@ -1,8 +1,9 @@
 /**
  * Vérification de l'application empaquetée (L03.05) : lance l'exécutable
  * de release/<plateforme>-unpacked avec un dossier de données temporaire,
- * puis contrôle l'écran du socle et le worker isolé hors de app.asar
- * (REQ-FUN-007.04, 013.03). Données fictives uniquement.
+ * puis contrôle l'écran du socle, le worker isolé hors de app.asar
+ * (REQ-FUN-007.04, 013.03) et une sauvegarde complète (L08.03). Données
+ * fictives uniquement.
  */
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,6 +79,19 @@ try {
   check(
     `analyse par le worker isolé : « ${message} »`,
     message === 'chapitre-fictif.txt : 7 mots, 34 caractères',
+  );
+
+  // Sauvegarde (L08.03) : moteur intégré au bundle, archive relue puis publiée.
+  const backup = await page.evaluate(
+    "window.romanStudio.invoke('backups:run', { requestId: crypto.randomUUID(), payload: {} })",
+  );
+  const backups = join(userData, 'Documents', 'Roman Studio', 'Sauvegardes');
+  const names = existsSync(backups) ? readdirSync(backups) : [];
+  check(
+    'sauvegarde .rsbackup vérifiée et publiée',
+    backup?.ok === true &&
+      names.includes(backup.data.name) &&
+      names.includes(`${backup.data.name}.sha256`),
   );
 } finally {
   await app.close();

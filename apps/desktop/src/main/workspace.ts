@@ -16,6 +16,8 @@ export const WORKSPACE_DATABASE = 'roman-studio.db';
 export const WORKSPACE_SWITCH = 'rs-workspace';
 /** Copies faites avant chaque migration (L04.02b, RM-077). */
 export const MIGRATION_BACKUP_FOLDER = 'sauvegardes-migration';
+/** Sauvegardes complètes .rsbackup (L08.03 ; REQ-FUN-073.01). */
+export const BACKUP_FOLDER = 'Sauvegardes';
 
 export function workspaceDirectory(documents: string, override: string): string {
   return override !== '' && isAbsolute(override) ? override : join(documents, WORKSPACE_FOLDER);
@@ -27,4 +29,8 @@ export function workspaceDatabasePath(documents: string, override: string): stri
 
 export function workspaceMigrationBackupDirectory(documents: string, override: string): string {
   return join(workspaceDirectory(documents, override), MIGRATION_BACKUP_FOLDER);
+}
+
+export function workspaceBackupDirectory(documents: string, override: string): string {
+  return join(workspaceDirectory(documents, override), BACKUP_FOLDER);
 }
