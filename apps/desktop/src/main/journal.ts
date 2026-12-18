@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import type { BackupEvent } from '@roman-studio/backup';
 import { redactValue, type CommandJournal, type CommandJournalEntry } from '@roman-studio/core';
 
+import type { ExportEvent } from './exportsModule.ts';
 import type { TokenRefusalReason } from './fileTokens.ts';
 
 /** Refus de sécurité journalisés (sans contenu ni chemin complet). */
@@ -78,6 +79,11 @@ export class FileJournal implements CommandJournal {
   /** Sauvegardes (L08.03) : nombres, tailles et codes ; jamais de chemin ni de texte. */
   backup(event: BackupEvent): void {
     this.#write({ type: 'backup', ...event });
+  }
+
+  /** Exportations (L09.01) : nombres et codes ; jamais de chemin ni de texte. */
+  export(event: ExportEvent): void {
+    this.#write({ type: 'export', ...event });
   }
 
   /** Entrées perdues faute de pouvoir écrire (disque plein, fichier verrouillé). */

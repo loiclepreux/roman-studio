@@ -5,7 +5,15 @@
  * (REQ-FUN-007.04, 013.03) et une sauvegarde complète (L08.03). Données
  * fictives uniquement.
  */
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,6 +100,41 @@ try {
     backup?.ok === true &&
       names.includes(backup.data.name) &&
       names.includes(`${backup.data.name}.sha256`),
+  );
+
+  // Export Word (L09.01) : worker « export » sorti de app.asar, document
+  // relu par le worker « docx », puis publié dans le dossier choisi.
+  check('worker « export » sorti de app.asar', existsSync(join(dirname(worker), 'export.js')));
+  const call = (name, payload) =>
+    page.evaluate(
+      ([command, value]) =>
+        globalThis.romanStudio.invoke(command, {
+          requestId: crypto.randomUUID(),
+          commandId: crypto.randomUUID(),
+          payload: value,
+        }),
+      [name, payload],
+    );
+  const exportFolder = join(userData, 'Exports');
+  mkdirSync(exportFolder, { recursive: true });
+  await app.evaluate(
+    ({ dialog }, chosen) => {
+      dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: chosen });
+    },
+    join(exportFolder, 'Roman fictif.docx'),
+  );
+  const novel = await call('manuscripts:createNovel', { title: 'Roman fictif' });
+  const prepared = await call('exports:prepare', { manuscriptId: novel?.data?.manuscriptId });
+  await call('exports:chooseDestination', { exportId: prepared?.data?.exportId });
+  const exported = await call('exports:confirm', {
+    exportId: prepared?.data?.exportId,
+    replace: false,
+  });
+  check(
+    'export Word vérifié et publié',
+    exported?.ok === true &&
+      readdirSync(exportFolder).join(',') === 'Roman fictif.docx' &&
+      readFileSync(join(exportFolder, 'Roman fictif.docx')).subarray(0, 2).toString() === 'PK',
   );
 } finally {
   await app.close();

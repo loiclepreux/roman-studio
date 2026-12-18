@@ -285,6 +285,68 @@ export default [
   },
 
   {
+    // Exportation (L09.01 ; REQ-FUN-064) : moteur Node.js, branché par
+    // l'application. Ni interface, ni Electron.
+    name: 'roman-studio/boundaries-export',
+    files: ['packages/export/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['electron', 'electron/*', 'react', 'react/*', 'react-dom', 'react-dom/*'],
+              message: "L'exportation ne dépend ni de l'interface ni d'Electron.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
+    // Génération du document (L09.01) : code du worker isolé « export ».
+    // Ni disque, ni réseau, ni processus : tout se fait en mémoire.
+    name: 'roman-studio/boundaries-export-worker',
+    files: [
+      'packages/export/src/build.ts',
+      'packages/export/src/plan.ts',
+      'packages/export/src/images.ts',
+      'packages/export/src/config.ts',
+      'packages/export/src/errors.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['electron', 'electron/*', 'react', 'react/*', 'react-dom', 'react-dom/*'],
+              message: "L'exportation ne dépend ni de l'interface ni d'Electron.",
+            },
+            {
+              group: [
+                'node:fs',
+                'node:fs/*',
+                'node:net',
+                'node:http',
+                'node:https',
+                'node:http2',
+                'node:tls',
+                'node:dns',
+                'node:dgram',
+                'node:child_process',
+                'node:worker_threads',
+              ],
+              message: 'La génération est faite en mémoire : ni disque, ni réseau, ni processus.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     // Éditeur de scène (L06.02 ; REQ-FUN-029) : Tiptap, React, design
     // system et contrats RS-DOC. Ni Node.js, ni Electron, ni noyau, ni
     // stockage, ni domaine : il ne fait que convertir et afficher.

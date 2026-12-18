@@ -255,6 +255,9 @@ importers:
       '@roman-studio/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@roman-studio/export':
+        specifier: workspace:*
+        version: link:../../packages/export
       '@roman-studio/import':
         specifier: workspace:*
         version: link:../../packages/import
@@ -403,6 +406,31 @@ importers:
       jsdom:
         specifier: 31.3.0
         version: 31.3.0
+
+  packages/export:
+    dependencies:
+      '@roman-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@roman-studio/writing':
+        specifier: workspace:*
+        version: link:../writing
+      docx:
+        specifier: 9.16.2
+        version: 9.16.2
+      yauzl:
+        specifier: 3.4.0
+        version: 3.4.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@roman-studio/import':
+        specifier: workspace:*
+        version: link:../import
+      '@types/yauzl':
+        specifier: 3.4.0
+        version: 3.4.0
 
   packages/import:
     dependencies:

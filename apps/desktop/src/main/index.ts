@@ -11,6 +11,7 @@ import {
   toBackupError,
   type RestoreOutcome,
 } from '@roman-studio/backup';
+import { NodeExportFileSystem, recoverExports, toExportError } from '@roman-studio/export';
 import {
   AppError,
   CommandBus,
@@ -40,6 +41,7 @@ import { manuscriptsModule } from '@roman-studio/writing';
 
 import { assetsModule } from './assetsModule.ts';
 import { backupsModule } from './backupsModule.ts';
+import { exportsModule } from './exportsModule.ts';
 import { FileTokenStore } from './fileTokens.ts';
 import { importsModule } from './importsModule.ts';
 import { filesModule } from './filesModule.ts';
@@ -88,9 +90,13 @@ const csp = contentSecurityPolicy(developmentOrigin);
 const rendererRoot = join(import.meta.dirname, '../renderer');
 const inspectWorker = unpackedPath(join(import.meta.dirname, 'inspect.js'));
 const docxWorker = unpackedPath(join(import.meta.dirname, 'docx.js'));
+const exportWorker = unpackedPath(join(import.meta.dirname, 'export.js'));
 
 /** Analyse Word (L07.02) : jusqu'à 2 minutes et 256 Mo de réponse (images comprises). */
 const DOCX_WORKER_LIMITS = { timeoutMs: 120_000, maxOutputBytes: 256 * 1024 * 1024 };
+
+/** Export Word (L09.01) : jusqu'à 5 minutes et 512 Mo de réponse (document en base64). */
+const EXPORT_WORKER_LIMITS = { timeoutMs: 300_000, maxOutputBytes: 512 * 1024 * 1024 };
 
 /**
  * Durée de vie des jetons de fichier. Raccourcie uniquement pour les
@@ -360,6 +366,24 @@ async function chooseFolder(): Promise<string | undefined> {
   return result.canceled ? undefined : result.filePaths[0];
 }
 
+/**
+ * Fenêtre « Enregistrer sous » du système (L09.01), dans Documents par
+ * défaut ; undefined si l'auteur annule. Le chemin ne quitte jamais le
+ * processus principal.
+ */
+async function chooseDestination(suggestedName: string): Promise<string | undefined> {
+  const options: Electron.SaveDialogOptions = {
+    defaultPath: join(app.getPath('documents'), suggestedName),
+    filters: [{ name: 'Document Word', extensions: ['docx'] }],
+    properties: ['createDirectory', 'showOverwriteConfirmation'],
+  };
+  const result =
+    mainWindow === undefined
+      ? await dialog.showSaveDialog(options)
+      : await dialog.showSaveDialog(mainWindow, options);
+  return result.canceled || result.filePath === '' ? undefined : result.filePath;
+}
+
 /** Fenêtre de choix de fichier du système ; undefined si l'auteur annule. */
 async function chooseFile(filters: Electron.FileFilter[]): Promise<string | undefined> {
   const options: Electron.OpenDialogOptions = { properties: ['openFile'], filters };
@@ -536,6 +560,39 @@ void app.whenReady().then(async () => {
       assets,
       manuscripts,
       imports,
+    }),
+  );
+
+  // Exportation Word (L09.01 ; REQ-FUN-064) : document produit dans un
+  // worker isolé, relu par un autre, puis publié. Au démarrage, une
+  // exportation interrompue est défaite : la destination retrouve son état.
+  const exportJournal = join(userData, 'exportation');
+  const exportFs = new NodeExportFileSystem();
+
+  try {
+    const recovered = await recoverExports(exportFs, exportJournal);
+
+    if (recovered.restored + recovered.completed + recovered.cleaned > 0) {
+      journal.export({ outcome: 'recovered', ...recovered });
+    }
+  } catch (error) {
+    journal.export({ outcome: 'failed', format: 'docx', code: toExportError(error).code });
+  }
+
+  registry.register(
+    exportsModule({
+      manuscripts,
+      assets,
+      chooseDestination,
+      generate: (request) => runIsolated(exportWorker, request, EXPORT_WORKER_LIMITS),
+      analyze: (document) =>
+        runIsolated(docxWorker, { document: document.toString('base64') }, DOCX_WORKER_LIMITS),
+      journalDir: exportJournal,
+      protectedFolders: [workspaceRoot],
+      fs: exportFs,
+      onEvent: (event) => {
+        journal.export(event);
+      },
     }),
   );
 
