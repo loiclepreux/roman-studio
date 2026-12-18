@@ -120,6 +120,40 @@
   background: rgb(0 0 0 / 60%);
 }
 
+/* Écran « Sauvegardes » (L08.04). */
+.backups h3 {
+  margin: var(--rs-space-4) 0 var(--rs-space-2);
+  font-size: 1rem;
+  color: var(--rs-color-paper);
+}
+
+.backups__actions {
+  margin: var(--rs-space-3) 0;
+}
+
+.backups__folders dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rs-space-2);
+}
+
+.backups__path {
+  overflow-wrap: anywhere;
+}
+
+.backups__list {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.backups__list th,
+.backups__list td {
+  padding: var(--rs-space-1) var(--rs-space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--rs-color-slate);
+}
+
 .closing-backup .rs-status {
   padding: var(--rs-space-4) var(--rs-space-5);
   background: var(--rs-color-surface);

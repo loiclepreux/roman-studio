@@ -1,14 +1,6 @@
-import { join } from 'node:path';
-
 import { z } from 'zod';
 
-import {
-  inventory,
-  NodeFileSystem,
-  toBackupError,
-  type BackupErrorCode,
-  type BackupService,
-} from '@roman-studio/backup';
+import { toBackupError, type BackupErrorCode, type BackupService } from '@roman-studio/backup';
 import { AppError, defineCommand, type ModuleDefinition } from '@roman-studio/core';
 
 /**
@@ -16,17 +8,31 @@ import { AppError, defineCommand, type ModuleDefinition } from '@roman-studio/co
  *
  * - backups:run : sauvegarde immédiate (après celle en cours, s'il y en a
  *   une) ; l'écran « Sauvegardes » viendra avec L08.04.
- * - backups:list : sauvegardes complètes du dossier, la plus récente en
- *   premier (nom de fichier, date, taille ; jamais de chemin).
+ * - backups:list : sauvegardes complètes des deux dossiers, la plus
+ *   récente en premier (nom de fichier, date, taille, emplacements).
  * - backups:status : dernière sauvegarde, sauvegarde en cours, et échec
  *   d'une sauvegarde automatique à signaler à l'auteur.
  * - backups:dismiss : l'auteur a pris connaissance de l'échec signalé.
+ *
+ * Écran « Sauvegardes » (L08.04 ; REQ-FUN-073.03) :
+ * - backups:folders : dossier local et second dossier. Seule exception à
+ *   la règle « jamais de chemin transmis à la fenêtre » (choix de l'auteur
+ *   du 2026-12-18) : l'auteur voit où sont ses sauvegardes, dans
+ *   Réglages. Ces chemins ne vont jamais au journal.
+ * - backups:chooseSecondary : choix du second dossier dans la fenêtre du
+ *   système, contrôlé avant d'être retenu ; backups:removeSecondary arrête
+ *   les copies sans rien effacer.
+ * - backups:open : ouvre un des deux dossiers dans l'explorateur.
  */
 
 export interface BackupsModuleDependencies {
   readonly service: BackupService;
-  /** Dossier des sauvegardes (jamais transmis à la fenêtre). */
+  /** Dossier local des sauvegardes. */
   readonly destination: string;
+  /** Fenêtre de choix de dossier du système ; undefined si l'auteur annule. */
+  readonly chooseFolder: () => Promise<string | undefined>;
+  /** Ouvre un dossier dans l'explorateur ; renvoie un message d'erreur, vide si tout va bien. */
+  readonly openFolder: (folder: string) => Promise<string>;
   /** Reprise du démarrage terminée. */
   readonly ready: Promise<void>;
 }
@@ -37,6 +43,25 @@ const MESSAGES: Partial<Record<BackupErrorCode, string>> = {
     'Le dossier des sauvegardes est en lecture seule. Vos sauvegardes précédentes sont intactes.',
   DESTINATION_UNAVAILABLE: 'Le dossier des sauvegardes est introuvable.',
 };
+
+/** Refus du second dossier, en clair. */
+function secondaryError(error: unknown): AppError {
+  const failure = toBackupError(error, 'IO_ERROR', 'Dossier refusé.');
+
+  if (failure.code === 'DESTINATION_FORBIDDEN') {
+    return new AppError('INVALID', failure.message);
+  }
+
+  if (failure.code === 'PERMISSION') {
+    return new AppError('INVALID', 'Ce dossier est en lecture seule : choisissez-en un autre.');
+  }
+
+  if (failure.code === 'DESTINATION_UNAVAILABLE') {
+    return new AppError('INVALID', 'Ce dossier est introuvable : choisissez-en un autre.');
+  }
+
+  return new AppError('IO_ERROR', 'Ce dossier ne peut pas être utilisé.');
+}
 
 /** Erreur de sauvegarde traduite pour la fenêtre, sans chemin ni détail technique. */
 function toAppError(error: unknown): AppError {
@@ -58,7 +83,13 @@ function toAppError(error: unknown): AppError {
 
 export function backupsModule(dependencies: BackupsModuleDependencies): ModuleDefinition {
   const { service, destination, ready } = dependencies;
-  const fs = new NodeFileSystem();
+
+  const folders = () => ({
+    local: destination,
+    secondary: service.secondary ?? null,
+    lastCopy:
+      service.lastCopy === undefined ? null : { at: service.lastCopy.at, ok: service.lastCopy.ok },
+  });
 
   return {
     id: 'backups',
@@ -90,27 +121,16 @@ export function backupsModule(dependencies: BackupsModuleDependencies): ModuleDe
         payload: z.strictObject({}),
         async handle() {
           await ready;
-
-          if (!(await fs.exists(destination))) {
-            return { backups: [] };
-          }
-
-          const items = await inventory(fs, destination, { verify: false });
-          const backups = [];
-
-          for (const item of items) {
-            if (item.status === 'valid' && item.date !== null) {
-              const stats = await fs.stat(join(destination, item.name)).catch(() => undefined);
-              backups.push({
-                name: item.name,
-                createdAt: item.date.toISOString(),
-                bytes: stats?.size ?? 0,
-                kept: item.protected,
-              });
-            }
-          }
-
-          return { backups };
+          return {
+            backups: (await service.list()).map((item) => ({
+              name: item.name,
+              createdAt: item.createdAt.toISOString(),
+              bytes: item.bytes,
+              local: item.local,
+              secondary: item.secondary,
+              kept: item.kept,
+            })),
+          };
         },
       }),
       defineCommand({
@@ -139,6 +159,61 @@ export function backupsModule(dependencies: BackupsModuleDependencies): ModuleDe
           await ready;
           await service.dismissFailure();
           return { dismissed: true };
+        },
+      }),
+      defineCommand({
+        name: 'backups:folders',
+        mutates: false,
+        payload: z.strictObject({}),
+        async handle() {
+          await ready;
+          return folders();
+        },
+      }),
+      defineCommand({
+        name: 'backups:chooseSecondary',
+        mutates: false,
+        payload: z.strictObject({}),
+        async handle() {
+          await ready;
+          const folder = await dependencies.chooseFolder();
+
+          if (folder === undefined) {
+            throw new AppError('CANCELLED', 'Choix du dossier annulé.');
+          }
+
+          try {
+            await service.setSecondary(folder);
+          } catch (error) {
+            throw secondaryError(error);
+          }
+
+          return folders();
+        },
+      }),
+      defineCommand({
+        name: 'backups:removeSecondary',
+        mutates: false,
+        payload: z.strictObject({}),
+        async handle() {
+          await ready;
+          await service.removeSecondary();
+          return folders();
+        },
+      }),
+      defineCommand({
+        name: 'backups:open',
+        mutates: false,
+        payload: z.strictObject({ folder: z.enum(['local', 'secondary']) }),
+        async handle({ folder }) {
+          await ready;
+          const target = folder === 'local' ? destination : service.secondary;
+
+          if (target === undefined || (await dependencies.openFolder(target)) !== '') {
+            throw new AppError('NOT_FOUND', 'Dossier introuvable.');
+          }
+
+          return { opened: true };
         },
       }),
     ],

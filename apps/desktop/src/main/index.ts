@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 
 import { BackupService, CLOSE_TIMEOUT_MS, DAILY_FIRST_DELAY_MS } from '@roman-studio/backup';
 import {
@@ -343,6 +343,16 @@ async function flushBeforeClose(window: BrowserWindow): Promise<void> {
   }
 }
 
+/** Fenêtre de choix de dossier du système (L08.04) ; undefined si l'auteur annule. */
+async function chooseFolder(): Promise<string | undefined> {
+  const options: Electron.OpenDialogOptions = { properties: ['openDirectory', 'createDirectory'] };
+  const result =
+    mainWindow === undefined
+      ? await dialog.showOpenDialog(options)
+      : await dialog.showOpenDialog(mainWindow, options);
+  return result.canceled ? undefined : result.filePaths[0];
+}
+
 /** Fenêtre de choix de fichier du système ; undefined si l'auteur annule. */
 async function chooseFile(filters: Electron.FileFilter[]): Promise<string | undefined> {
   const options: Electron.OpenDialogOptions = { properties: ['openFile'], filters };
@@ -526,7 +536,19 @@ void app.whenReady().then(() => {
     );
   });
   registry.register(
-    backupsModule({ service: backups, destination: backupDestination, ready: backupsReady }),
+    backupsModule({
+      service: backups,
+      destination: backupDestination,
+      ready: backupsReady,
+      chooseFolder,
+      // Le dossier local est créé à la première sauvegarde : ouvert même vide.
+      openFolder: async (folder) => {
+        if (folder === backupDestination) {
+          await mkdir(folder, { recursive: true });
+        }
+        return shell.openPath(folder);
+      },
+    }),
   );
   const closeTimeout =
     testDuration('ROMAN_STUDIO_TEST_BACKUP_CLOSE_TIMEOUT_MS') ?? CLOSE_TIMEOUT_MS;

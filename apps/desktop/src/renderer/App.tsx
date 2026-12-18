@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { leaveGuard, mutation, request, saves } from './api.ts';
 import { BackupNotices } from './BackupNotices.tsx';
+import { BackupsPanel } from './BackupsPanel.tsx';
 import { LibraryPage, type ResumeOffer } from './Library.tsx';
 import { WritingPage } from './Writing.tsx';
 import type { Novel } from './library.ts';
@@ -130,7 +131,7 @@ function FileInspection() {
 
 type Page = 'accueil' | WorkshopEntry['id'];
 
-/** Réglages : confidentialité en lecture seule (L04.04 ; les choix viendront avec L05.04). */
+/** Réglages : sauvegardes (L08.04), confidentialité en lecture seule (L04.04). */
 function SettingsPage({ onReplayOnboarding }: { readonly onReplayOnboarding: () => void }) {
   const [privacy, setPrivacy] = useState<z.infer<typeof privacySchema> | null>(null);
 
@@ -146,6 +147,7 @@ function SettingsPage({ onReplayOnboarding }: { readonly onReplayOnboarding: () 
   return (
     <>
       <h1>Réglages</h1>
+      <BackupsPanel />
       <section className="panel" aria-labelledby="confidentialite-titre">
         <h2 id="confidentialite-titre">Confidentialité</h2>
         {privacy === null ? (

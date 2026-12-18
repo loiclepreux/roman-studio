@@ -186,7 +186,14 @@ describe('Sauvegarde quotidienne et commandes (L08.03)', () => {
       data: { backups: { name: string; createdAt: string; bytes: number }[] };
     };
     expect(listed.data.backups).toEqual([
-      { name: daily, createdAt: expect.any(String), bytes: expect.any(Number), kept: false },
+      {
+        name: daily,
+        createdAt: expect.any(String),
+        bytes: expect.any(Number),
+        local: true,
+        secondary: false,
+        kept: false,
+      },
     ]);
 
     const run = (await invoke('backups:run')) as {

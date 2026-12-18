@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { BACKUP_POINTS, type InterruptionPoint } from '../src/faults.ts';
+import { BACKUP_POINTS, COPY_POINTS, type InterruptionPoint } from '../src/faults.ts';
 import { recoverBackups } from '../src/recovery.ts';
 import { fictiveWorkspace, type FictiveWorkspace } from './fixtures/workspace.ts';
 import { backupOf, list, matchesChecksum, published, trialRestore } from './helpers.ts';
@@ -207,4 +207,32 @@ describe('Coupure à des instants observés', () => {
     // Les coupures tombent bien pendant la sauvegarde.
     expect(interrupted).toBeGreaterThanOrEqual(3);
   }, 120_000);
+});
+
+describe('Coupure pendant la copie vers le second dossier (L08.04)', () => {
+  for (const point of COPY_POINTS) {
+    it(`coupure à « ${point} » : rien d’abîmé publié, la copie locale intacte`, async () => {
+      workspace = await fictiveWorkspace({ imageBytes: 256 * 1024 });
+      const local = await backupOf(workspace);
+      const localBytes = readFileSync(local.archivePath);
+      const folder = join(workspace.root, 'cle-usb');
+      mkdirSync(folder, { recursive: true });
+
+      const run = await runChild({
+        crashAt: point,
+        copy: { archivePath: local.archivePath, name: local.name, folder },
+      });
+      expect(run.stderr).toBe('');
+      expect(killed(run)).toBe(true);
+      expect(published(folder)).toEqual([]);
+
+      await recoverBackups({
+        runtime: workspace.runtime,
+        destinations: [workspace.destination, folder],
+      });
+      expect(list(folder)).toEqual([]);
+      expect(readFileSync(local.archivePath).equals(localBytes)).toBe(true);
+      expect(matchesChecksum(workspace.destination, local.name)).toBe(true);
+    }, 60_000);
+  }
 });

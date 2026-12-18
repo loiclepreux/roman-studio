@@ -20,7 +20,11 @@ export const BACKUP_POINTS = [
   'backup:cleanup',
 ] as const;
 
-export type InterruptionPoint = (typeof BACKUP_POINTS)[number] | 'recovery:run';
+/** Copie vers le second dossier (L08.04). */
+export const COPY_POINTS = ['copy:write', 'copy:verify', 'copy:publish'] as const;
+
+export type InterruptionPoint =
+  (typeof BACKUP_POINTS)[number] | (typeof COPY_POINTS)[number] | 'recovery:run';
 
 export interface RunControl {
   readonly signal?: AbortSignal | undefined;

@@ -8,6 +8,15 @@
  * au-delà, la sauvegarde est annulée (rien n'est publié) et l'échec est
  * retenu pour être signalé au démarrage suivant. Une sauvegarde réussie
  * efface l'échec retenu.
+ *
+ * Second dossier (L08.04 ; REQ-FUN-073.03) : après chaque sauvegarde
+ * réussie, l'archive y est copiée et vérifiée. Un second dossier absent ou
+ * défaillant n'affecte jamais la sauvegarde locale : le résultat de la
+ * dernière copie est retenu pour être affiché.
+ *
+ * L'état (échec à signaler, second dossier, dernière copie) est propre à
+ * cet ordinateur : il est rangé dans le dossier de l'application, pas dans
+ * la base de l'auteur.
  */
 import { join } from 'node:path';
 
@@ -16,11 +25,12 @@ import { z } from 'zod';
 import type { Migration } from '@roman-studio/database';
 
 import { createBackup, type BackupResult } from './backup.ts';
+import { checkSecondaryFolder, copyToSecondary } from './copy.ts';
 import { BACKUP_ERROR_CODES, BackupError, toBackupError, type BackupErrorCode } from './errors.ts';
 import { NodeFileSystem, type FileSystem } from './fileSystem.ts';
 import { BACKUP_TRIGGERS, type BackupTrigger } from './manifest.ts';
 import { recoverBackups, type RecoveryReport } from './recovery.ts';
-import { latestBackupDate } from './rotation.ts';
+import { inventory, latestBackupDate } from './rotation.ts';
 import type { WorkspaceLayout } from './workspace.ts';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -45,6 +55,23 @@ const failureSchema = z.strictObject({
 /** Échec d'une sauvegarde automatique, signalé à l'auteur au démarrage. */
 export type BackupFailure = z.infer<typeof failureSchema>;
 
+const copyResultSchema = z.strictObject({
+  at: z.iso.datetime(),
+  ok: z.boolean(),
+  code: z.enum(BACKUP_ERROR_CODES).optional(),
+});
+
+/** Résultat de la dernière copie vers le second dossier. */
+export type SecondaryCopy = z.infer<typeof copyResultSchema>;
+
+const stateSchema = z.strictObject({
+  failure: failureSchema.optional(),
+  secondary: z.string().min(1).optional(),
+  lastCopy: copyResultSchema.optional(),
+});
+
+type ServiceState = z.infer<typeof stateSchema>;
+
 /** Événement à journaliser : des nombres et des codes, jamais de chemin ni de texte. */
 export type BackupEvent =
   | {
@@ -56,6 +83,9 @@ export type BackupEvent =
       readonly durationMs: number;
       readonly deleted: number;
       readonly rotationError?: string;
+      /** Copie vers le second dossier, s'il y en a un. */
+      readonly secondary?: 'copied' | 'failed';
+      readonly secondaryCode?: BackupErrorCode;
     }
   | {
       readonly trigger: BackupTrigger | 'startup';
@@ -83,6 +113,17 @@ export interface BackupServiceOptions {
   readonly now?: () => Date;
 }
 
+/** Une sauvegarde de la liste : dans le dossier local, le second, ou les deux. */
+export interface BackupListItem {
+  readonly name: string;
+  readonly createdAt: Date;
+  readonly bytes: number;
+  readonly local: boolean;
+  readonly secondary: boolean;
+  /** Marquée .keep : jamais retirée par la rotation. */
+  readonly kept: boolean;
+}
+
 export type CloseOutcome = 'published' | 'skipped' | 'timeout' | 'failed';
 
 export class BackupService {
@@ -101,7 +142,7 @@ export class BackupService {
 
   #timers: NodeJS.Timeout[] = [];
 
-  #failure: BackupFailure | undefined;
+  #state: ServiceState = {};
 
   #stopped = false;
 
@@ -120,9 +161,13 @@ export class BackupService {
     let report: RecoveryReport | undefined;
 
     try {
+      this.#state = await this.#readState();
       report = await recoverBackups({
         runtime: this.#options.runtime,
-        destinations: [this.#options.destination],
+        destinations: [
+          this.#options.destination,
+          ...(this.#state.secondary === undefined ? [] : [this.#state.secondary]),
+        ],
         fs: this.#fs,
       });
 
@@ -137,7 +182,6 @@ export class BackupService {
       });
     }
 
-    this.#failure = await this.#readFailure();
     // Rien n'a encore changé depuis l'ouverture.
     this.#baseline = this.#options.changes();
     return report;
@@ -148,7 +192,32 @@ export class BackupService {
   }
 
   get failure(): BackupFailure | undefined {
-    return this.#failure;
+    return this.#state.failure;
+  }
+
+  /** Second dossier choisi par l'auteur, s'il y en a un. */
+  get secondary(): string | undefined {
+    return this.#state.secondary;
+  }
+
+  /** Résultat de la dernière copie vers le second dossier. */
+  get lastCopy(): SecondaryCopy | undefined {
+    return this.#state.lastCopy;
+  }
+
+  /** Choisit le second dossier, après contrôle ; la prochaine sauvegarde y sera copiée. */
+  async setSecondary(folder: string): Promise<void> {
+    await checkSecondaryFolder(folder, {
+      destination: this.#options.destination,
+      workspace: this.#options.workspace,
+      fs: this.#fs,
+    });
+    await this.#save({ ...this.#state, secondary: folder, lastCopy: undefined });
+  }
+
+  /** Arrête les copies vers le second dossier ; rien n'y est effacé. */
+  async removeSecondary(): Promise<void> {
+    await this.#save({ ...this.#state, secondary: undefined, lastCopy: undefined });
   }
 
   /** La base a changé depuis la dernière copie (ou depuis l'ouverture). */
@@ -159,6 +228,51 @@ export class BackupService {
   /** Date de la sauvegarde la plus récente du dossier. */
   async lastBackupAt(): Promise<Date | undefined> {
     return latestBackupDate(this.#fs, this.#options.destination);
+  }
+
+  /**
+   * Sauvegardes complètes des deux dossiers, la plus récente en premier :
+   * date, taille et emplacements. Les archives ne sont pas relues (liste
+   * rapide) ; un dossier absent est simplement ignoré.
+   */
+  async list(): Promise<BackupListItem[]> {
+    const items = new Map<string, BackupListItem>();
+    const folders: [string | undefined, 'local' | 'secondary'][] = [
+      [this.#options.destination, 'local'],
+      [this.#state.secondary, 'secondary'],
+    ];
+
+    for (const [folder, place] of folders) {
+      const stats =
+        folder === undefined ? undefined : await this.#fs.lstat(folder).catch(() => undefined);
+
+      if (folder === undefined || stats?.isDirectory() !== true) {
+        continue;
+      }
+
+      for (const item of await inventory(this.#fs, folder, { verify: false })) {
+        if (item.status !== 'valid' || item.date === null) {
+          continue;
+        }
+
+        const size =
+          (await this.#fs.stat(join(folder, item.name)).catch(() => undefined))?.size ?? 0;
+        const known = items.get(item.name) ?? {
+          name: item.name,
+          createdAt: item.date,
+          bytes: size,
+          local: false,
+          secondary: false,
+          kept: false,
+        };
+        items.set(item.name, { ...known, [place]: true, kept: known.kept || item.protected });
+      }
+    }
+
+    return [...items.values()].sort(
+      (left, right) =>
+        right.createdAt.getTime() - left.createdAt.getTime() || right.name.localeCompare(left.name),
+    );
   }
 
   /** Aucune sauvegarde de moins de 24 heures. */
@@ -216,6 +330,7 @@ export class BackupService {
         },
       });
       this.#baseline = baseline;
+      const copy = await this.#copy(result, signal);
       this.#options.onEvent?.({
         trigger,
         outcome: 'published',
@@ -225,8 +340,18 @@ export class BackupService {
         durationMs: Math.round(result.durationMs),
         deleted: result.deleted.length,
         ...(result.rotationError === undefined ? {} : { rotationError: result.rotationError }),
+        ...(copy === undefined
+          ? {}
+          : {
+              secondary: copy.ok ? ('copied' as const) : ('failed' as const),
+              ...(copy.code === undefined ? {} : { secondaryCode: copy.code }),
+            }),
       });
-      await this.#setFailure(undefined);
+      await this.#save({
+        ...this.#state,
+        failure: undefined,
+        ...(copy === undefined ? {} : { lastCopy: copy }),
+      });
       return result;
     } catch (error) {
       const failure = toBackupError(error, 'IO_ERROR', 'Échec de la sauvegarde.');
@@ -238,11 +363,9 @@ export class BackupService {
       }
 
       if (trigger !== 'manual' && !cancelledByClose) {
-        await this.#setFailure({
-          at: this.#now().toISOString(),
-          trigger,
-          reason: 'error',
-          code: failure.code,
+        await this.#save({
+          ...this.#state,
+          failure: { at: this.#now().toISOString(), trigger, reason: 'error', code: failure.code },
         });
       }
 
@@ -327,11 +450,14 @@ export class BackupService {
     // Délai dépassé : annulation ; plus aucune sauvegarde ne démarre.
     this.#stopped = true;
     this.#controller?.abort();
-    await this.#setFailure({
-      at: this.#now().toISOString(),
-      trigger: 'close',
-      reason: 'timeout',
-      code: 'CANCELLED',
+    await this.#save({
+      ...this.#state,
+      failure: {
+        at: this.#now().toISOString(),
+        trigger: 'close',
+        reason: 'timeout',
+        code: 'CANCELLED',
+      },
     });
     this.#options.onEvent?.({ trigger: 'close', outcome: 'timeout', code: 'CANCELLED' });
 
@@ -350,7 +476,37 @@ export class BackupService {
 
   /** L'auteur a pris connaissance de l'échec signalé. */
   async dismissFailure(): Promise<void> {
-    await this.#setFailure(undefined);
+    await this.#save({ ...this.#state, failure: undefined });
+  }
+
+  /** Copie vers le second dossier ; jamais d'erreur : le résultat est rendu. */
+  async #copy(result: BackupResult, signal: AbortSignal): Promise<SecondaryCopy | undefined> {
+    const folder = this.#state.secondary;
+
+    if (folder === undefined) {
+      return undefined;
+    }
+
+    const at = this.#now().toISOString();
+
+    try {
+      await copyToSecondary({
+        archivePath: result.archivePath,
+        name: result.name,
+        folder,
+        destination: this.#options.destination,
+        workspace: this.#options.workspace,
+        fs: this.#fs,
+        control: { signal },
+      });
+      return { at, ok: true };
+    } catch (error) {
+      return {
+        at,
+        ok: false,
+        code: toBackupError(error, 'DESTINATION_UNAVAILABLE', 'Copie impossible.').code,
+      };
+    }
   }
 
   stop(): void {
@@ -369,28 +525,24 @@ export class BackupService {
     return join(this.#options.runtime, STATE_FILE);
   }
 
-  async #readFailure(): Promise<BackupFailure | undefined> {
+  async #readState(): Promise<ServiceState> {
     try {
-      const state = z
-        .strictObject({ failure: failureSchema.optional() })
-        .parse(JSON.parse((await this.#fs.readFile(this.#stateFile)).toString('utf8')));
-      return state.failure;
+      return stateSchema.parse(
+        JSON.parse((await this.#fs.readFile(this.#stateFile)).toString('utf8')),
+      );
     } catch {
-      return undefined;
+      return {};
     }
   }
 
-  async #setFailure(failure: BackupFailure | undefined): Promise<void> {
-    this.#failure = failure;
+  async #save(state: ServiceState): Promise<void> {
+    this.#state = state;
 
     try {
       await this.#fs.mkdir(this.#options.runtime);
-      await this.#fs.writeFileAtomic(
-        this.#stateFile,
-        JSON.stringify(failure === undefined ? {} : { failure }),
-      );
+      await this.#fs.writeFileAtomic(this.#stateFile, JSON.stringify(state));
     } catch {
-      // État non retenu (disque plein) : le message ne pourra pas s'afficher.
+      // État non retenu (disque plein) : il sera perdu à la fermeture.
     }
   }
 }
