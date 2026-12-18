@@ -8,6 +8,26 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Lot L08 — révisions, sauvegardes et récupération (2026-12-18)
+
+- Réceptionné par l'auteur (D48) : 7 exigences validées, sans réserve ;
+  contrôle complet sous Windows 1 764 essais réussis, aucun échec ;
+  119 essais de bout en bout ; application empaquetée (schéma 14,
+  sauvegarde publiée) et vérification réseau conformes.
+- Historique d'un roman : versions de la plus récente à la plus
+  ancienne, instantanés nommés, restauration d'une version sans rien
+  effacer (migration 13) ; au-delà de 90 jours, une version par jour
+  (migration 14).
+- `packages/backup`, repris du POC-05 : archive `.rsbackup` (base copiée
+  pendant l'écriture, images, documents importés, empreintes), relue en
+  entier avant publication ; rotation 7/4/6 ; reprise après coupure.
+- Sauvegarde à la fermeture et une fois par jour ; écran « Sauvegardes »
+  dans Réglages ; second dossier (clé USB, NAS, dossier synchronisé)
+  avec copie vérifiée.
+- Restauration de tout l'espace : relecture et zone isolée, sauvegarde
+  « avant restauration », bascule au redémarrage, jamais d'état mélangé.
+- Constats techniques L08-C1 à L08-C6 dans `docs/project/l08-closure.md`.
+
 ### Lot L07 — importation Word et recherche (2026-12-17)
 
 - Réceptionné par l'auteur (D37) : 8 exigences conformes, sans réserve ;
