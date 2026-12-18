@@ -23,6 +23,7 @@ import {
   SqliteManuscriptStore,
   SqlitePrivacyStore,
   SqliteSettingsStore,
+  pruneHistoryDaily,
   SqliteUnitOfWork,
   WorkspaceStartupError,
 } from '@roman-studio/database';
@@ -370,6 +371,21 @@ void app.whenReady().then(() => {
     migrated: opened.applied.length,
     backup: opened.backup !== undefined,
   });
+
+  // Rétention de l'historique (L08.02) : au plus une fois par jour, jamais
+  // bloquante ; un échec laisse l'historique tel quel et se lit au journal.
+  try {
+    const pruned = pruneHistoryDaily(database, new SqliteSettingsStore(database), {
+      now: new Date(),
+    });
+    journal.retention(
+      pruned.outcome === 'pruned'
+        ? { outcome: 'pruned', manuscripts: pruned.manuscripts, revisions: pruned.revisions }
+        : { outcome: 'skipped' },
+    );
+  } catch (error) {
+    journal.retention({ outcome: 'failed', detail: describeError(error) });
+  }
 
   const registry = new ModuleRegistry();
   registry.register(

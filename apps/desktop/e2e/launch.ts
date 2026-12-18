@@ -44,7 +44,7 @@ export async function launchApp(
   options: {
     readonly env?: Readonly<Record<string, string>>;
     /** Prépare l'espace de travail avant le lancement (base existante fictive). */
-    readonly prepareWorkspace?: (workspace: string) => void;
+    readonly prepareWorkspace?: (workspace: string) => void | Promise<void>;
     /** Relance sur un profil existant (redémarrage ; L05.04). */
     readonly userData?: string;
   } = {},
@@ -57,7 +57,7 @@ export async function launchApp(
   const workspace = join(userData, 'Documents', 'Roman Studio');
   // Le bac à sable Chromium ne démarre pas sous l'utilisateur root (Linux, CI).
   const rootOnLinux = process.platform === 'linux' && process.getuid?.() === 0;
-  options.prepareWorkspace?.(workspace);
+  await options.prepareWorkspace?.(workspace);
 
   const app = await _electron.launch({
     executablePath: electronPath,

@@ -479,7 +479,11 @@ export class SqliteManuscriptStore implements ManuscriptStore {
       );
 
       if (row === undefined) {
-        throw new AppError('NOT_FOUND', 'Révision introuvable.');
+        // Version retirée par la rétention (L08.02), ou numéro inconnu.
+        throw new AppError(
+          'NOT_FOUND',
+          'Cette version n’est plus dans l’historique : actualisez la liste.',
+        );
       }
 
       return Promise.resolve(this.#snapshot(manuscriptId, String(row['id'])));

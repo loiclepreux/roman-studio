@@ -31,6 +31,15 @@ export interface StartupEvent {
   readonly detail?: string;
 }
 
+/** Tri de l'historique au démarrage (L08.02) : nombres seulement. */
+export interface RetentionEvent {
+  readonly outcome: 'pruned' | 'skipped' | 'failed';
+  readonly manuscripts?: number;
+  readonly revisions?: number;
+  /** Cause technique d'un échec, expurgée. */
+  readonly detail?: string;
+}
+
 /**
  * Journal local en JSON Lines (RM-010) : commandes et refus de sécurité.
  * Jamais de contenu de requête, de texte ni de chemin de fichier.
@@ -58,6 +67,11 @@ export class FileJournal implements CommandJournal {
   /** Ouverture de la base (L04.02b) : résultat seulement, jamais de chemin. */
   startup(event: StartupEvent): void {
     this.#write({ type: 'startup', ...event });
+  }
+
+  /** Tri de l'historique (L08.02) : jamais de texte ni de titre. */
+  retention(event: RetentionEvent): void {
+    this.#write({ type: 'retention', ...event });
   }
 
   /** Entrées perdues faute de pouvoir écrire (disque plein, fichier verrouillé). */

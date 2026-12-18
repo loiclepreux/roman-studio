@@ -487,6 +487,9 @@ export function HistoryPanel({
       )}
 
       <h3 className="history__heading">Versions</h3>
+      <p className="history__rule">
+        Au-delà de 90 jours, une version par jour est gardée ; les instantanés le sont toujours.
+      </p>
       <div className="history__days" data-testid="version-list">
         {byDay(revisions).map((group) => (
           <section key={group.day} className="history__day">

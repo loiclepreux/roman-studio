@@ -12,3 +12,4 @@ export * from './sqliteErrors.ts';
 export * from './startup.ts';
 export * from './unitOfWork.ts';
 export * from './writing.ts';
+export * from './retention.ts';

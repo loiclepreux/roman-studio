@@ -704,3 +704,9 @@ dd {
 .history__text h4 {
   margin: var(--rs-space-3) 0 var(--rs-space-1);
 }
+
+/* Rétention de l'historique (L08.02) */
+.history__rule {
+  margin: 0 0 var(--rs-space-2);
+  font-style: italic;
+}
