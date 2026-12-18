@@ -3,7 +3,14 @@ import { join } from 'node:path';
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 
-import { BackupService, CLOSE_TIMEOUT_MS, DAILY_FIRST_DELAY_MS } from '@roman-studio/backup';
+import {
+  applyPendingRestore,
+  BackupService,
+  CLOSE_TIMEOUT_MS,
+  DAILY_FIRST_DELAY_MS,
+  toBackupError,
+  type RestoreOutcome,
+} from '@roman-studio/backup';
 import {
   AppError,
   CommandBus,
@@ -363,7 +370,7 @@ async function chooseFile(filters: Electron.FileFilter[]): Promise<string | unde
   return result.canceled ? undefined : result.filePaths[0];
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
 
   const userData = app.getPath('userData');
@@ -379,6 +386,39 @@ void app.whenReady().then(() => {
   const documents = app.getPath('documents');
   const override = app.commandLine.getSwitchValue(WORKSPACE_SWITCH);
   const backupDirectory = workspaceMigrationBackupDirectory(documents, override);
+  const workspaceRoot = workspaceDirectory(documents, override);
+  const workspaceLayout = {
+    database: workspaceDatabasePath(documents, override),
+    assets: join(workspaceRoot, ASSETS_FOLDER),
+    sources: join(workspaceRoot, SOURCES_FOLDER),
+  };
+  const backupRuntime = join(userData, 'sauvegarde');
+
+  // Restauration inscrite (L08.05 ; REQ-FUN-073.04) : bascule AVANT
+  // l'ouverture de la base. Une bascule coupée est terminée ou annulée :
+  // ancien ou nouvel espace, jamais un mélange.
+  let restoreOutcome: RestoreOutcome = { outcome: 'none' };
+
+  try {
+    restoreOutcome = await applyPendingRestore({
+      workspace: workspaceLayout,
+      runtime: backupRuntime,
+      migrations,
+    });
+  } catch (error) {
+    journal.backup({
+      trigger: 'startup',
+      outcome: 'restore-cancelled',
+      code: toBackupError(error, 'IO_ERROR', 'Bascule impossible.').code,
+    });
+  }
+
+  if (restoreOutcome.outcome === 'restored') {
+    journal.backup({ trigger: 'startup', outcome: 'restored' });
+  } else if (restoreOutcome.outcome === 'cancelled') {
+    journal.backup({ trigger: 'startup', outcome: 'restore-cancelled', code: restoreOutcome.code });
+  }
+
   let opened: ReturnType<typeof openWorkspaceDatabase>;
 
   try {
@@ -512,17 +552,13 @@ void app.whenReady().then(() => {
   // Sauvegardes (L08.03 ; REQ-FUN-073.01) : Documents\Roman Studio\Sauvegardes ;
   // à la fermeture si la base a changé, et une fois par jour. Au
   // démarrage, les restes d'une sauvegarde interrompue sont retirés.
-  const workspaceRoot = workspaceDirectory(documents, override);
   const backupDestination = workspaceBackupDirectory(documents, override);
   const changes = database.prepare('SELECT total_changes() AS changes');
   const backups = new BackupService({
-    workspace: {
-      database: workspaceDatabasePath(documents, override),
-      assets: join(workspaceRoot, ASSETS_FOLDER),
-      sources: join(workspaceRoot, SOURCES_FOLDER),
-    },
+    workspace: workspaceLayout,
     destination: backupDestination,
-    runtime: join(userData, 'sauvegarde'),
+    runtime: backupRuntime,
+    restoreOutcome,
     migrations,
     appVersion: app.getVersion(),
     changes: () => Number(changes.get()?.['changes']),
@@ -542,6 +578,16 @@ void app.whenReady().then(() => {
       ready: backupsReady,
       chooseFolder,
       // Le dossier local est créé à la première sauvegarde : ouvert même vide.
+      // Après la réponse à la fenêtre : la bascule aura lieu au redémarrage.
+      restart: () => {
+        setTimeout(() => {
+          // Essais de bout en bout : arrêt seul, l'essai relance lui-même.
+          if (app.isPackaged || process.env['ROMAN_STUDIO_TEST_NO_RELAUNCH'] !== '1') {
+            app.relaunch();
+          }
+          app.quit();
+        }, 300);
+      },
       openFolder: async (folder) => {
         if (folder === backupDestination) {
           await mkdir(folder, { recursive: true });
@@ -565,11 +611,13 @@ void app.whenReady().then(() => {
 
     if (!backups.needsCloseBackup()) {
       backups.stop();
-      return;
+    } else {
+      await announceClosingBackup(window);
+      await backups.atClose(closeTimeout);
     }
 
-    await announceClosingBackup(window);
-    await backups.atClose(closeTimeout);
+    // État des sauvegardes écrit en entier avant de quitter (essai Windows L08.05).
+    await backups.settled();
   });
 
   app.on('window-all-closed', () => {

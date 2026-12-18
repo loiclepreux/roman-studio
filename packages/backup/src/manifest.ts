@@ -31,7 +31,8 @@ const count = z.number().int().nonnegative();
 export const FILE_ROLES = ['database', 'asset', 'source'] as const;
 export type FileRole = (typeof FILE_ROLES)[number];
 
-export const BACKUP_TRIGGERS = ['close', 'daily', 'manual'] as const;
+/** « restore » : sauvegarde de l'état actuel juste avant une restauration (L08.05). */
+export const BACKUP_TRIGGERS = ['close', 'daily', 'manual', 'restore'] as const;
 export type BackupTrigger = (typeof BACKUP_TRIGGERS)[number];
 
 /** Rôle attendu d'une entrée, d'après son emplacement dans l'archive. */

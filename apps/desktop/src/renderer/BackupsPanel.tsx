@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { responseSchema } from '@roman-studio/shared';
-import { Button, StatusMessage, type Status } from '@roman-studio/ui';
+import { Button, Dialog, StatusMessage, type Status } from '@roman-studio/ui';
 import { z } from 'zod';
 
 import { request } from './api.ts';
@@ -11,6 +11,7 @@ const statusSchema = responseSchema(
     lastAt: z.string().nullable(),
     running: z.boolean(),
     failure: z.unknown(),
+    restore: z.unknown(),
   }),
 );
 
@@ -70,6 +71,68 @@ function places(backup: Backup): string {
 
 const invoke = (command: string, payload: unknown = {}) =>
   window.romanStudio.invoke(command, request(payload));
+
+/**
+ * Restauration complète (L08.05 ; REQ-FUN-073.04) : confirmation, puis
+ * relecture de la sauvegarde, sauvegarde de l'état actuel et redémarrage.
+ * Une sauvegarde abîmée est refusée : rien n'est touché.
+ */
+function RestoreBackupDialog({ backup }: { readonly backup: Backup }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<Status | null>(null);
+  const label = `sauvegarde du ${when(backup.createdAt).slice(3)}`;
+
+  const restore = async () => {
+    setBusy(true);
+    setStatus({ state: 'loading', message: 'Vérification de la sauvegarde…' });
+    const result = responseSchema(z.object({ restoredAt: z.string() })).safeParse(
+      await invoke('backups:restore', {
+        name: backup.name,
+        from: backup.local ? 'local' : 'secondary',
+      }),
+    );
+
+    if (result.success && result.data.ok) {
+      setStatus({ state: 'loading', message: 'Redémarrage de Roman Studio…' });
+      return;
+    }
+
+    setBusy(false);
+    setStatus({
+      state: 'error',
+      message:
+        result.success && !result.data.ok
+          ? result.data.error.message
+          : 'La restauration n’a pas pu être préparée. Votre espace actuel est intact.',
+    });
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) {
+          setOpen(next);
+          setStatus(null);
+        }
+      }}
+      title={`Restaurer la ${label} ?`}
+      description="Tout l’espace (romans, images, documents importés) reviendra à cet état. L’état actuel sera d’abord sauvegardé : rien ne sera perdu. L’application redémarrera."
+      closeLabel="Annuler"
+      trigger={
+        <Button variant="quiet" aria-label={`Restaurer la ${label}`}>
+          Restaurer
+        </Button>
+      }
+    >
+      {status === null ? null : <StatusMessage status={status} />}
+      <Button disabled={busy} onClick={() => void restore()}>
+        Restaurer et redémarrer
+      </Button>
+    </Dialog>
+  );
+}
 
 /**
  * Sauvegardes dans Réglages (L08.04 ; REQ-FUN-073.03) : dernière
@@ -243,6 +306,7 @@ export function BackupsPanel() {
               <th scope="col">Date</th>
               <th scope="col">Taille</th>
               <th scope="col">Emplacement</th>
+              <th scope="col">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -251,6 +315,9 @@ export function BackupsPanel() {
                 <td>{when(backup.createdAt)}</td>
                 <td>{size(backup.bytes)}</td>
                 <td>{places(backup)}</td>
+                <td>
+                  <RestoreBackupDialog backup={backup} />
+                </td>
               </tr>
             ))}
           </tbody>

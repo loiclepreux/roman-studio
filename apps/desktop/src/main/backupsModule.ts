@@ -23,6 +23,12 @@ import { AppError, defineCommand, type ModuleDefinition } from '@roman-studio/co
  *   système, contrôlé avant d'être retenu ; backups:removeSecondary arrête
  *   les copies sans rien effacer.
  * - backups:open : ouvre un des deux dossiers dans l'explorateur.
+ *
+ * Restauration (L08.05 ; REQ-FUN-073.04) :
+ * - backups:restore : relit et extrait la sauvegarde dans la zone isolée,
+ *   sauvegarde l'état actuel, inscrit la bascule, puis redémarre
+ *   l'application ; la bascule a lieu au démarrage, base fermée.
+ * - backups:dismissRestore : l'auteur a lu le message de restauration.
  */
 
 export interface BackupsModuleDependencies {
@@ -33,6 +39,8 @@ export interface BackupsModuleDependencies {
   readonly chooseFolder: () => Promise<string | undefined>;
   /** Ouvre un dossier dans l'explorateur ; renvoie un message d'erreur, vide si tout va bien. */
   readonly openFolder: (folder: string) => Promise<string>;
+  /** Redémarre l'application, une fois la réponse envoyée à la fenêtre. */
+  readonly restart: () => void;
   /** Reprise du démarrage terminée. */
   readonly ready: Promise<void>;
 }
@@ -43,6 +51,31 @@ const MESSAGES: Partial<Record<BackupErrorCode, string>> = {
     'Le dossier des sauvegardes est en lecture seule. Vos sauvegardes précédentes sont intactes.',
   DESTINATION_UNAVAILABLE: 'Le dossier des sauvegardes est introuvable.',
 };
+
+const RESTORE_MESSAGES: Partial<Record<BackupErrorCode, string>> = {
+  INVALID_ARCHIVE:
+    'Cette sauvegarde est abîmée : restauration refusée. Votre espace actuel est intact.',
+  INTEGRITY: 'Cette sauvegarde est abîmée : restauration refusée. Votre espace actuel est intact.',
+  INVALID_MANIFEST:
+    'Cette sauvegarde est abîmée : restauration refusée. Votre espace actuel est intact.',
+  UNSAFE_ARCHIVE:
+    'Cette sauvegarde est abîmée : restauration refusée. Votre espace actuel est intact.',
+  INCOMPATIBLE:
+    'Cette sauvegarde vient d’une version plus récente de Roman Studio : restauration refusée.',
+  NO_SPACE: 'Espace insuffisant pour préparer la restauration. Votre espace actuel est intact.',
+  LOCKED: 'Une restauration attend déjà le redémarrage.',
+  DESTINATION_UNAVAILABLE: 'Cette sauvegarde est introuvable : actualisez la liste.',
+};
+
+/** Restauration refusée, en clair ; l'espace actuel n'a pas été touché. */
+function restoreError(error: unknown): AppError {
+  const failure = toBackupError(error, 'IO_ERROR', 'Restauration impossible.');
+  return new AppError(
+    failure.code === 'LOCKED' ? 'LOCKED' : 'IO_ERROR',
+    RESTORE_MESSAGES[failure.code] ??
+      'La restauration n’a pas pu être préparée. Votre espace actuel est intact.',
+  );
+}
 
 /** Refus du second dossier, en clair. */
 function secondaryError(error: unknown): AppError {
@@ -141,6 +174,7 @@ export function backupsModule(dependencies: BackupsModuleDependencies): ModuleDe
           await ready;
           const last = await service.lastBackupAt();
           const failure = service.failure;
+          const restore = service.restoreNotice;
           return {
             lastAt: last?.toISOString() ?? null,
             running: service.running,
@@ -148,6 +182,14 @@ export function backupsModule(dependencies: BackupsModuleDependencies): ModuleDe
               failure === undefined
                 ? null
                 : { at: failure.at, trigger: failure.trigger, reason: failure.reason },
+            restore:
+              restore === undefined
+                ? null
+                : {
+                    outcome: restore.outcome,
+                    restoredAt: restore.restoredAt,
+                    safetyAt: restore.safetyAt ?? null,
+                  },
           };
         },
       }),
@@ -159,6 +201,37 @@ export function backupsModule(dependencies: BackupsModuleDependencies): ModuleDe
           await ready;
           await service.dismissFailure();
           return { dismissed: true };
+        },
+      }),
+      defineCommand({
+        name: 'backups:dismissRestore',
+        mutates: false,
+        payload: z.strictObject({}),
+        async handle() {
+          await ready;
+          await service.dismissRestore();
+          return { dismissed: true };
+        },
+      }),
+      defineCommand({
+        name: 'backups:restore',
+        mutates: false,
+        payload: z.strictObject({
+          name: z.string().regex(/^roman-studio-\d{8}-\d{6}-[0-9a-f]{8}\.rsbackup$/u),
+          from: z.enum(['local', 'secondary']),
+        }),
+        async handle({ name, from }) {
+          await ready;
+          let result;
+
+          try {
+            result = await service.restore(name, from);
+          } catch (error) {
+            throw restoreError(error);
+          }
+
+          dependencies.restart();
+          return { restoredAt: result.restoredAt };
         },
       }),
       defineCommand({

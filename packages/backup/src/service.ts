@@ -30,7 +30,8 @@ import { BACKUP_ERROR_CODES, BackupError, toBackupError, type BackupErrorCode } 
 import { NodeFileSystem, type FileSystem } from './fileSystem.ts';
 import { BACKUP_TRIGGERS, type BackupTrigger } from './manifest.ts';
 import { recoverBackups, type RecoveryReport } from './recovery.ts';
-import { inventory, latestBackupDate } from './rotation.ts';
+import { discardRestore, prepareRestore, scheduleRestore, type RestoreOutcome } from './restore.ts';
+import { inventory, latestBackupDate, parseArchiveDate } from './rotation.ts';
 import type { WorkspaceLayout } from './workspace.ts';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -64,8 +65,18 @@ const copyResultSchema = z.strictObject({
 /** Résultat de la dernière copie vers le second dossier. */
 export type SecondaryCopy = z.infer<typeof copyResultSchema>;
 
+const restoreNoticeSchema = z.strictObject({
+  outcome: z.enum(['restored', 'cancelled']),
+  restoredAt: z.iso.datetime(),
+  safetyAt: z.iso.datetime().optional(),
+});
+
+/** Restauration faite (ou annulée) au démarrage, à signaler à l'auteur. */
+export type RestoreNotice = z.infer<typeof restoreNoticeSchema>;
+
 const stateSchema = z.strictObject({
   failure: failureSchema.optional(),
+  restore: restoreNoticeSchema.optional(),
   secondary: z.string().min(1).optional(),
   lastCopy: copyResultSchema.optional(),
 });
@@ -93,6 +104,12 @@ export type BackupEvent =
       readonly code: BackupErrorCode;
     }
   | {
+      /** Bascule d'une restauration au démarrage (L08.05). */
+      readonly trigger: 'startup';
+      readonly outcome: 'restored' | 'restore-cancelled';
+      readonly code?: string;
+    }
+  | {
       readonly trigger: 'startup';
       readonly outcome: 'recovered';
       readonly operations: number;
@@ -111,6 +128,8 @@ export interface BackupServiceOptions {
   readonly onEvent?: (event: BackupEvent) => void;
   readonly fs?: FileSystem;
   readonly now?: () => Date;
+  /** Résultat de la bascule faite au démarrage, avant l'ouverture de la base (L08.05). */
+  readonly restoreOutcome?: RestoreOutcome;
 }
 
 /** Une sauvegarde de la liste : dans le dossier local, le second, ou les deux. */
@@ -145,6 +164,8 @@ export class BackupService {
   #state: ServiceState = {};
 
   #stopped = false;
+
+  #saving: Promise<void> = Promise.resolve();
 
   constructor(options: BackupServiceOptions) {
     this.#options = options;
@@ -182,6 +203,21 @@ export class BackupService {
       });
     }
 
+    const restored = this.#options.restoreOutcome;
+
+    if (restored !== undefined && restored.outcome !== 'none') {
+      await this.#save({
+        ...this.#state,
+        restore: {
+          outcome: restored.outcome,
+          restoredAt: restored.restoredAt,
+          ...(restored.outcome === 'restored' && restored.safetyAt !== undefined
+            ? { safetyAt: restored.safetyAt }
+            : {}),
+        },
+      });
+    }
+
     // Rien n'a encore changé depuis l'ouverture.
     this.#baseline = this.#options.changes();
     return report;
@@ -193,6 +229,64 @@ export class BackupService {
 
   get failure(): BackupFailure | undefined {
     return this.#state.failure;
+  }
+
+  /** Restauration faite ou annulée au dernier démarrage, à signaler. */
+  get restoreNotice(): RestoreNotice | undefined {
+    return this.#state.restore;
+  }
+
+  async dismissRestore(): Promise<void> {
+    await this.#save({ ...this.#state, restore: undefined });
+  }
+
+  /**
+   * Prépare la restauration complète de la sauvegarde `name` (L08.05) :
+   * archive relue et extraite dans la zone isolée, puis sauvegarde de
+   * l'état actuel (« avant restauration »), puis inscription. La bascule
+   * aura lieu au prochain démarrage ; plus aucune sauvegarde ne démarre
+   * d'ici là. En cas d'échec, rien n'est inscrit ni touché.
+   */
+  async restore(name: string, from: 'local' | 'secondary'): Promise<{ restoredAt: string }> {
+    const folder = from === 'local' ? this.#options.destination : this.#state.secondary;
+
+    if (folder === undefined || parseArchiveDate(name) === null) {
+      throw new BackupError('DESTINATION_UNAVAILABLE', 'Sauvegarde introuvable.');
+    }
+
+    if (this.#running !== undefined) {
+      await this.#running.catch(() => undefined);
+    }
+
+    const archivePath = join(folder, name);
+
+    if (!(await this.#fs.exists(archivePath))) {
+      throw new BackupError('DESTINATION_UNAVAILABLE', 'Sauvegarde introuvable.');
+    }
+
+    const plan = await prepareRestore({
+      archivePath,
+      workspace: this.#options.workspace,
+      runtime: this.#options.runtime,
+      migrations: this.#options.migrations,
+      fs: this.#fs,
+    });
+
+    try {
+      const safety = await this.run('restore');
+      await scheduleRestore({
+        plan,
+        safetyAt: safety.manifest.createdAt,
+        runtime: this.#options.runtime,
+        fs: this.#fs,
+      });
+    } catch (error) {
+      await discardRestore({ plan, workspace: this.#options.workspace, fs: this.#fs });
+      throw error;
+    }
+
+    this.stop();
+    return { restoredAt: plan.restoredAt };
   }
 
   /** Second dossier choisi par l'auteur, s'il y en a un. */
@@ -362,7 +456,8 @@ export class BackupService {
         this.#options.onEvent?.({ trigger, outcome: 'failed', code: failure.code });
       }
 
-      if (trigger !== 'manual' && !cancelledByClose) {
+      // Sauvegarde demandée par l'auteur : l'échec lui est montré tout de suite.
+      if (trigger !== 'manual' && trigger !== 'restore' && !cancelledByClose) {
         await this.#save({
           ...this.#state,
           failure: { at: this.#now().toISOString(), trigger, reason: 'error', code: failure.code },
@@ -403,6 +498,11 @@ export class BackupService {
 
   /** Une sauvegarde sera faite ou attendue à la fermeture. */
   needsCloseBackup(): boolean {
+    // Restauration inscrite : plus aucune sauvegarde avant le redémarrage.
+    if (this.#stopped) {
+      return false;
+    }
+
     return this.running || this.hasChanges();
   }
 
@@ -535,9 +635,23 @@ export class BackupService {
     }
   }
 
-  async #save(state: ServiceState): Promise<void> {
-    this.#state = state;
+  /**
+   * Toutes les écritures de l'état sont terminées. À attendre avant de
+   * quitter : sous Windows, une écriture lente (antivirus) pourrait sinon
+   * être coupée par l'arrêt de l'application.
+   */
+  async settled(): Promise<void> {
+    await this.#saving;
+  }
 
+  /** Écritures de l'état l'une après l'autre, dans l'ordre des demandes. */
+  #save(state: ServiceState): Promise<void> {
+    this.#state = state;
+    this.#saving = this.#saving.then(() => this.#write(state));
+    return this.#saving;
+  }
+
+  async #write(state: ServiceState): Promise<void> {
     try {
       await this.#fs.mkdir(this.#options.runtime);
       await this.#fs.writeFileAtomic(this.#stateFile, JSON.stringify(state));

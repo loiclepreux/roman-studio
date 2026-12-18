@@ -220,6 +220,26 @@ describe('Une seule sauvegarde à la fois', () => {
   });
 });
 
+describe('État retenu', () => {
+  it('écritures de l’état dans l’ordre des demandes ; « settled » attend la dernière', async () => {
+    workspace = await fictiveWorkspace();
+    mkdirSync(join(workspace.root, 'cle'), { recursive: true });
+    const { service } = serviceOf();
+    await service.start();
+
+    // Demandes lancées sans attendre, comme un clic juste avant de quitter.
+    void service.setSecondary(join(workspace.root, 'cle'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    void service.removeSecondary();
+    void service.dismissFailure();
+    await service.settled();
+
+    const next = serviceOf();
+    await next.service.start();
+    expect(next.service.secondary).toBeUndefined();
+  });
+});
+
 describe('Reprise au démarrage', () => {
   it('restes d’une sauvegarde interrompue retirés et journalisés', async () => {
     workspace = await fictiveWorkspace();

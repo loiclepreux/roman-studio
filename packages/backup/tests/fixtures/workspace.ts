@@ -12,6 +12,7 @@ import {
   SourceStore,
   SqliteImportStore,
   SqliteManuscriptStore,
+  type Migration,
 } from '@roman-studio/database';
 import { createRsBlock } from '@roman-studio/shared';
 import type { ManuscriptState } from '@roman-studio/writing';
@@ -92,7 +93,11 @@ export function textOf(state: ManuscriptState): string {
 }
 
 export async function fictiveWorkspace(
-  options: { readonly imageBytes?: number } = {},
+  options: {
+    readonly imageBytes?: number;
+    /** Migrations appliquées : un schéma plus ancien que l'actuel (L08.05). */
+    readonly migrations?: readonly Migration[];
+  } = {},
 ): Promise<FictiveWorkspace> {
   const root = mkdtempSync(join(tmpdir(), 'rs-poc-l08-backup-'));
   const folder = join(root, 'Roman Studio');
@@ -104,7 +109,7 @@ export async function fictiveWorkspace(
   mkdirSync(folder, { recursive: true });
 
   const database = openDatabase(layout.database);
-  migrateDatabase(database, migrations);
+  migrateDatabase(database, options.migrations ?? migrations);
   const store = new SqliteManuscriptStore(database);
   const assetStore = new AssetStore(database, layout.assets);
   const at = '2026-12-01T10:00:00.000Z';

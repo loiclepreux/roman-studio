@@ -92,7 +92,7 @@ describe('Écran « Sauvegardes » (L08.04)', () => {
     );
     const rows = panel().locator('[data-testid=backup-list] tbody tr');
     expect(await rows.count()).toBe(1);
-    expect(await rows.first().locator('td').last().textContent()).toBe('local');
+    expect(await rows.first().locator('td').nth(2).textContent()).toBe('local');
   });
 
   it('dossier refusé : le dossier local lui-même ; message clair, rien de retenu', async () => {
@@ -121,7 +121,7 @@ describe('Écran « Sauvegardes » (L08.04)', () => {
         .locator('[data-testid=backup-list] tbody tr')
         .first()
         .locator('td')
-        .last()
+        .nth(2)
         .textContent(),
     ).toBe('local et second dossier');
   });
@@ -141,7 +141,7 @@ describe('Écran « Sauvegardes » (L08.04)', () => {
         .locator('[data-testid=backup-list] tbody tr')
         .first()
         .locator('td')
-        .last()
+        .nth(2)
         .textContent(),
     ).toBe('local');
 
@@ -194,6 +194,12 @@ describe('Écran « Sauvegardes » (L08.04)', () => {
       await button.scrollIntoViewIfNeeded();
       expect(await button.isVisible(), label).toBe(true);
     }
+    // Restauration (L08.05) : atteignable aussi à 200 %.
+    const restore = panel()
+      .getByRole('button', { name: /^Restaurer la sauvegarde du / })
+      .first();
+    await restore.scrollIntoViewIfNeeded();
+    expect(await restore.isVisible()).toBe(true);
     expect(
       await page().evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

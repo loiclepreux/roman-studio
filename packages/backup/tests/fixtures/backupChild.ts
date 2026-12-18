@@ -12,6 +12,7 @@ import { createBackup } from '../../src/backup.ts';
 import { copyToSecondary } from '../../src/copy.ts';
 import type { InterruptionPoint } from '../../src/faults.ts';
 import { recoverBackups } from '../../src/recovery.ts';
+import { applyPendingRestore, prepareRestore } from '../../src/restore.ts';
 import type { WorkspaceLayout } from '../../src/workspace.ts';
 
 const [description] = process.argv.slice(2);
@@ -20,7 +21,9 @@ if (description === undefined) {
   process.exit(2);
 }
 
-const { layout, destination, runtime, crashAt, recover, copy } = JSON.parse(description) as {
+const { layout, destination, runtime, crashAt, recover, copy, restore, prepare } = JSON.parse(
+  description,
+) as {
   layout: WorkspaceLayout;
   destination: string;
   runtime: string;
@@ -28,9 +31,23 @@ const { layout, destination, runtime, crashAt, recover, copy } = JSON.parse(desc
   recover?: boolean;
   /** Copie d'une archive publiée vers un second dossier (L08.04). */
   copy?: { archivePath: string; name: string; folder: string };
+  /** Bascule d'une restauration en attente, comme au démarrage (L08.05). */
+  restore?: boolean;
+  /** Préparation d'une restauration (relecture et extraction) de cette archive. */
+  prepare?: string;
 };
 
-if (copy !== undefined) {
+if (prepare !== undefined) {
+  await prepareRestore({
+    archivePath: prepare,
+    workspace: layout,
+    runtime,
+    migrations,
+    control: { crashAt },
+  });
+} else if (restore === true) {
+  await applyPendingRestore({ workspace: layout, runtime, migrations, control: { crashAt } });
+} else if (copy !== undefined) {
   await copyToSecondary({ ...copy, destination, workspace: layout, control: { crashAt } });
 } else if (recover === true) {
   await recoverBackups({ runtime, destinations: [destination], control: { crashAt } });

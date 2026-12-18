@@ -6,6 +6,7 @@
  * d'écriture ou de lecture, destination absente, permissions, fichier
  * verrouillé, échec de renommage ou de suppression.
  */
+import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, constants as fsConstants, type Stats } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -132,7 +133,8 @@ export class NodeFileSystem implements FileSystem {
 
   async writeFileAtomic(path: string, data: string | Buffer): Promise<void> {
     this.check('write', path);
-    const temporary = `${path}.tmp-${String(process.pid)}`;
+    // Nom provisoire unique : deux écritures du même fichier ne se mêlent pas.
+    const temporary = `${path}.tmp-${String(process.pid)}-${randomUUID().slice(0, 8)}`;
     const handle = await fsp.open(temporary, 'w');
 
     try {

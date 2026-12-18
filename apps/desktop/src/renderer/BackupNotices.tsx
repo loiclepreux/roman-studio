@@ -17,10 +17,19 @@ const statusSchema = responseSchema(
         reason: z.enum(['timeout', 'error']),
       })
       .nullable(),
+    restore: z
+      .strictObject({
+        outcome: z.enum(['restored', 'cancelled']),
+        restoredAt: z.string(),
+        safetyAt: z.string().nullable(),
+      })
+      .nullable(),
   }),
 );
 
-type Failure = NonNullable<Extract<z.infer<typeof statusSchema>, { ok: true }>['data']['failure']>;
+type Data = Extract<z.infer<typeof statusSchema>, { ok: true }>['data'];
+type Failure = NonNullable<Data['failure']>;
+type Restore = NonNullable<Data['restore']>;
 
 declare global {
   interface Window {
@@ -29,15 +38,33 @@ declare global {
   }
 }
 
-/** Message d'échec d'une sauvegarde automatique, sans chemin ni détail technique. */
-export function failureMessage(failure: Failure): string {
-  const date = new Date(failure.at);
-  const when = Number.isNaN(date.getTime())
+/** « le 18/12/2026 à 14:02 », ou rien si la date est illisible. */
+function on(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
     ? ''
     : ` le ${date.toLocaleDateString('fr-FR')} à ${date.toLocaleTimeString('fr-FR', {
         hour: '2-digit',
         minute: '2-digit',
       })}`;
+}
+
+/** Message de restauration (L08.05), au démarrage qui a suivi. */
+export function restoreMessage(restore: Restore): string {
+  if (restore.outcome === 'cancelled') {
+    return `La restauration de la sauvegarde du${on(restore.restoredAt).slice(3)} n’a pas pu se terminer : votre espace est resté tel qu’il était.`;
+  }
+
+  const safety =
+    restore.safetyAt === null
+      ? ''
+      : ` L’état précédent est gardé dans la sauvegarde du${on(restore.safetyAt).slice(3)}.`;
+  return `Espace restauré à l’état du${on(restore.restoredAt).slice(3)}.${safety}`;
+}
+
+/** Message d'échec d'une sauvegarde automatique, sans chemin ni détail technique. */
+export function failureMessage(failure: Failure): string {
+  const when = on(failure.at);
   const which =
     failure.trigger === 'close' ? 'La sauvegarde de fermeture' : 'La sauvegarde quotidienne';
   const what = failure.reason === 'timeout' ? 'n’a pas pu se terminer à temps' : 'a échoué';
@@ -52,6 +79,7 @@ export function failureMessage(failure: Failure): string {
 export function BackupNotices() {
   const [closing, setClosing] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [restore, setRestore] = useState<Restore | null>(null);
 
   useEffect(() => {
     window.rsClosingBackup = () => {
@@ -60,6 +88,7 @@ export function BackupNotices() {
     void window.romanStudio.invoke('backups:status', request({})).then((response) => {
       const parsed = statusSchema.safeParse(response);
       setFailure(parsed.success && parsed.data.ok ? parsed.data.data.failure : null);
+      setRestore(parsed.success && parsed.data.ok ? parsed.data.data.restore : null);
     });
 
     return () => {
@@ -69,14 +98,40 @@ export function BackupNotices() {
 
   return (
     <>
+      {restore === null ? null : (
+        <div className="backup-notice" data-testid="restore-notice">
+          <StatusMessage
+            status={{
+              state: restore.outcome === 'restored' ? 'success' : 'error',
+              message: restoreMessage(restore),
+            }}
+          >
+            <Button
+              variant="secondary"
+              onClick={() => {
+                // Retiré une fois l'accusé enregistré : il ne reviendra pas.
+                void window.romanStudio
+                  .invoke('backups:dismissRestore', request({}))
+                  .finally(() => {
+                    setRestore(null);
+                  });
+              }}
+            >
+              Compris
+            </Button>
+          </StatusMessage>
+        </div>
+      )}
       {failure === null ? null : (
         <div className="backup-notice" data-testid="backup-failure">
           <StatusMessage status={{ state: 'error', message: failureMessage(failure) }}>
             <Button
               variant="secondary"
               onClick={() => {
-                setFailure(null);
-                void window.romanStudio.invoke('backups:dismiss', request({}));
+                // Retiré une fois l'accusé enregistré : il ne reviendra pas.
+                void window.romanStudio.invoke('backups:dismiss', request({})).finally(() => {
+                  setFailure(null);
+                });
               }}
             >
               Compris
