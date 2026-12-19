@@ -121,10 +121,19 @@ exporter un roman en Word et en PDF, vérifiés avant d'être publiés, sans
 jamais écraser un fichier sans accord, et installer puis désinstaller
 Roman Studio sans droits d'administrateur et sans toucher aux romans.
 
-Les vrais manuscrits étaient interdits jusqu'à la réception de ce lot.
-Ils peuvent désormais être ouverts dans l'application installée, sur le
-poste de l'auteur ; ils restent interdits dans le dépôt Git
-(`manuscripts/` ignoré), dans les essais et dans les livraisons.
+Les vrais manuscrits restent interdits tant que les protections du plan
+de pilotage (§ 3) ne sont pas vérifiées sur le poste de l'auteur :
+chiffrement des disques (BitLocker ou protection équivalente validée),
+permissions restrictives, sauvegardes externes protégées, fichiers
+temporaires dans un espace protégé. Dans tous les cas, ils restent
+interdits dans le dépôt Git (`manuscripts/` ignoré), dans les essais et
+dans les livraisons.
+
+Rectification du 2026-12-19 (étape L10.01, décision D57) : la première
+version de ce paragraphe autorisait les vrais manuscrits dès la
+réception du lot, sans ces vérifications. L'audit L10.01 a constaté que
+le poste de l'auteur (Windows 11 Famille) n'a ni BitLocker ni
+chiffrement de l'appareil : la condition n'est pas remplie.
 
 ## 9. Décision de réception
 

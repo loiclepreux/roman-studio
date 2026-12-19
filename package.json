@@ -41,11 +41,13 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:coverage:technical": "vitest run --coverage --coverage.include=tests/technical/environment.ts --coverage.reportsDirectory=coverage/technical",
-    "check": "pnpm run check:sensitive && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check": "pnpm run check:sensitive && pnpm run check:licenses && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test",
     "typecheck:packages": "pnpm -r --filter \"./packages/**\" run typecheck",
     "typecheck:apps": "pnpm -r --filter \"./apps/**\" run typecheck",
     "typecheck:prototypes": "pnpm -r --filter \"./prototypes/**\" run typecheck",
-    "check:sensitive": "node scripts/check-sensitive-files.mjs"
+    "check:sensitive": "node scripts/check-sensitive-files.mjs",
+    "check:licenses": "node scripts/licenses.mjs --check",
+    "licenses": "node scripts/licenses.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
