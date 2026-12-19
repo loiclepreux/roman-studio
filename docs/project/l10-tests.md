@@ -119,15 +119,19 @@ Règle de validation (décision de l'auteur du 2026-12-19) :
 
 Aucun réglage de protection de GitHub n'est modifié.
 
-Essai instable (constat L09-C7) : l'essai INT-006 du prototype POC-14A
-a échoué dans 3 des 4 dernières campagnes complètes sous Windows, chaque
-fois par un plantage de Chromium pendant son arrêt volontaire
-(`0xC0000005`), et passé chaque fois seul. Décision de l'auteur du
-2026-12-19 : une seule nouvelle tentative par campagne, pour ce plantage
-précis et cet essai seul ; l'état de l'export doit rester cohérent même
-après le plantage ; un second plantage, ou ce plantage dans un autre
-essai, reste un échec (`prototypes/poc-14a-pdf-export/tests/interruptions.test.ts`,
-vérifié par plantages simulés). Le prototype lui-même n'est pas modifié.
+Essais instables (constat L09-C7) : l'essai INT-006 du prototype
+POC-14A a échoué dans 3 des 4 dernières campagnes complètes sous
+Windows, chaque fois par un plantage de Chromium pendant son arrêt
+volontaire (`0xC0000005`), et passé chaque fois seul ; sur le serveur
+Windows de GitHub, plus lent, le même plantage a touché INT-009 et
+INT-011. Décisions de l'auteur du 2026-12-19 (« B », puis « B étendu »
+à l'étape L10.03) : pour chacun des essais d'interruption après
+confirmation de POC-14A (INT-004 à INT-012), une seule nouvelle
+tentative par campagne, pour ce plantage précis ; l'état de l'export
+doit rester cohérent même après le plantage ; un second plantage dans
+le même essai reste un échec, comme tout autre code de sortie
+(`prototypes/poc-14a-pdf-export/tests/interruptions.test.ts`, vérifié
+par plantages simulés). Le prototype lui-même n'est pas modifié.
 
 ## 6. Révision confirmée récupérable (REQ-FUN-075.02)
 

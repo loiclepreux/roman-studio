@@ -144,14 +144,15 @@ describe('Interruptions', () => {
 
   for (const rule of CONFIRMATION) {
     it(`${rule} : ${CRASH_POINTS[rule]}`, async () => {
-      // L10.02 (constat L09-C7, décision de l'auteur du 2026-12-19) : sous
-      // Windows, Chromium plante parfois pendant l'arrêt volontaire de
-      // INT-006 (0xC0000005). Une seule nouvelle tentative par essai, pour
-      // ce plantage précis ; l'état doit rester cohérent même après lui.
+      // L10.02 et L10.03 (constat L09-C7, décisions de l'auteur du
+      // 2026-12-19, « B » puis « B étendu ») : sous Windows, Chromium plante
+      // parfois pendant l'arrêt volontaire (0xC0000005), surtout sur une
+      // machine chargée. Une seule nouvelle tentative par essai, pour ce
+      // plantage précis ; l'état doit rester cohérent même après lui.
       let retried = false;
       for (let index = 0; index < REPETITIONS; index += 1) {
         const crashed = await repetition(index);
-        if (crashed && !retried && rule === 'INT-006') {
+        if (crashed && !retried) {
           retried = true;
           expect(await repetition(index), 'second plantage 0xC0000005').toBe(false);
         } else {
