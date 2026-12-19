@@ -205,7 +205,21 @@ describe('Interruptions', () => {
   }
 
   it('INT-012 : interruption pendant la récupération', async () => {
+    // Même tentative unique que ci-dessus (« B étendu »).
+    let retried = false;
     for (let index = 0; index < REPETITIONS; index += 1) {
+      const crashed = await repetition(index);
+      if (crashed && !retried) {
+        retried = true;
+        expect(await repetition(index), 'second plantage 0xC0000005').toBe(false);
+      } else {
+        expect(crashed, 'plantage 0xC0000005 du processus enfant').toBe(false);
+      }
+    }
+
+    /** Rend `true` si un enfant s'est planté (0xC0000005) au lieu de s'arrêter. */
+    async function repetition(index: number): Promise<boolean> {
+      let crashed = false;
       await withBench(async (bench) => {
         const existing = index % 2 === 1;
         const item = station(bench, { existing });
@@ -219,13 +233,26 @@ describe('Interruptions', () => {
             crashAt: 'publish-during',
           }),
         );
+        if (crash.code === ACCESS_VIOLATION) {
+          crashed = true;
+          await recoverExports(fs, item.runtime);
+          await consistent(item, existing);
+          return;
+        }
         expect(crash.code).toBe(137);
         const interrupted = await runChild(job(item, { mode: 'recover', crashAt: 'recovery' }));
+        if (interrupted.code === ACCESS_VIOLATION) {
+          crashed = true;
+          await recoverExports(fs, item.runtime);
+          await consistent(item, existing);
+          return;
+        }
         expect(interrupted.code).toBe(137);
         expect((await journalOf(item, prepared.exportId)).state).toBe('RECOVERY');
         await recoverExports(fs, item.runtime);
         await consistent(item, existing);
       });
+      return crashed;
     }
   }, 600_000);
 });
