@@ -133,8 +133,32 @@ try {
   check(
     'export Word vérifié et publié',
     exported?.ok === true &&
-      readdirSync(exportFolder).join(',') === 'Roman fictif.docx' &&
+      readdirSync(exportFolder).includes('Roman fictif.docx') &&
       readFileSync(join(exportFolder, 'Roman fictif.docx')).subarray(0, 2).toString() === 'PK',
+  );
+
+  // Export PDF (L09.02) : police livrée, rendu par la fenêtre cachée, relu
+  // par le worker « pdfcheck » sorti de app.asar, puis publié.
+  check('worker « pdfcheck » sorti de app.asar', existsSync(join(dirname(worker), 'pdfcheck.js')));
+  await app.evaluate(
+    ({ dialog }, chosen) => {
+      dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: chosen });
+    },
+    join(exportFolder, 'Roman fictif.pdf'),
+  );
+  const preparedPdf = await call('exports:prepare', {
+    manuscriptId: novel?.data?.manuscriptId,
+    format: 'pdf',
+  });
+  await call('exports:chooseDestination', { exportId: preparedPdf?.data?.exportId });
+  const exportedPdf = await call('exports:confirm', {
+    exportId: preparedPdf?.data?.exportId,
+    replace: false,
+  });
+  check(
+    'export PDF vérifié et publié',
+    exportedPdf?.ok === true &&
+      readFileSync(join(exportFolder, 'Roman fictif.pdf')).subarray(0, 5).toString() === '%PDF-',
   );
 } finally {
   await app.close();

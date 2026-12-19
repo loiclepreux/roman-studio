@@ -23,12 +23,16 @@ import { FileTokenStore } from '../../src/main/fileTokens.ts';
 import { importsModule } from '../../src/main/importsModule.ts';
 import { analyzeRequest } from '../../src/worker/docx.ts';
 import { exportRequest } from '../../src/worker/export.ts';
+import { checkRequest } from '../../src/worker/pdfCheck.ts';
+import { buildPdfHtml, loadPdfFonts } from '@roman-studio/export/pdf';
+import { renderHtml } from '../../../../packages/export/tests/fixtures/renderPdf.ts';
 
 /**
  * Application d'essai de l'exportation Word (L09.01) : base réelle, bus de
  * commandes, modules manuscripts, imports et exports. Génération et
  * relecture passent par le même code que les workers isolés, dans le
- * processus d'essai ; la fenêtre « Enregistrer sous » est simulée.
+ * processus d'essai (le PDF est rendu par Electron lancé à part) ; la
+ * fenêtre « Enregistrer sous » est simulée.
  */
 export interface ExportsApp {
   readonly invoke: (
@@ -50,10 +54,13 @@ export interface ExportsApp {
 }
 
 const viaJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+const fonts = loadPdfFonts();
 
 export function openExportsApp(
   directory: string,
-  options: Partial<Pick<ExportsModuleDependencies, 'generate' | 'analyze' | 'fs' | 'now'>> = {},
+  options: Partial<
+    Pick<ExportsModuleDependencies, 'generate' | 'analyze' | 'fs' | 'now' | 'pdf'>
+  > = {},
 ): ExportsApp {
   const workspace = join(directory, 'Roman Studio');
   const database = openDatabase(join(workspace, 'roman-studio.db'));
@@ -89,6 +96,15 @@ export function openExportsApp(
         return Promise.resolve(chosen);
       },
       generate: options.generate ?? ((request) => exportRequest(viaJson(request))),
+      // PDF : rendu par Electron lancé à part, relecture par le code du worker « pdfcheck ».
+      pdf:
+        'pdf' in options
+          ? options.pdf
+          : {
+              covers: (codePoint) => fonts.covers(codePoint),
+              render: (input) => renderHtml(buildPdfHtml({ ...input, fonts })),
+              check: (request) => checkRequest(viaJson(request)),
+            },
       analyze:
         options.analyze ??
         ((document) => analyzeRequest(viaJson({ document: document.toString('base64') }))),

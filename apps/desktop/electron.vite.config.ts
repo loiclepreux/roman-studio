@@ -1,8 +1,12 @@
-import { resolve } from 'node:path';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
 
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
+
+import { fontPackageFiles } from '../../packages/export/src/pdf/fonts.ts';
 
 import { buildIsolatedWorker } from './worker.build.ts';
 
@@ -27,6 +31,31 @@ const bundledPackages = [
   'zod',
 ];
 
+/**
+ * Police du PDF (L09.02) : Noto Serif (OFL 1.1), copiée telle que livrée
+ * par son paquet dans out/main/fonts (feuilles de style et WOFF2 cités).
+ */
+function pdfFonts(): Plugin {
+  return {
+    name: 'roman-studio-pdf-fonts',
+    apply: 'build',
+    closeBundle: () => {
+      // Résolue depuis le paquet d'exportation, qui dépend de la police.
+      const source = dirname(
+        createRequire(resolve('../../packages/export/package.json')).resolve(
+          '@fontsource/noto-serif/400.css',
+        ),
+      );
+      const target = resolve('out/main/fonts');
+
+      for (const file of [...fontPackageFiles(source), 'LICENSE']) {
+        mkdirSync(dirname(join(target, file)), { recursive: true });
+        copyFileSync(join(source, file), join(target, file));
+      }
+    },
+  };
+}
+
 /** Worker isolé construit à part, d'un seul tenant (L07.01, voir worker.build.ts). */
 function isolatedWorker(name: string, entry: string): Plugin {
   return {
@@ -41,6 +70,8 @@ export default defineConfig({
     plugins: [
       isolatedWorker('docx', resolve('src/worker/docx.ts')),
       isolatedWorker('export', resolve('src/worker/export.ts')),
+      isolatedWorker('pdfcheck', resolve('src/worker/pdfCheck.ts')),
+      pdfFonts(),
     ],
     build: {
       externalizeDeps: { exclude: bundledPackages },

@@ -14,6 +14,8 @@ export interface CommandContext {
 export interface RegisteredCommand {
   readonly name: string;
   readonly mutates: boolean;
+  /** Hors de la file des transactions (voir CommandDefinition.queued). */
+  readonly queued: boolean;
   execute(payload: unknown, context: CommandContext): Promise<unknown>;
 }
 
@@ -22,6 +24,14 @@ export interface CommandDefinition<P, R> {
   readonly name: string;
   /** Une commande qui modifie des données exige un commandId (idempotence). */
   readonly mutates: boolean;
+  /**
+   * Par défaut, chaque commande passe dans la file des transactions : une
+   * à la fois. Une longue opération qui ne modifie pas la base (exportation,
+   * L09.02) peut en sortir (`queued: false`) : elle ne bloque alors ni
+   * l'enregistrement du texte ni son propre bouton « Annuler ». Interdit
+   * pour une commande qui modifie des données.
+   */
+  readonly queued?: boolean;
   readonly payload: z.ZodType<P>;
   handle(payload: P, context: CommandContext): Promise<R>;
 }
@@ -33,9 +43,19 @@ export interface CommandDefinition<P, R> {
  * gestionnaire : une commande invalide ne modifie aucune donnée.
  */
 export function defineCommand<P, R>(definition: CommandDefinition<P, R>): RegisteredCommand {
+  const queued = definition.queued ?? true;
+
+  if (!queued && definition.mutates) {
+    throw new AppError(
+      'INVALID',
+      `La commande ${definition.name} modifie des données : elle reste dans la file.`,
+    );
+  }
+
   return {
     name: definition.name,
     mutates: definition.mutates,
+    queued,
     async execute(payload, context) {
       const parsed = definition.payload.safeParse(payload);
 

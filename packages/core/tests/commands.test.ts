@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { MESSAGE_MAX_BYTES, NIL_UUID, type Response } from '@roman-studio/shared';
 
 import { CommandBus } from '../src/commands.ts';
 import { MemoryIdempotencyStore, MemoryJournal, MemoryRepository } from '../src/memory.ts';
-import { ModuleRegistry } from '../src/modules.ts';
+import { defineCommand, ModuleRegistry } from '../src/modules.ts';
 import { noteModule, UnavailableRepository, type Note } from './fixtures/noteModule.ts';
 
 const REQUEST = '11111111-1111-4111-8111-111111111111';
@@ -201,5 +202,89 @@ describe('Ports et adaptateurs (REQ-FUN-011.01, 011.03)', () => {
       requestId: REQUEST,
       retryable: true,
     });
+  });
+});
+
+describe('Commandes hors file (L09.02)', () => {
+  /** File d'une transaction à la fois, comme SQLite. */
+  const queue = () => {
+    let tail: Promise<unknown> = Promise.resolve();
+    let open = 0;
+    return {
+      get open() {
+        return open;
+      },
+      unitOfWork: {
+        run<T>(work: () => Promise<T>): Promise<T> {
+          const result = tail.then(async () => {
+            open += 1;
+            try {
+              return await work();
+            } finally {
+              open -= 1;
+            }
+          });
+          tail = result.catch(() => undefined);
+          return result;
+        },
+      },
+    };
+  };
+
+  it('une longue commande hors file ne bloque pas les autres, ni la transaction', async () => {
+    let release: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const files = queue();
+    const registry = new ModuleRegistry();
+    registry.register(noteModule(repository));
+    registry.register({
+      id: 'long',
+      commands: [
+        defineCommand({
+          name: 'long:run',
+          mutates: false,
+          queued: false,
+          payload: z.strictObject({}),
+          async handle() {
+            await slow;
+            return { transactions: files.open };
+          },
+        }),
+      ],
+    });
+    const local = new CommandBus(registry, {
+      idempotency: new MemoryIdempotencyStore(),
+      journal,
+      unitOfWork: files.unitOfWork,
+    });
+
+    const running = local.dispatch('long:run', {
+      requestId: REQUEST,
+      commandId: OTHER,
+      payload: {},
+    });
+    const created = await local.dispatch('note:create', {
+      requestId: REQUEST,
+      commandId: COMMAND,
+      payload: { title: 'Écrite pendant l’export' },
+    });
+
+    expect(created.ok).toBe(true);
+    release();
+    expect(await running).toEqual({ ok: true, data: { transactions: 0 } });
+  });
+
+  it('une commande qui modifie des données reste dans la file', () => {
+    expect(() =>
+      defineCommand({
+        name: 'note:hors',
+        mutates: true,
+        queued: false,
+        payload: z.strictObject({}),
+        handle: () => Promise.resolve(undefined),
+      }),
+    ).toThrow(/reste dans la file/u);
   });
 });

@@ -18,7 +18,7 @@ const entrySchema = z.strictObject({
 });
 
 export const exportReportSchema = z.strictObject({
-  format: z.literal('docx'),
+  format: z.enum(['docx', 'pdf']),
   counts: z.strictObject({
     chapters: z.number().int(),
     scenes: z.number().int(),
@@ -71,7 +71,21 @@ function sizeOf(value: unknown): number {
   return 0;
 }
 
-export function exportReport(state: ManuscriptState, annex?: ImportAnnex): ExportReport {
+export type ExportFormat = 'docx' | 'pdf';
+
+export interface ReportOptions {
+  readonly format?: ExportFormat;
+  /** PDF : le caractère a un dessin dans la police incorporée. */
+  readonly covers?: (codePoint: number) => boolean;
+}
+
+export function exportReport(
+  state: ManuscriptState,
+  annex?: ImportAnnex,
+  options: ReportOptions = {},
+): ExportReport {
+  const format = options.format ?? 'docx';
+  const covers = options.covers;
   const counts = {
     chapters: state.chapters.length,
     scenes: 0,
@@ -84,6 +98,7 @@ export function exportReport(state: ManuscriptState, annex?: ImportAnnex): Expor
   };
   const adapted = new Map<string, { label: string; count: number }>();
   const forbidden = { count: 0, chapters: new Set<number>() };
+  const missing = { count: 0, chapters: new Set<number>() };
   let chapterIndex = 0;
 
   const adapt = (code: string, label: string) => {
@@ -98,6 +113,19 @@ export function exportReport(state: ManuscriptState, annex?: ImportAnnex): Expor
       forbidden.chapters.add(chapterIndex + 1);
     }
 
+    // PDF : chaque caractère visible doit avoir son dessin dans Noto Serif.
+    if (covers !== undefined) {
+      for (const character of text) {
+        const codePoint = character.codePointAt(0) ?? 0;
+
+        if (codePoint > 0x20 && !covers(codePoint)) {
+          missing.count += 1;
+          missing.chapters.add(chapterIndex + 1);
+          break;
+        }
+      }
+    }
+
     counts.words += text.split(/\s+/u).filter((word) => word !== '').length;
   };
 
@@ -108,6 +136,7 @@ export function exportReport(state: ManuscriptState, annex?: ImportAnnex): Expor
 
         for (const mark of inline.marks ?? []) {
           if (
+            format === 'docx' &&
             mark.type === 'highlight' &&
             !WORD_HIGHLIGHTS.has((mark.attrs?.color ?? '#FFFF00').toUpperCase())
           ) {
@@ -212,21 +241,36 @@ export function exportReport(state: ManuscriptState, annex?: ImportAnnex): Expor
     });
   }
 
-  const blocking =
-    forbidden.count === 0
-      ? []
-      : [
-          {
-            code: 'FORBIDDEN_CHARACTER',
-            label:
-              'Caractère invisible interdit dans un document Word : à retirer avant d’exporter',
-            count: forbidden.count,
-            chapters: [...forbidden.chapters].sort((left, right) => left - right),
-          },
-        ];
+  if (format === 'pdf' && counts.footnotes > 0) {
+    adapted.set('FOOTNOTES_CHAPTER_END', {
+      label: 'Notes de bas de page : regroupées à la fin de leur chapitre',
+      count: counts.footnotes,
+    });
+  }
+
+  const sorted = (chapters: Set<number>) => [...chapters].sort((left, right) => left - right);
+  const blocking: ExportReport['blocking'] = [];
+
+  if (forbidden.count > 0) {
+    blocking.push({
+      code: 'FORBIDDEN_CHARACTER',
+      label: 'Caractère invisible interdit dans un document : à retirer avant d’exporter',
+      count: forbidden.count,
+      chapters: sorted(forbidden.chapters),
+    });
+  }
+
+  if (missing.count > 0) {
+    blocking.push({
+      code: 'GLYPH_MISSING',
+      label: 'Caractère que la police du PDF ne sait pas afficher (émoji, autre écriture…)',
+      count: missing.count,
+      chapters: sorted(missing.chapters),
+    });
+  }
 
   return {
-    format: 'docx',
+    format,
     counts,
     adapted: [...adapted].map(([code, entry]) => ({ code, ...entry })),
     notExported,

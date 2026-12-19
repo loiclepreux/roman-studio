@@ -115,7 +115,10 @@ describe('Restauration complète (L08.05)', () => {
     expect(journal).not.toContain(launched.workspace);
 
     // L'état d'avant la restauration est dans la liste, restaurable à son tour.
+    // La liste se charge après l'ouverture des Réglages : on attend sa première ligne
+    // (constat L09.02 : compter tout de suite échouait parfois).
     await openSettings();
+    await panel().locator('[data-testid=backup-list] tbody tr').first().waitFor();
     expect(await panel().locator('[data-testid=backup-list] tbody tr').count()).toBeGreaterThan(0);
   });
 

@@ -305,7 +305,8 @@ export default [
   },
 
   {
-    // Génération du document (L09.01) : code du worker isolé « export ».
+    // Génération du document (L09.01) et relecture du PDF (L09.02) : code
+    // des workers isolés « export » et « pdfcheck ».
     // Ni disque, ni réseau, ni processus : tout se fait en mémoire.
     name: 'roman-studio/boundaries-export-worker',
     files: [
@@ -314,6 +315,12 @@ export default [
       'packages/export/src/images.ts',
       'packages/export/src/config.ts',
       'packages/export/src/errors.ts',
+      // PDF (L09.02) : document HTML, texte attendu et relecture par pdf.js.
+      'packages/export/src/pdf/html.ts',
+      'packages/export/src/pdf/layout.ts',
+      'packages/export/src/pdf/expected.ts',
+      'packages/export/src/pdf/check.ts',
+      'packages/export/src/pdf/polyfill.ts',
     ],
     rules: {
       'no-restricted-imports': [

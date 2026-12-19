@@ -12,6 +12,7 @@ import {
   type RestoreOutcome,
 } from '@roman-studio/backup';
 import { NodeExportFileSystem, recoverExports, toExportError } from '@roman-studio/export';
+import { buildPdfHtml, loadPdfFonts, type PdfFonts } from '@roman-studio/export/pdf';
 import {
   AppError,
   CommandBus,
@@ -42,6 +43,7 @@ import { manuscriptsModule } from '@roman-studio/writing';
 import { assetsModule } from './assetsModule.ts';
 import { backupsModule } from './backupsModule.ts';
 import { exportsModule } from './exportsModule.ts';
+import { cleanupRenders, renderPdf } from './pdfRenderer.ts';
 import { FileTokenStore } from './fileTokens.ts';
 import { importsModule } from './importsModule.ts';
 import { filesModule } from './filesModule.ts';
@@ -91,12 +93,20 @@ const rendererRoot = join(import.meta.dirname, '../renderer');
 const inspectWorker = unpackedPath(join(import.meta.dirname, 'inspect.js'));
 const docxWorker = unpackedPath(join(import.meta.dirname, 'docx.js'));
 const exportWorker = unpackedPath(join(import.meta.dirname, 'export.js'));
+const pdfCheckWorker = unpackedPath(join(import.meta.dirname, 'pdfcheck.js'));
 
 /** Analyse Word (L07.02) : jusqu'à 2 minutes et 256 Mo de réponse (images comprises). */
 const DOCX_WORKER_LIMITS = { timeoutMs: 120_000, maxOutputBytes: 256 * 1024 * 1024 };
 
 /** Export Word (L09.01) : jusqu'à 5 minutes et 512 Mo de réponse (document en base64). */
 const EXPORT_WORKER_LIMITS = { timeoutMs: 300_000, maxOutputBytes: 512 * 1024 * 1024 };
+
+/** Relecture PDF (L09.02) : jusqu'à 5 minutes ; réponse de quelques codes. */
+const PDF_CHECK_LIMITS = { timeoutMs: 300_000, maxOutputBytes: 1024 * 1024 };
+
+/** Police du PDF, livrée avec l'application (out/main/fonts), lue au premier export PDF. */
+let pdfFonts: PdfFonts | undefined;
+const fonts = (): PdfFonts => (pdfFonts ??= loadPdfFonts(join(import.meta.dirname, 'fonts')));
 
 /**
  * Durée de vie des jetons de fichier. Raccourcie uniquement pour les
@@ -371,10 +381,17 @@ async function chooseFolder(): Promise<string | undefined> {
  * défaut ; undefined si l'auteur annule. Le chemin ne quitte jamais le
  * processus principal.
  */
-async function chooseDestination(suggestedName: string): Promise<string | undefined> {
+async function chooseDestination(
+  suggestedName: string,
+  format: 'docx' | 'pdf',
+): Promise<string | undefined> {
   const options: Electron.SaveDialogOptions = {
     defaultPath: join(app.getPath('documents'), suggestedName),
-    filters: [{ name: 'Document Word', extensions: ['docx'] }],
+    filters: [
+      format === 'pdf'
+        ? { name: 'Document PDF', extensions: ['pdf'] }
+        : { name: 'Document Word', extensions: ['docx'] },
+    ],
     properties: ['createDirectory', 'showOverwriteConfirmation'],
   };
   const result =
@@ -579,12 +596,24 @@ void app.whenReady().then(async () => {
     journal.export({ outcome: 'failed', format: 'docx', code: toExportError(error).code });
   }
 
+  // Dossiers de rendu PDF laissés par une coupure (L09.02).
+  await cleanupRenders(exportJournal);
+
   registry.register(
     exportsModule({
       manuscripts,
       assets,
       chooseDestination,
       generate: (request) => runIsolated(exportWorker, request, EXPORT_WORKER_LIMITS),
+      pdf: {
+        covers: (codePoint) => fonts().covers(codePoint),
+        render: (input, signal) =>
+          renderPdf(buildPdfHtml({ ...input, fonts: fonts() }), {
+            workDirectory: exportJournal,
+            signal,
+          }),
+        check: (request) => runIsolated(pdfCheckWorker, request, PDF_CHECK_LIMITS),
+      },
       analyze: (document) =>
         runIsolated(docxWorker, { document: document.toString('base64') }, DOCX_WORKER_LIMITS),
       journalDir: exportJournal,

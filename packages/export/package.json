@@ -2,26 +2,33 @@
   "name": "@roman-studio/export",
   "version": "0.1.0",
   "private": true,
-  "description": "Exportation de Roman Studio (L09) : document Word généré à part, validé indépendamment, publié sans jamais abîmer un fichier existant",
+  "description": "Exportation de Roman Studio (L09) : documents Word et PDF générés à part, validés indépendamment, publiés sans jamais abîmer un fichier existant",
   "type": "module",
   "author": "Loic Lepreux",
   "license": "UNLICENSED",
   "exports": {
     ".": "./src/index.ts",
-    "./build": "./src/build.ts"
+    "./build": "./src/build.ts",
+    "./pdf": "./src/pdf/index.ts",
+    "./pdf-check": "./src/pdf/check.ts",
+    "./pdf-expected": "./src/pdf/expected.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@fontsource/noto-serif": "5.3.1",
     "@roman-studio/shared": "workspace:*",
     "@roman-studio/writing": "workspace:*",
     "docx": "9.16.2",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.6.205",
     "yauzl": "3.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@roman-studio/import": "workspace:*",
-    "@types/yauzl": "3.4.0"
+    "@types/yauzl": "3.4.0",
+    "electron": "45.6.1"
   }
 }

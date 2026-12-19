@@ -29,7 +29,13 @@ export {
   type RecoveryResult,
 } from './publish.ts';
 export { exportImages } from './plan.ts';
-export { exportReport, exportReportSchema, type ExportReport } from './report.ts';
+export {
+  exportReport,
+  exportReportSchema,
+  type ExportFormat,
+  type ExportReport,
+  type ReportOptions,
+} from './report.ts';
 export {
   compareExport,
   expectedOutline,

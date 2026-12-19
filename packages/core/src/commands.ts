@@ -186,6 +186,16 @@ export class CommandBus {
 
     const execute = () => definition.execute(envelope.data.payload, context);
 
+    // Hors file (lecture longue, sans modification) : ni transaction ni
+    // mémoire d'idempotence ; les autres commandes continuent pendant ce temps.
+    if (!definition.queued) {
+      try {
+        return finish({ ok: true, data: await execute() });
+      } catch (error) {
+        return fail(error);
+      }
+    }
+
     if (commandId === undefined) {
       try {
         const data = await this.#unitOfWork.run(execute);
