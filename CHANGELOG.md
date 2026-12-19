@@ -8,6 +8,25 @@ les principes du versionnement sémantique (Semantic Versioning).
 
 ## [Unreleased]
 
+### Lot L09 — exportation et distribution (2026-12-19)
+
+- Réceptionné par l'auteur (D56) : 6 exigences validées, sans réserve
+  (REQ-FUN-064.01 pour Word et PDF, l'EPUB en V0.5) ; contrôle complet
+  sous Windows 1 909 essais réussis, aucun échec ; 138 essais de bout
+  en bout ; application empaquetée, installateur réel et vérification
+  réseau conformes.
+- `packages/export` : export Word et PDF de la version enregistrée,
+  écrit sous un nom provisoire, relu par un validateur indépendant,
+  puis publié ; jamais d'écrasement sans accord ; reprise après coupure.
+- PDF en manuscrit A4 : fenêtre Chromium cachée et sans réseau, Noto
+  Serif incorporée, relu par pdf.js et pdf-lib dans un worker isolé.
+- Écran « Exporter » avec rapport avant l'export ; styles d'exportation
+  globaux (tailles, interligne, numéros de page, séparateur de scène).
+- Installateur Windows par utilisateur, sans droits d'administrateur ;
+  assistant de premier lancement avec le choix du dossier des romans.
+- Accélération graphique coupée (constat L09-C2).
+- Constats techniques L09-C1 à L09-C7 dans `docs/project/l09-closure.md`.
+
 ### Lot L08 — révisions, sauvegardes et récupération (2026-12-18)
 
 - Réceptionné par l'auteur (D48) : 7 exigences validées, sans réserve ;

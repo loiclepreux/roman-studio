@@ -108,6 +108,13 @@ try {
       names.includes(`${backup.data.name}.sha256`),
   );
 
+  // Accélération graphique coupée (L09.05 ; constat L09-C2).
+  const gpu = await app.evaluate(({ app: electronApp }) => ({
+    enabled: electronApp.isHardwareAccelerationEnabled(),
+    status: electronApp.getGPUFeatureStatus(),
+  }));
+  check('accélération graphique coupée', !gpu.enabled && gpu.status.gpu_compositing !== 'enabled');
+
   // Export Word (L09.01) : worker « export » sorti de app.asar, document
   // relu par le worker « docx », puis publié dans le dossier choisi.
   check('worker « export » sorti de app.asar', existsSync(join(dirname(worker), 'export.js')));

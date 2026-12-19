@@ -154,6 +154,12 @@ for (const name of OFFLINE_SWITCHES) {
   app.commandLine.appendSwitch(name);
 }
 
+// Accélération graphique coupée (L09.05 ; constat L09-C2, choix de l'auteur
+// du 2026-12-19) : le processus graphique de Chromium plantait parfois sous
+// Windows jusqu'à fermer l'application. Une application de texte n'en a
+// pas besoin ; l'affichage et l'export PDF passent par le rendu logiciel.
+app.disableHardwareAcceleration();
+
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
