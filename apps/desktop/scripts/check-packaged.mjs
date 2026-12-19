@@ -26,8 +26,14 @@ const EXECUTABLES = { win32: 'Roman Studio.exe', linux: 'roman-studio' };
 const unpacked = existsSync(RELEASE)
   ? readdirSync(RELEASE).find((name) => name.endsWith('-unpacked'))
   : undefined;
+// --executable=<chemin> : application installée (essai de l'installateur, L09.04).
+const given = process.argv.find((argument) => argument.startsWith('--executable='));
 const executable =
-  unpacked === undefined ? undefined : join(RELEASE, unpacked, EXECUTABLES[process.platform] ?? '');
+  given !== undefined
+    ? given.slice('--executable='.length)
+    : unpacked === undefined
+      ? undefined
+      : join(RELEASE, unpacked, EXECUTABLES[process.platform] ?? '');
 
 if (executable === undefined || !existsSync(executable)) {
   console.error("Application empaquetée introuvable : lancer d'abord « pnpm run pack:dir ».");

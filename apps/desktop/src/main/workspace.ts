@@ -7,8 +7,9 @@ import { isAbsolute, join } from 'node:path';
  *
  * L'option de ligne de commande --rs-workspace=<chemin absolu> remplace
  * cet emplacement : elle sert aux essais et aux vérifications, qui ne
- * doivent jamais écrire dans les vrais Documents. Le choix de
- * l'emplacement à l'écran viendra avec l'assistant initial (REQ-FUN-076.03).
+ * doivent jamais écrire dans les vrais Documents. Un emplacement choisi
+ * dans l'assistant initial (L09.04 ; REQ-FUN-076.03, workspaceLocation.ts)
+ * l'emporte sur les deux.
  */
 
 export const WORKSPACE_FOLDER = 'Roman Studio';

@@ -1,5 +1,6 @@
 import { mkdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 
@@ -38,12 +39,20 @@ import {
   WorkspaceStartupError,
 } from '@roman-studio/database';
 import { NIL_UUID } from '@roman-studio/shared';
-import { manuscriptsModule } from '@roman-studio/writing';
+import { LIBRARY_VIEWS, manuscriptsModule } from '@roman-studio/writing';
 
 import { assetsModule } from './assetsModule.ts';
 import { backupsModule } from './backupsModule.ts';
 import { FileExportStyleStore } from './exportStyles.ts';
 import { exportsModule } from './exportsModule.ts';
+import { locationModule } from './locationModule.ts';
+import {
+  folderName,
+  isInside,
+  readLocation,
+  removeFreshWorkspace,
+  writeLocation,
+} from './workspaceLocation.ts';
 import { cleanupRenders, renderPdf } from './pdfRenderer.ts';
 import { FileTokenStore } from './fileTokens.ts';
 import { importsModule } from './importsModule.ts';
@@ -443,7 +452,10 @@ void app.whenReady().then(async () => {
   // Ouverture protégée (L04.02b) : contrôle d'intégrité, copie avant
   // migration ; en cas d'échec, message explicite et arrêt sans écriture.
   const documents = app.getPath('documents');
-  const override = app.commandLine.getSwitchValue(WORKSPACE_SWITCH);
+  // Emplacement choisi au premier lancement (L09.04 ; REQ-FUN-076.03) : il
+  // l'emporte sur l'option des essais. Absent : Documents\Roman Studio.
+  const storedLocation = await readLocation(userData);
+  const override = storedLocation?.workspace ?? app.commandLine.getSwitchValue(WORKSPACE_SWITCH);
   const backupDirectory = workspaceMigrationBackupDirectory(documents, override);
   const workspaceRoot = workspaceDirectory(documents, override);
   const workspaceLayout = {
@@ -452,6 +464,39 @@ void app.whenReady().then(async () => {
     sources: join(workspaceRoot, SOURCES_FOLDER),
   };
   const backupRuntime = join(userData, 'sauvegarde');
+
+  // Dossier choisi introuvable (disque débranché) : jamais recréé vide.
+  if (storedLocation !== undefined && !existsSync(workspaceRoot)) {
+    journal.startup({ outcome: 'LOCATION_MISSING', backup: false, detail: 'emplacement' });
+    dialog.showErrorBox(
+      'Dossier de vos romans introuvable',
+      `Le dossier « ${folderName(workspaceRoot)} » où sont rangés vos romans est introuvable. S’il est sur un disque externe, rebranchez-le, puis relancez Roman Studio. Rien n’a été modifié.`,
+    );
+    app.exit(1);
+    return;
+  }
+
+  // Ancien espace vide laissé par le choix d'un autre dossier : retiré.
+  if (storedLocation?.cleanup !== undefined) {
+    if (
+      !isInside(storedLocation.cleanup, workspaceRoot) &&
+      !isInside(workspaceRoot, storedLocation.cleanup)
+    ) {
+      await removeFreshWorkspace(storedLocation.cleanup);
+    }
+    await writeLocation(userData, {
+      version: 1,
+      workspace: storedLocation.workspace,
+    }).catch(() => undefined);
+  } else if (storedLocation?.moved === true) {
+    await writeLocation(userData, { version: 1, workspace: storedLocation.workspace }).catch(
+      () => undefined,
+    );
+  }
+
+  // Espace créé par ce démarrage (premier lancement) : s'il est quitté pour
+  // un autre dossier avant tout roman, il sera retiré au démarrage suivant.
+  const createdNow = !existsSync(workspaceRoot);
 
   // Restauration inscrite (L08.05 ; REQ-FUN-073.04) : bascule AVANT
   // l'ouverture de la base. Une bascule coupée est terminée ou annulée :
@@ -595,6 +640,46 @@ void app.whenReady().then(async () => {
       assets,
       manuscripts,
       imports,
+    }),
+  );
+
+  // Où ranger les romans (L09.04 ; REQ-FUN-076.03) : au premier lancement,
+  // tant que l'espace ne contient aucun roman.
+  registry.register(
+    locationModule({
+      current: workspaceRoot,
+      isDefault: storedLocation === undefined,
+      moved: storedLocation?.moved === true,
+      context: () => ({
+        current: workspaceRoot,
+        forbidden: [dirname(app.getPath('exe')), userData],
+      }),
+      isEmpty: async () => {
+        for (const view of LIBRARY_VIEWS) {
+          if ((await manuscripts.library(view)).length > 0) return false;
+        }
+        return true;
+      },
+      chooseFolder,
+      save: (folder) =>
+        writeLocation(userData, {
+          version: 1,
+          workspace: folder,
+          moved: true,
+          // Jamais l'espace retenu lui-même, ni un dossier qui le contient.
+          ...(createdNow && !isInside(workspaceRoot, folder) && !isInside(folder, workspaceRoot)
+            ? { cleanup: workspaceRoot }
+            : {}),
+        }),
+      restart: () => {
+        setTimeout(() => {
+          // Essais de bout en bout : arrêt seul, l'essai relance lui-même.
+          if (app.isPackaged || process.env['ROMAN_STUDIO_TEST_NO_RELAUNCH'] !== '1') {
+            app.relaunch();
+          }
+          app.quit();
+        }, 300);
+      },
     }),
   );
 

@@ -31,7 +31,15 @@ import { fileURLToPath } from 'node:url';
 
 import { _electron } from 'playwright-core';
 
-const DURATION_SECONDS = Number(process.argv[2] ?? 60);
+// Durée en secondes : premier argument qui n'est pas une option (--executable=…).
+const DURATION_SECONDS = Number(
+  process.argv.slice(2).find((argument) => !argument.startsWith('--')) ?? 60,
+);
+
+if (!Number.isFinite(DURATION_SECONDS) || DURATION_SECONDS <= 0) {
+  console.error('Durée invalide : un nombre de secondes est attendu.');
+  process.exit(1);
+}
 const RELEASE = join(dirname(dirname(fileURLToPath(import.meta.url))), 'release');
 const EXECUTABLES = { win32: 'Roman Studio.exe', linux: 'roman-studio' };
 
@@ -178,10 +186,14 @@ async function main() {
   const unpacked = existsSync(RELEASE)
     ? readdirSync(RELEASE).find((name) => name.endsWith('-unpacked'))
     : undefined;
+  // --executable=<chemin> : application installée (essai de l'installateur, L09.04).
+  const given = process.argv.find((argument) => argument.startsWith('--executable='));
   const executable =
-    unpacked === undefined
-      ? undefined
-      : join(RELEASE, unpacked, EXECUTABLES[process.platform] ?? '');
+    given !== undefined
+      ? given.slice('--executable='.length)
+      : unpacked === undefined
+        ? undefined
+        : join(RELEASE, unpacked, EXECUTABLES[process.platform] ?? '');
 
   if (executable === undefined || !existsSync(executable)) {
     console.error("Application empaquetée introuvable : lancer d'abord « pnpm run pack:dir ».");
@@ -257,7 +269,14 @@ async function main() {
     console.log('OK     aucune connexion externe');
   }
 
-  const conform = witness.ok && found.size === 0;
+  // Sans relevé, rien n'a été observé : jamais conforme (L09.04).
+  const observed = samples > 0 && pids.size > 0;
+
+  if (!observed) {
+    console.log('ÉCHEC  aucun relevé : l’application n’a pas été observée');
+  }
+
+  const conform = witness.ok && observed && found.size === 0;
   console.log(conform ? 'CONFORME' : 'NON CONFORME');
   process.exit(conform ? 0 : 1);
 }

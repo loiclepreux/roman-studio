@@ -40,7 +40,7 @@ describe('Premier lancement (L05.04 ; CA-005.01)', () => {
     userData = launched.userData;
     await page().waitForSelector('[data-testid=onboarding]');
 
-    expect(await text('.onboarding__step')).toBe('Étape 1 sur 3');
+    expect(await text('.onboarding__step')).toBe('Étape 1 sur 5');
     expect(await text('#onboarding-titre')).toBe('Bienvenue dans Roman Studio');
     expect(await page().locator('button:has-text("Précédent")').isDisabled()).toBe(true);
     expect(await accessibilityViolations()).toEqual([]);
@@ -48,10 +48,12 @@ describe('Premier lancement (L05.04 ; CA-005.01)', () => {
     await page().click('button:has-text("Suivant")');
     expect(await text('#onboarding-titre')).toBe('Vos romans restent sur cet ordinateur');
     await page().click('button:has-text("Précédent")');
-    expect(await text('.onboarding__step')).toBe('Étape 1 sur 3');
+    expect(await text('.onboarding__step')).toBe('Étape 1 sur 5');
 
-    await page().click('button:has-text("Suivant")');
-    await page().click('button:has-text("Suivant")');
+    // Cinq étapes depuis L09.04 : dossier des romans et sauvegardes (REQ-FUN-076.03).
+    for (let step = 0; step < 4; step += 1) {
+      await page().click('button:has-text("Suivant")');
+    }
     expect(await text('#onboarding-titre')).toBe('Confidentialité : local strict');
     await page().click('button:has-text("Terminer")');
     await page().waitForSelector('[data-testid=onboarding]', { state: 'detached' });

@@ -799,3 +799,15 @@ dd {
   gap: var(--rs-space-2);
   margin-top: var(--rs-space-3);
 }
+
+/* Assistant : choix du dossier et des sauvegardes (L09.04). */
+.onboarding__choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-2);
+  margin-bottom: var(--rs-space-3);
+}
+
+.onboarding__choice p {
+  margin: 0;
+}
