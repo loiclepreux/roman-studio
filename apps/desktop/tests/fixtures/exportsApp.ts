@@ -19,6 +19,7 @@ import {
   type ExportEvent,
   type ExportsModuleDependencies,
 } from '../../src/main/exportsModule.ts';
+import { FileExportStyleStore } from '../../src/main/exportStyles.ts';
 import { FileTokenStore } from '../../src/main/fileTokens.ts';
 import { importsModule } from '../../src/main/importsModule.ts';
 import { analyzeRequest } from '../../src/worker/docx.ts';
@@ -50,6 +51,8 @@ export interface ExportsApp {
   readonly suggested: string[];
   readonly workspace: string;
   readonly journalDir: string;
+  /** Fichier des styles d'exportation (L09.03). */
+  readonly styleFile: string;
   readonly close: () => void;
 }
 
@@ -71,6 +74,7 @@ export function openExportsApp(
   const events: ExportEvent[] = [];
   const suggested: string[] = [];
   const journalDir = join(directory, 'userData', 'exportation');
+  const styleFile = join(directory, 'userData', 'reglages-export.json');
   let chosen: string | undefined;
   let chosenImport: string | undefined;
 
@@ -110,6 +114,7 @@ export function openExportsApp(
         ((document) => analyzeRequest(viaJson({ document: document.toString('base64') }))),
       journalDir,
       protectedFolders: [workspace],
+      styles: new FileExportStyleStore(styleFile),
       onEvent: (event) => events.push(event),
       ...(options.fs === undefined ? {} : { fs: options.fs }),
       ...(options.now === undefined ? {} : { now: options.now }),
@@ -155,6 +160,7 @@ export function openExportsApp(
     suggested,
     workspace,
     journalDir,
+    styleFile,
     close: () => {
       database.close();
     },

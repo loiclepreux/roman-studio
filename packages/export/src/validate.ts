@@ -19,7 +19,7 @@ import yauzl from 'yauzl';
 import { blockPlainText, type BlockNode } from '@roman-studio/shared';
 import type { ManuscriptState } from '@roman-studio/writing';
 
-import { EXPORT_MAX_BYTES } from './config.ts';
+import { DEFAULT_STYLE, EXPORT_MAX_BYTES, type ExportStyle } from './config.ts';
 import { exportPlan } from './plan.ts';
 
 /** Vue minimale d'un manuscrit relu par l'importateur. */
@@ -117,7 +117,7 @@ export function expectedOutline(state: ManuscriptState): Outline {
 }
 
 /** Ce que le document contient, d'après sa relecture par l'importateur. */
-export function readOutline(manuscript: ReadManuscript): Outline {
+export function readOutline(manuscript: ReadManuscript, separator?: string): Outline {
   const outline: Outline = { tokens: [], images: [], tables: 0 };
 
   for (const chapter of manuscript.chapters) {
@@ -127,6 +127,14 @@ export function readOutline(manuscript: ReadManuscript): Outline {
       if (scene.title !== '') outline.tokens.push(`#2 ${scene.title}`);
       for (const block of scene.blocks) blockTokens(block.node as BlockNode, outline);
     }
+  }
+
+  // Un séparateur que l'importateur ne reconnaît pas (« # ») est relu comme
+  // un paragraphe : il compte comme une séparation de scènes.
+  if (separator !== undefined) {
+    outline.tokens.forEach((token, index) => {
+      if (token === separator) outline.tokens[index] = SCENE_BREAK;
+    });
   }
 
   return outline;
@@ -148,10 +156,11 @@ function countNotes(tree: unknown): { footnotes: number; endnotes: number } {
 export function compareExport(
   state: ManuscriptState,
   read: { readonly report: ReadReport; readonly manuscript: ReadManuscript },
+  style: ExportStyle = DEFAULT_STYLE,
 ): string[] {
   const problems: string[] = [];
   const expected = expectedOutline(state);
-  const actual = readOutline(read.manuscript);
+  const actual = readOutline(read.manuscript, style.sceneSeparator);
 
   const length = Math.max(expected.tokens.length, actual.tokens.length);
 

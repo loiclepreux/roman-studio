@@ -7,7 +7,9 @@ import { z } from 'zod';
 import { AppError, defineCommand, type ModuleDefinition } from '@roman-studio/core';
 import {
   compareExport,
+  DEFAULT_STYLE,
   EXPORT_MAX_BYTES,
+  exportStyleSchema,
   exportImages,
   exportReport,
   inspectPackage,
@@ -19,6 +21,7 @@ import {
   type ExportFormat,
   type ExportFileSystem,
   type ExportReport,
+  type ExportStyle,
   type FileFingerprint,
 } from '@roman-studio/export';
 import {
@@ -130,6 +133,7 @@ export interface PdfExport {
       readonly title: string;
       readonly state: ManuscriptState;
       readonly images: ReadonlyMap<string, PdfImage>;
+      readonly style: ExportStyle;
     },
     signal: AbortSignal,
   ) => Promise<Buffer>;
@@ -138,6 +142,7 @@ export interface PdfExport {
     readonly document: string;
     readonly title: string;
     readonly state: ManuscriptState;
+    readonly style: ExportStyle;
   }) => Promise<unknown>;
 }
 
@@ -162,6 +167,14 @@ export interface ExportsModuleDependencies {
   readonly fs?: ExportFileSystem;
   readonly now?: () => Date;
   readonly onEvent?: (event: ExportEvent) => void;
+  /** Styles d'exportation globaux (L09.03), rangés dans les réglages de l'application. */
+  readonly styles: ExportStyleStore;
+}
+
+/** Réglages des styles d'exportation (fichier de l'application). */
+export interface ExportStyleStore {
+  read(): Promise<ExportStyle>;
+  write(style: ExportStyle): Promise<void>;
 }
 
 interface Pending {
@@ -170,6 +183,8 @@ interface Pending {
   readonly sequence: number;
   readonly title: string;
   readonly state: ManuscriptState;
+  /** Styles retenus à la préparation : rapport, génération et vérification. */
+  readonly style: ExportStyle;
   readonly report: ExportReport;
   readonly expiresAt: number;
   destination?: { readonly path: string; readonly fingerprint: FileFingerprint | null };
@@ -270,16 +285,20 @@ export function exportsModule(dependencies: ExportsModuleDependencies): ModuleDe
     );
 
   /** Validateur indépendant du PDF : relecture par pdf.js dans le worker « pdfcheck ». */
-  const validatePdf =
-    (pdf: PdfExport, title: string, state: ManuscriptState) => async (document: Buffer) => {
-      const parsed = pdfCheckSchema.safeParse(
-        await pdf.check({ document: document.toString('base64'), title, state }),
-      );
-      return parsed.success ? parsed.data.problems : ['READER_REFUSED'];
-    };
+  const validatePdf = (pdf: PdfExport, entry: Pending) => async (document: Buffer) => {
+    const parsed = pdfCheckSchema.safeParse(
+      await pdf.check({
+        document: document.toString('base64'),
+        title: entry.title,
+        state: entry.state,
+        style: entry.style,
+      }),
+    );
+    return parsed.success ? parsed.data.problems : ['READER_REFUSED'];
+  };
 
   /** Validateur indépendant du Word : relecture par le worker « docx ». */
-  const validate = (state: ManuscriptState) => async (document: Buffer) => {
+  const validate = (state: ManuscriptState, style: ExportStyle) => async (document: Buffer) => {
     const envelope = await inspectPackage(document);
     const parsed = analysisSchema.safeParse(await dependencies.analyze(document));
 
@@ -287,10 +306,14 @@ export function exportsModule(dependencies: ExportsModuleDependencies): ModuleDe
 
     return [
       ...envelope,
-      ...compareExport(state, {
-        report: parsed.data.analysis.report,
-        manuscript: parsed.data.analysis.manuscripts.final,
-      }),
+      ...compareExport(
+        state,
+        {
+          report: parsed.data.analysis.report,
+          manuscript: parsed.data.analysis.manuscripts.final,
+        },
+        style,
+      ),
     ];
   };
 
@@ -308,6 +331,7 @@ export function exportsModule(dependencies: ExportsModuleDependencies): ModuleDe
       await dependencies.generate({
         title: entry.title,
         state: entry.state,
+        style: entry.style,
         images: images.map((image) => ({
           sha256: image.sha256,
           mediaType: image.mediaType,
@@ -341,6 +365,7 @@ export function exportsModule(dependencies: ExportsModuleDependencies): ModuleDe
           title: entry.title,
           state: entry.state,
           images: new Map(images.map((image) => [image.sha256, image])),
+          style: entry.style,
         },
         signal,
       );
@@ -372,6 +397,7 @@ export function exportsModule(dependencies: ExportsModuleDependencies): ModuleDe
             throw new AppError('INVALID', 'Export PDF indisponible.');
           }
 
+          const style = await dependencies.styles.read();
           const snapshot = await manuscripts.head(manuscriptId);
           const report = exportReport(snapshot.state, await lastAnnex(manuscriptId), {
             format,
@@ -385,6 +411,7 @@ export function exportsModule(dependencies: ExportsModuleDependencies): ModuleDe
             sequence: snapshot.revision.sequence,
             title: snapshot.title,
             state: snapshot.state,
+            style,
             report,
             expiresAt: now().getTime() + EXPORT_TTL_MS,
           });
@@ -485,8 +512,8 @@ export function exportsModule(dependencies: ExportsModuleDependencies): ModuleDe
               journalDir: dependencies.journalDir,
               validate:
                 entry.format === 'pdf' && dependencies.pdf !== undefined
-                  ? validatePdf(dependencies.pdf, entry.title, entry.state)
-                  : validate(entry.state),
+                  ? validatePdf(dependencies.pdf, entry)
+                  : validate(entry.state, entry.style),
               fs,
               control: { signal: controller.signal },
             });
@@ -525,6 +552,31 @@ export function exportsModule(dependencies: ExportsModuleDependencies): ModuleDe
           entry?.running?.abort();
           pending.delete(exportId);
           return Promise.resolve({ cancelled: entry !== undefined });
+        },
+      }),
+      defineCommand({
+        name: 'exports:style',
+        mutates: false,
+        payload: z.strictObject({}),
+        async handle() {
+          return { style: await dependencies.styles.read(), defaults: DEFAULT_STYLE };
+        },
+      }),
+      defineCommand({
+        name: 'exports:setStyle',
+        mutates: false,
+        payload: z.strictObject({ style: exportStyleSchema }),
+        async handle({ style }) {
+          try {
+            await dependencies.styles.write(style);
+          } catch {
+            throw new AppError(
+              'IO_ERROR',
+              'Les réglages d’exportation n’ont pas pu être enregistrés.',
+            );
+          }
+
+          return { style };
         },
       }),
     ],

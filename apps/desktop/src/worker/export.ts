@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 
+import { exportStyleSchema } from '@roman-studio/export/config';
 import { buildDocx } from '@roman-studio/export/build';
 import { manuscriptStateSchema, type ManuscriptState } from '@roman-studio/writing';
 
@@ -21,6 +22,7 @@ const INPUT_MAX_BYTES = 384 * 1024 * 1024;
 const requestSchema = z.strictObject({
   title: z.string().min(1).max(200),
   state: manuscriptStateSchema,
+  style: exportStyleSchema.optional(),
   images: z
     .array(
       z.strictObject({
@@ -52,6 +54,7 @@ export async function exportRequest(request: unknown): Promise<unknown> {
 
   try {
     const document = await buildDocx({
+      ...(parsed.data.style === undefined ? {} : { style: parsed.data.style }),
       title: parsed.data.title,
       // Arbre validé par le schéma (les propriétés optionnelles absentes restent absentes).
       state: parsed.data.state as ManuscriptState,

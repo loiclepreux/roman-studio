@@ -13,6 +13,7 @@ import { Button, Dialog, StatusMessage, TextField } from '@roman-studio/ui';
 import { z } from 'zod';
 
 import { leaveGuard, mutation, request, saves } from './api.ts';
+import { ExportDialog } from './ExportDialog.tsx';
 import { HistoryPanel } from './HistoryPanel.tsx';
 import {
   FindPanel,
@@ -893,6 +894,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
         >
           Historique
         </Button>
+        <ExportDialog manuscriptId={novel.manuscriptId} beforeExport={saveText} />
       </div>
       {historyOpen ? (
         <HistoryPanel

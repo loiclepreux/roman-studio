@@ -436,11 +436,11 @@ export async function buildDocx(input: BuildInput): Promise<Buffer> {
           paragraph: { spacing: { line: Math.round(240 * style.lineSpacing) } },
         },
         heading1: {
-          run: { font: style.font, size: Math.round(size * 1.6), bold: true },
+          run: { font: style.font, size: style.chapterTitleSize * 2, bold: true },
           paragraph: { spacing: { before: 480, after: 240 } },
         },
         heading2: {
-          run: { font: style.font, size: Math.round(size * 1.3), bold: true },
+          run: { font: style.font, size: style.sceneTitleSize * 2, bold: true },
           paragraph: { spacing: { before: 360, after: 120 } },
         },
         heading3: { run: { font: style.font, size: Math.round(size * 1.15), bold: true } },

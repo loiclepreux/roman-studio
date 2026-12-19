@@ -42,6 +42,7 @@ import { manuscriptsModule } from '@roman-studio/writing';
 
 import { assetsModule } from './assetsModule.ts';
 import { backupsModule } from './backupsModule.ts';
+import { FileExportStyleStore } from './exportStyles.ts';
 import { exportsModule } from './exportsModule.ts';
 import { cleanupRenders, renderPdf } from './pdfRenderer.ts';
 import { FileTokenStore } from './fileTokens.ts';
@@ -117,6 +118,23 @@ function fileTokenTtl(): number | undefined {
 }
 
 /** Durée raccourcie pour les essais de bout en bout ; jamais dans l'application installée. */
+/** Attente interrompue par l'annulation (crochet d'essai de l'export). */
+function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
+  if (milliseconds <= 0) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, milliseconds);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new Error('annulé'));
+      },
+      { once: true },
+    );
+  });
+}
+
 function testDuration(name: string): number | undefined {
   const override = Number(process.env[name]);
   return !app.isPackaged && Number.isInteger(override) && override > 0 ? override : undefined;
@@ -607,17 +625,23 @@ void app.whenReady().then(async () => {
       generate: (request) => runIsolated(exportWorker, request, EXPORT_WORKER_LIMITS),
       pdf: {
         covers: (codePoint) => fonts().covers(codePoint),
-        render: (input, signal) =>
-          renderPdf(buildPdfHtml({ ...input, fonts: fonts() }), {
+        render: async (input, signal) => {
+          // Essais seulement (jamais dans l'application empaquetée) : export ralenti,
+          // pour éprouver « Annuler » pendant le rendu.
+          await pause(testDuration('ROMAN_STUDIO_TEST_EXPORT_DELAY_MS') ?? 0, signal);
+          return renderPdf(buildPdfHtml({ ...input, fonts: fonts() }), {
             workDirectory: exportJournal,
             signal,
-          }),
+          });
+        },
         check: (request) => runIsolated(pdfCheckWorker, request, PDF_CHECK_LIMITS),
       },
       analyze: (document) =>
         runIsolated(docxWorker, { document: document.toString('base64') }, DOCX_WORKER_LIMITS),
       journalDir: exportJournal,
       protectedFolders: [workspaceRoot],
+      // Styles d'exportation globaux (L09.03), à côté du journal.
+      styles: new FileExportStyleStore(join(userData, 'reglages-export.json')),
       fs: exportFs,
       onEvent: (event) => {
         journal.export(event);

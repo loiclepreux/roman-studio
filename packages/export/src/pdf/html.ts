@@ -244,8 +244,8 @@ html,body{margin:0;padding:0;background:#fff;color:#000}
 body{font-family:'${PDF_FONT_FAMILY}';font-size:${String(style.size)}pt;line-height:${String(style.lineSpacing)};font-variant-ligatures:none;font-kerning:normal;hyphens:manual;orphans:2;widows:2;tab-size:4}
 p,h1,h2,h3,h4,h5,h6,.li{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 6pt 0}
 h1,h2,h3,h4,h5,h6{font-weight:700;break-after:avoid;break-inside:avoid;line-height:1.25}
-h1{font-size:${String(style.size + 8)}pt;margin:0 0 18pt 0}
-h2{font-size:${String(style.size + 4)}pt;margin:12pt 0 9pt 0}
+h1{font-size:${String(style.chapterTitleSize)}pt;margin:0 0 18pt 0}
+h2{font-size:${String(style.sceneTitleSize)}pt;margin:12pt 0 9pt 0}
 h3,h4,h5,h6{font-size:${String(style.size + 1)}pt;margin:9pt 0 6pt 0}
 ${style.chapterOnNewPage ? 'section.chapter+section.chapter{break-before:page}' : ''}
 .keep{break-after:avoid}

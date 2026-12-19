@@ -3,7 +3,15 @@
  * point d'entrée : la génération du document (`./build`, bibliothèque docx)
  * ne tourne que dans le processus isolé.
  */
-export { DEFAULT_STYLE, EXPORT_MAX_BYTES, type ExportStyle } from './config.ts';
+export {
+  DEFAULT_STYLE,
+  EXPORT_FONT,
+  EXPORT_MAX_BYTES,
+  exportStyleSchema,
+  LINE_SPACINGS,
+  SCENE_SEPARATORS,
+  type ExportStyle,
+} from './config.ts';
 export {
   EXPORT_ERROR_CODES,
   ExportError,

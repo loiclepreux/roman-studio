@@ -11,6 +11,7 @@
 import { z } from 'zod';
 
 import { checkPdf } from '@roman-studio/export/pdf-check';
+import { exportStyleSchema } from '@roman-studio/export/config';
 import { DEFAULT_STYLE, expectedPdf } from '@roman-studio/export/pdf-expected';
 import { manuscriptStateSchema, type ManuscriptState } from '@roman-studio/writing';
 
@@ -21,6 +22,7 @@ const requestSchema = z.strictObject({
   document: z.string(),
   title: z.string().min(1).max(200),
   state: manuscriptStateSchema,
+  style: exportStyleSchema.optional(),
 });
 
 export async function checkRequest(request: unknown): Promise<unknown> {
@@ -31,11 +33,12 @@ export async function checkRequest(request: unknown): Promise<unknown> {
   }
 
   try {
-    const expected = expectedPdf(parsed.data.state as ManuscriptState, DEFAULT_STYLE);
+    const style = parsed.data.style ?? DEFAULT_STYLE;
+    const expected = expectedPdf(parsed.data.state as ManuscriptState, style);
     const result = await checkPdf(Buffer.from(parsed.data.document, 'base64'), {
       title: parsed.data.title,
       texts: expected.texts,
-      pageNumbers: DEFAULT_STYLE.pageNumbers,
+      pageNumbers: style.pageNumbers,
     });
     return { ok: true, problems: result.problems, pages: result.pages };
   } catch {

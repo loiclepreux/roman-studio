@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { DEFAULT_STYLE } from '@roman-studio/export';
 import { buildPdfHtml, loadPdfFonts } from '@roman-studio/export/pdf';
 
 import { richNovel } from '../../../packages/export/tests/fixtures/novel.ts';
@@ -103,6 +104,20 @@ describe('Requête du worker', () => {
       expect(await checkRequest(request)).toEqual({ ok: false, code: 'INVALID_REQUEST' });
     }
   });
+
+  it('réglages d’export transmis : sans numéros de page ni « * * * »', async () => {
+    const style = { ...DEFAULT_STYLE, pageNumbers: false, sceneSeparator: '• • •' } as const;
+    const plain = await renderHtml(
+      buildPdfHtml({ title: 'Roman fictif', state, images, fonts: loadPdfFonts(), style }),
+    );
+    const request = { document: plain.toString('base64'), title: 'Roman fictif', state };
+
+    expect(await checkRequest({ ...request, style })).toEqual({ ok: true, problems: [], pages: 4 });
+    expect(await checkRequest(request)).toMatchObject({
+      ok: true,
+      problems: expect.arrayContaining(['PAGE_NUMBERS']) as unknown,
+    });
+  }, 120_000);
 
   it('document illisible : écart, pas de plantage', async () => {
     expect(

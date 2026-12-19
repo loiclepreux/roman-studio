@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
 
-import { fontPackageFiles } from '../../packages/export/src/pdf/fonts.ts';
+import { fontPackageFiles } from '../../packages/export/src/pdf/fontFiles.ts';
 
 import { buildIsolatedWorker } from './worker.build.ts';
 
