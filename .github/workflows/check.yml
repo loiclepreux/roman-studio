@@ -1,8 +1,10 @@
 name: Contrôle qualité
 
 on:
+  # Toutes les branches envoyées (L10.02, constat L10-C7) : un échec se
+  # voit avant la fusion dans main.
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 
 permissions:
@@ -16,7 +18,8 @@ jobs:
   check:
     name: Contrôle (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # 20 minutes ne suffisaient plus depuis les essais PDF (L10-C7).
+    timeout-minutes: 45
 
     strategy:
       fail-fast: false
@@ -42,7 +45,21 @@ jobs:
       - name: Installer les dépendances (lockfile gelé)
         run: pnpm install --frozen-lockfile
 
-      - name: Formatage, lint, types, tests et fichiers sensibles
+      # Linux : Chromium (export PDF) a besoin d'un écran ; écran virtuel
+      # Xvfb, et bac à sable d'Electron autorisé par AppArmor (Ubuntu 24.04).
+      - name: Préparer l'écran virtuel (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Fichiers sensibles, licences, formatage, lint, types et tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a pnpm run check
+
+      - name: Fichiers sensibles, licences, formatage, lint, types et tests (Windows)
+        if: runner.os == 'Windows'
         run: pnpm run check
 
       - name: Build de l'éditeur (POC-02)

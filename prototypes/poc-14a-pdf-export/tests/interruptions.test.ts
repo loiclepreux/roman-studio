@@ -30,6 +30,9 @@ import {
 } from './campaign.ts';
 import { withBench } from './helpers.ts';
 
+/** Code de sortie Windows d'une violation d'accès (STATUS_ACCESS_VIOLATION). */
+const ACCESS_VIOLATION = 0xc0000005;
+
 const RUNNER = fileURLToPath(new URL('./fixtures/crashRunner.ts', import.meta.url));
 const fs = new NodeFileSystem();
 
@@ -141,7 +144,24 @@ describe('Interruptions', () => {
 
   for (const rule of CONFIRMATION) {
     it(`${rule} : ${CRASH_POINTS[rule]}`, async () => {
+      // L10.02 (constat L09-C7, décision de l'auteur du 2026-12-19) : sous
+      // Windows, Chromium plante parfois pendant l'arrêt volontaire de
+      // INT-006 (0xC0000005). Une seule nouvelle tentative par essai, pour
+      // ce plantage précis ; l'état doit rester cohérent même après lui.
+      let retried = false;
       for (let index = 0; index < REPETITIONS; index += 1) {
+        const crashed = await repetition(index);
+        if (crashed && !retried && rule === 'INT-006') {
+          retried = true;
+          expect(await repetition(index), 'second plantage 0xC0000005').toBe(false);
+        } else {
+          expect(crashed, 'plantage 0xC0000005 du processus enfant').toBe(false);
+        }
+      }
+
+      /** Rend `true` si l'enfant s'est planté (0xC0000005) au lieu de s'arrêter. */
+      async function repetition(index: number): Promise<boolean> {
+        let crashed = false;
         await withBench(async (bench) => {
           const existing = index % 2 === 1;
           const item = station(bench, { existing });
@@ -155,6 +175,12 @@ describe('Interruptions', () => {
               crashAt: CRASH_POINTS[rule],
             }),
           );
+          if (child.code === ACCESS_VIOLATION) {
+            crashed = true;
+            await recoverExports(fs, item.runtime);
+            await consistent(item, existing);
+            return;
+          }
           expect(child.code, child.stderr).toBe(137);
           await recoverExports(fs, item.runtime);
           await consistent(item, existing);
@@ -172,6 +198,7 @@ describe('Interruptions', () => {
             await consistent(item, existing);
           }
         });
+        return crashed;
       }
     }, 600_000);
   }

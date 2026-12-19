@@ -47,7 +47,8 @@
     "typecheck:prototypes": "pnpm -r --filter \"./prototypes/**\" run typecheck",
     "check:sensitive": "node scripts/check-sensitive-files.mjs",
     "check:licenses": "node scripts/licenses.mjs --check",
-    "licenses": "node scripts/licenses.mjs"
+    "licenses": "node scripts/licenses.mjs",
+    "coverage:report": "vitest run --coverage --coverage.reporter=json-summary --coverage.reporter=text-summary && node scripts/coverage-report.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
