@@ -1,0 +1,15 @@
+{
+  "name": "@roman-studio/poc-07-anchors",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "POC-07 — Ancres persistantes et invalidation sur le modèle ProseMirror (données fictives)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "bench": "node --experimental-strip-types --no-warnings scripts/benchmark.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@tiptap/pm": "3.35.1"
+  }
+}

@@ -659,6 +659,12 @@ importers:
         specifier: 3.4.0
         version: 3.4.0
 
+  prototypes/poc-07-anchors:
+    dependencies:
+      '@tiptap/pm':
+        specifier: 3.35.1
+        version: 3.35.1
+
   prototypes/poc-13-install:
     devDependencies:
       electron:
