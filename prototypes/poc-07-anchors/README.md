@@ -9,6 +9,7 @@ qu'elle signale qu'elle ne l'est plus — sans jamais se déplacer seule
 vers un autre passage.
 
 - Protocole : [`docs/protocol.md`](docs/protocol.md)
+- Résultats : [`docs/results.md`](docs/results.md)
 
 ## Les quatre états
 
