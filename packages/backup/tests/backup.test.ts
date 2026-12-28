@@ -99,7 +99,7 @@ describe('CA-073.01 — sauvegarde valide et restaurable', () => {
       format: 'rsbackup',
       formatVersion: 1,
       trigger: 'close',
-      database: { schemaVersion: 14 },
+      database: { schemaVersion: 15 },
       statistics: {
         projects: 1,
         manuscripts: 1,

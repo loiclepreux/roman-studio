@@ -1,6 +1,7 @@
 import type { Migration } from '../migrations.ts';
 import { socleMigration } from '../socle.ts';
 import { annexesMigration } from './annexes.ts';
+import { annotationsMigration } from './annotations.ts';
 import { assetLinksMigration } from './assetLinks.ts';
 import { assetsMigration } from './assets.ts';
 import { constraintsMigration } from './constraints.ts';
@@ -15,6 +16,7 @@ import { worksMigration } from './works.ts';
 import { structureMigration } from './structure.ts';
 
 export { annexesMigration } from './annexes.ts';
+export { annotationsMigration } from './annotations.ts';
 export { assetLinksMigration } from './assetLinks.ts';
 export {
   ASSET_MAX_BYTES,
@@ -53,4 +55,5 @@ export const migrations: readonly Migration[] = [
   importsMigration,
   snapshotsMigration,
   prunesMigration,
+  annotationsMigration,
 ];

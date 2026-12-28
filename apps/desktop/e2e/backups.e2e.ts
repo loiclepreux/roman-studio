@@ -104,7 +104,7 @@ describe('Sauvegarde à la fermeture (L08.03)', () => {
     expect(manifest).toMatchObject({
       trigger: 'close',
       statistics: { projects: 1, manuscripts: 1 },
-      database: { schemaVersion: 14 },
+      database: { schemaVersion: 15 },
     });
 
     const events = backupEvents(app);

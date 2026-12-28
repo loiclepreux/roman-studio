@@ -62,18 +62,19 @@ describe('Migrations versionnées du roman (REQ-FUN-014.03)', () => {
       'd97f979d863ee182597be7525073052ca6302acaec418ee45fffa7022718b10f',
       '7711efad015a20ebc905470c26b99552012e6605f306602a7548cbb1ea3d732d',
       '5074fe079d00b55b7e1f3192bb2d685ba85919012d5f3af07dcd8a9399eb658e',
+      '89d7504ce43e30fa991e5b2bed20d8f1c33331066ddc2d9849c1d56c0120d276',
     ]);
   });
 
-  it('une base neuve reçoit les 14 migrations, une seule fois', async () => {
+  it('une base neuve reçoit les 15 migrations, une seule fois', async () => {
     await withTempDirectory(async (directory) => {
       const path = join(directory, 'roman-studio.db');
 
-      for (const expected of [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], []]) {
+      for (const expected of [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], []]) {
         const database = openDatabase(path);
         try {
           expect(migrateDatabase(database, migrations)).toEqual(expected);
-          expect(currentSchemaVersion(database)).toBe(14);
+          expect(currentSchemaVersion(database)).toBe(15);
         } finally {
           database.close();
         }
@@ -82,6 +83,8 @@ describe('Migrations versionnées du roman (REQ-FUN-014.03)', () => {
       const database = openDatabase(path);
       try {
         expect(userTables(database)).toEqual([
+          'annotation_events',
+          'annotations',
           'asset_links',
           'assets',
           'block_versions',
@@ -141,9 +144,9 @@ describe('Migrations versionnées du roman (REQ-FUN-014.03)', () => {
       const database = openDatabase(path);
       try {
         expect(migrateDatabase(database, migrations)).toEqual([
-          2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+          2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
         ]);
-        expect(currentSchemaVersion(database)).toBe(14);
+        expect(currentSchemaVersion(database)).toBe(15);
 
         expect(
           database
@@ -174,13 +177,13 @@ describe('Migrations versionnées du roman (REQ-FUN-014.03)', () => {
     });
   });
 
-  it('une migration suivante en échec laisse la base à la version 14, intacte', async () => {
+  it('une migration suivante en échec laisse la base à la version 15, intacte', async () => {
     await withDatabase((database) => {
       const seeded = seedManuscript(database);
-      const broken = { version: 15, name: 'cassée', sql: 'CREATE TABLE essai (x INTEGER); SELEC;' };
+      const broken = { version: 16, name: 'cassée', sql: 'CREATE TABLE essai (x INTEGER); SELEC;' };
 
       expect(() => migrateDatabase(database, [...migrations, broken])).toThrow();
-      expect(currentSchemaVersion(database)).toBe(14);
+      expect(currentSchemaVersion(database)).toBe(15);
       expect(userTables(database)).not.toContain('essai');
       expect(
         database

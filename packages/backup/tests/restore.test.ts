@@ -10,6 +10,7 @@ import {
   migrateDatabase,
   migrations,
   openDatabase,
+  SqliteAnnotationStore,
   SqliteManuscriptStore,
 } from '@roman-studio/database';
 
@@ -164,6 +165,61 @@ describe('Restauration réussie', () => {
     expect(await applyPendingRestore(options())).toEqual({ outcome: 'none' });
   });
 
+  it('notes privées et commentaires compris : rendus par la restauration (L12.02)', async () => {
+    workspace = await fictiveWorkspace();
+    const annotations = new SqliteAnnotationStore(workspace.database);
+    const head = await workspace.store.head(MANUSCRIPT);
+    const scene = head.state.chapters[0]?.scenes[0];
+    const quote = 'phare';
+    const text = await workspace.text();
+    const from = text.indexOf(quote);
+    const note = annotations.createNote({
+      manuscriptId: MANUSCRIPT,
+      sceneId: scene?.id ?? '',
+      body: 'Note privée fictive.',
+      author: 'Auteur',
+      now: '2026-12-28T09:00:00.000Z',
+    });
+    const comment = annotations.createComment({
+      manuscriptId: MANUSCRIPT,
+      anchor: {
+        blockId: scene?.blocks[0]?.id ?? '',
+        revisionId: head.revision.revisionId,
+        from,
+        to: from + quote.length,
+        quote,
+        prefix: text.slice(0, from),
+        suffix: text.slice(from + quote.length, from + quote.length + 32),
+        quoteHash: createHash('sha256').update(quote).digest('hex'),
+        state: 'attached',
+      },
+      body: 'Commentaire fictif.',
+      author: 'Auteur',
+      now: '2026-12-28T09:01:00.000Z',
+    });
+    annotations.setStatus(comment.id, 'resolved', 'Auteur', '2026-12-28T09:02:00.000Z');
+    const saved = annotations.list(MANUSCRIPT);
+    const backup = await backupOf(workspace);
+
+    annotations.delete(note.id);
+    annotations.delete(comment.id);
+    expect(annotations.list(MANUSCRIPT)).toEqual([]);
+    await schedule(backup.archivePath);
+
+    expect(await applyPendingRestore(options())).toMatchObject({ outcome: 'restored' });
+    const database = openDatabase(workspace.layout.database);
+    try {
+      const restored = new SqliteAnnotationStore(database);
+      expect(restored.list(MANUSCRIPT)).toEqual(saved);
+      expect(restored.events(comment.id).map((event) => event.action)).toEqual([
+        'created',
+        'resolved',
+      ]);
+    } finally {
+      database.close();
+    }
+  });
+
   it('sauvegarde d’un schéma plus ancien : restaurée, puis migrée comme au démarrage', async () => {
     workspace = await fictiveWorkspace({ migrations: migrations.slice(0, 13) });
     await workspace.edit('Écrit avec une version plus ancienne.');
@@ -175,7 +231,7 @@ describe('Restauration réussie', () => {
     expect(await applyPendingRestore(options())).toMatchObject({ outcome: 'restored' });
     const database = openDatabase(workspace.layout.database);
     try {
-      expect(migrateDatabase(database, migrations)).toEqual([14]);
+      expect(migrateDatabase(database, migrations)).toEqual([14, 15]);
       const head = await new SqliteManuscriptStore(database).head(MANUSCRIPT);
       expect(textOf(head.state)).toBe('Écrit avec une version plus ancienne.');
     } finally {

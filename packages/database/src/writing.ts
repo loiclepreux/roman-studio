@@ -40,6 +40,8 @@ const LIBRARY_SELECT = `SELECT p.id AS project_id, m.id AS manuscript_id, p.titl
 
 /** Tables portant project_id, effacées après celles qui n'ont que manuscript_id. */
 const PURGED_BY_PROJECT = [
+  'annotation_events',
+  'annotations',
   'snapshots',
   'imports',
   'revision_annexes',

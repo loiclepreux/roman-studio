@@ -198,7 +198,7 @@ describe('Contrôle de la base copiée', () => {
 
   it('base conforme : version du schéma rendue', async () => {
     const { path, files } = await copiedDatabase();
-    expect(checkDatabase(path, files, migrations)).toBe(14);
+    expect(checkDatabase(path, files, migrations)).toBe(15);
   });
 
   it('migration d’une version inconnue de l’application', async () => {

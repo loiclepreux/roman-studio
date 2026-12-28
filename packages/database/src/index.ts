@@ -1,3 +1,4 @@
+export * from './annotations.ts';
 export * from './assets.ts';
 export * from './connection.ts';
 export * from './idempotency.ts';
