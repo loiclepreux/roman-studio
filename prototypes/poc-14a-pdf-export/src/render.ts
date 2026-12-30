@@ -48,6 +48,31 @@ function switches(): string[] {
   return args;
 }
 
+/**
+ * Diagnostic des échecs intermittents de Chromium sur l'intégration
+ * continue Linux (constat L10-C8). Uniquement si
+ * ROMAN_STUDIO_RENDER_DIAGNOSTIC=1 : code de sortie, signal, durée et
+ * dernières lignes techniques du moteur, écrits sur la sortie d'erreur
+ * de l'essai. Données fictives uniquement ; sans effet sinon.
+ */
+function diagnose(
+  code: number | null,
+  signal: NodeJS.Signals | null,
+  durationMs: number,
+  stderr: string,
+): void {
+  if (process.env['ROMAN_STUDIO_RENDER_DIAGNOSTIC'] !== '1') return;
+  const lines = stderr.split('\n').filter((candidate) => candidate.trim() !== '');
+  process.stderr.write(
+    [
+      `[diagnostic rendu] code=${String(code)} signal=${String(signal)} durée=${durationMs.toFixed(0)} ms ` +
+        `lignes=${String(lines.length)}`,
+      ...lines.slice(-40).map((candidate) => `[diagnostic rendu] ${candidate}`),
+      '',
+    ].join('\n'),
+  );
+}
+
 export async function renderPdf(options: RenderOptions): Promise<RenderReport> {
   const { writeFile } = await import('node:fs/promises');
   await writeFile(options.jobFile, JSON.stringify({ html: options.html, output: options.output }));
@@ -92,11 +117,12 @@ export async function renderPdf(options: RenderOptions): Promise<RenderReport> {
         reject(new ExportError('RENDER_FAILED', 'Moteur de rendu indisponible.', { cause: error })),
       ),
     );
-    child.on('exit', (code) => {
+    child.on('exit', (code, signal) => {
       settle(() => {
         const line = stdout.split('\n').find((candidate) => candidate.startsWith('{"ok"'));
         if (code !== 0 || !line) {
           const detail = stderr.split('\n').find((candidate) => candidate.startsWith('{"code"'));
+          diagnose(code, signal, performance.now() - start, stderr);
           reject(
             new ExportError('RENDER_FAILED', 'Échec du moteur de rendu Chromium.', {
               details: [detail ? 'RENDER_ERROR' : `EXIT_${String(code)}`],

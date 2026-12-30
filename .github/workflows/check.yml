@@ -56,6 +56,9 @@ jobs:
 
       - name: Fichiers sensibles, licences, formatage, lint, types et tests (Linux)
         if: runner.os == 'Linux'
+        env:
+          # Constat L10-C8 : diagnostic des échecs intermittents de Chromium (POC-14A).
+          ROMAN_STUDIO_RENDER_DIAGNOSTIC: '1'
         run: xvfb-run -a pnpm run check
 
       - name: Fichiers sensibles, licences, formatage, lint, types et tests (Windows)
