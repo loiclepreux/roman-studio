@@ -11,6 +11,12 @@ import {
 
 import { createRsBlock, queryWords } from '@roman-studio/shared';
 
+import {
+  ANCHOR_STATES,
+  reconcileAnchors,
+  type AnnotationStore,
+  type EditorAnchorReport,
+} from './annotations.ts';
 import { applyChanges, changesSchema } from './changes.ts';
 import { FIND_LIMIT, findInManuscript } from './find.ts';
 import { planReplacement, STALE_PREVIEW } from './replace.ts';
@@ -20,7 +26,27 @@ import { nameSchema, uuidSchema, type ManuscriptState } from './tree.ts';
 export interface ManuscriptsModuleOptions {
   readonly now?: () => string;
   readonly newId?: () => string;
+  /**
+   * Annotations (L12.04) : ancres mises à jour dans la transaction qui
+   * publie chaque révision ; copiées avec l'ouvrage dupliqué.
+   */
+  readonly annotations?: AnnotationStore;
 }
+
+/** Ancres publiées par l'éditeur avec le texte (L12.03, L12.04 ; § 7.2). */
+const anchorReportsSchema = z
+  .array(
+    z.strictObject({
+      id: uuidSchema,
+      blockId: uuidSchema,
+      from: z.number().int().min(0).max(10_000_000),
+      to: z.number().int().min(0).max(10_000_000),
+      quote: z.string().min(1).max(100_000),
+      state: z.enum(ANCHOR_STATES),
+    }),
+  )
+  .max(10_000)
+  .optional();
 
 const messageSchema = z.string().max(500).optional();
 
@@ -43,16 +69,30 @@ const autoName = (name: string) => (name.length > 200 ? `${name.slice(0, 199)}�
 const kindSchema = z.enum(NOVEL_KINDS);
 const synopsisSchema = z.string().max(5000);
 
-/** Copie d'un état avec de nouveaux identifiants partout (REQ-FUN-025.01). */
-function withNewIds(state: ManuscriptState, newId: () => string): ManuscriptState {
+/**
+ * Copie d'un état avec de nouveaux identifiants partout (REQ-FUN-025.01) ;
+ * `renamed` reçoit l'ancien identifiant de chaque scène et bloc, et le
+ * nouveau (copie des annotations, L12.04).
+ */
+function withNewIds(
+  state: ManuscriptState,
+  newId: () => string,
+  renamed: Map<string, string> = new Map(),
+): ManuscriptState {
+  const rename = (id: string) => {
+    const next = newId();
+    renamed.set(id, next);
+    return next;
+  };
+
   return {
     chapters: state.chapters.map((chapter) => ({
       ...chapter,
       id: newId(),
       scenes: chapter.scenes.map((scene) => ({
         ...scene,
-        id: newId(),
-        blocks: scene.blocks.map((block) => createRsBlock(newId(), block.node)),
+        id: rename(scene.id),
+        blocks: scene.blocks.map((block) => createRsBlock(rename(block.id), block.node)),
       })),
     })),
   };
@@ -80,6 +120,19 @@ export function manuscriptsModule(
 ): ModuleDefinition {
   const now = options.now ?? (() => new Date().toISOString());
   const newId = options.newId ?? (() => randomUUID());
+  const { annotations } = options;
+
+  /** Ancres après une révision publiée, dans la même transaction (§§ 7.2, 7.3). */
+  const reconcile = (
+    manuscriptId: string,
+    state: ManuscriptState,
+    revisionId: string,
+    reports: readonly EditorAnchorReport[] = [],
+  ) => {
+    if (annotations !== undefined) {
+      reconcileAnchors(annotations, manuscriptId, state, revisionId, reports, now());
+    }
+  };
 
   /** Ouvrage hors corbeille ; sinon CONFLICT (il faut d'abord le restaurer). */
   const activeEntry = async (manuscriptId: string) => {
@@ -185,15 +238,27 @@ export function manuscriptsModule(
           });
 
           if (head.state.chapters.length > 0) {
-            await store.commit({
+            const renamed = new Map<string, string>();
+            const copied = await store.commit({
               manuscriptId: copyId,
               expectedSequence: 1,
               kind: 'edit',
               commandId: context.commandId,
               message: `Copie de « ${source.title} »`,
-              state: withNewIds(head.state, newId),
+              state: withNewIds(head.state, newId, renamed),
               now: at,
             });
+
+            if (annotations !== undefined) {
+              copyAnnotations(
+                annotations,
+                manuscriptId,
+                copyId,
+                renamed,
+                copied.revision.revisionId,
+                at,
+              );
+            }
           }
 
           return { projectId, manuscriptId: copyId };
@@ -281,8 +346,9 @@ export function manuscriptsModule(
           manuscriptId: uuidSchema,
           changes: changesSchema,
           message: messageSchema,
+          anchors: anchorReportsSchema,
         }),
-        async handle({ manuscriptId, changes, message }, context) {
+        async handle({ manuscriptId, changes, message, anchors }, context) {
           const expectedSequence = expectedRevision(context);
           await activeEntry(manuscriptId);
           const head = await store.head(manuscriptId);
@@ -291,15 +357,18 @@ export function manuscriptsModule(
             throw new AppError('CONFLICT', 'Le manuscrit a été modifié entre-temps.');
           }
 
-          return store.commit({
+          const state = applyChanges(head.state, changes, newId);
+          const result = await store.commit({
             manuscriptId,
             expectedSequence,
             kind: 'edit',
             commandId: context.commandId,
             message: message ?? '',
-            state: applyChanges(head.state, changes, newId),
+            state,
             now: now(),
           });
+          reconcile(manuscriptId, state, result.revision.revisionId, anchors);
+          return result;
         },
       }),
       defineCommand({
@@ -323,7 +392,7 @@ export function manuscriptsModule(
             now: now(),
           });
 
-          return store.commit({
+          const result = await store.commit({
             manuscriptId,
             expectedSequence,
             kind: 'restore',
@@ -332,6 +401,8 @@ export function manuscriptsModule(
             state: target.state,
             now: now(),
           });
+          reconcile(manuscriptId, target.state, result.revision.revisionId);
+          return result;
         },
       }),
       defineCommand({
@@ -475,6 +546,7 @@ export function manuscriptsModule(
             origin: 'auto',
             now: now(),
           });
+          const replaced = applyChanges(head.state, plan.changes, newId);
           const result = await store.commit({
             manuscriptId,
             expectedSequence,
@@ -485,9 +557,10 @@ export function manuscriptsModule(
                 0,
                 500,
               ),
-            state: applyChanges(head.state, plan.changes, newId),
+            state: replaced,
             now: now(),
           });
+          reconcile(manuscriptId, replaced, result.revision.revisionId);
           return { ...result, replaced: plan.replaced, previousSequence: expectedSequence };
         },
       }),
@@ -508,4 +581,55 @@ export function manuscriptsModule(
       }),
     ],
   };
+}
+
+/**
+ * Copie des annotations avec l'ouvrage dupliqué (description L12, § 7.4) :
+ * mêmes textes et statuts, sur les scènes et blocs copiés. Une note dont
+ * la scène n'existe plus, ou un commentaire dont le bloc a disparu, ne
+ * peut pas être recopié : il reste dans l'original.
+ */
+function copyAnnotations(
+  annotations: AnnotationStore,
+  sourceId: string,
+  copyId: string,
+  renamed: ReadonlyMap<string, string>,
+  revisionId: string,
+  now: string,
+): void {
+  for (const record of annotations.list(sourceId)) {
+    if (record.kind === 'note') {
+      const sceneId = renamed.get(record.sceneId);
+
+      if (sceneId !== undefined) {
+        annotations.createNote({
+          manuscriptId: copyId,
+          sceneId,
+          body: record.body,
+          author: record.author,
+          now,
+        });
+      }
+
+      continue;
+    }
+
+    const blockId = renamed.get(record.anchor.blockId);
+
+    if (blockId === undefined) {
+      continue;
+    }
+
+    const copy = annotations.createComment({
+      manuscriptId: copyId,
+      anchor: { ...record.anchor, blockId, revisionId },
+      body: record.body,
+      author: record.author,
+      now,
+    });
+
+    if (record.status === 'resolved') {
+      annotations.setStatus(copy.id, 'resolved', record.author, now);
+    }
+  }
 }

@@ -5,3 +5,5 @@ export * from './module.ts';
 export * from './replace.ts';
 export * from './store.ts';
 export * from './tree.ts';
+export * from './annotations.ts';
+export * from './annotationsModule.ts';

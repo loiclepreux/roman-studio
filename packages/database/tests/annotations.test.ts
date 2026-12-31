@@ -4,7 +4,9 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import { describe, expect, it } from 'vitest';
 
-import { SqliteAnnotationStore, type StoredAnchor } from '../src/annotations.ts';
+import type { StoredAnchor } from '@roman-studio/writing';
+
+import { SqliteAnnotationStore } from '../src/annotations.ts';
 import { openDatabase } from '../src/connection.ts';
 import { migrateDatabase } from '../src/migrations.ts';
 import { migrations } from '../src/schema/index.ts';

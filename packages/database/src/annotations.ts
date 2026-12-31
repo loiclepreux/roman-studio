@@ -2,6 +2,19 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 
 import { AppError } from '@roman-studio/core';
+import {
+  ANNOTATION_BODY_MAX,
+  type AnchorState,
+  type AnchorUpdate,
+  type AnnotationAction,
+  type AnnotationEvent,
+  type AnnotationRecord,
+  type AnnotationStore,
+  type CommentRecord,
+  type CommentStatus,
+  type NoteRecord,
+  type StoredAnchor,
+} from '@roman-studio/writing';
 
 import { translateStorageError } from './sqliteErrors.ts';
 
@@ -9,77 +22,11 @@ import { translateStorageError } from './sqliteErrors.ts';
  * Notes privées et commentaires ancrés (L12.02 ; REQ-FUN-032.01 à 032.04,
  * 028.04 ; description docs/project/l12-spec.md).
  *
- * Stockage seul : la règle de suivi des passages (POC-07, D59) et les
- * commandes arrivent en L12.03 et L12.04. Chaque écriture est atomique et
- * inscrit son action dans l'historique de l'annotation, avec l'auteur et
- * la date (RM-032).
+ * Adaptateur SQLite du port AnnotationStore (@roman-studio/writing, qui
+ * porte aussi les types). Chaque écriture est atomique et inscrit son
+ * action dans l'historique de l'annotation, avec l'auteur et la date
+ * (RM-032).
  */
-
-export const ANNOTATION_BODY_MAX = 10_000;
-
-export type AnnotationKind = 'note' | 'comment';
-export type CommentStatus = 'open' | 'resolved';
-export type AnchorState = 'attached' | 'stale' | 'ambiguous' | 'orphaned';
-export type AnnotationAction =
-  | 'created'
-  | 'edited'
-  | 'resolved'
-  | 'reopened'
-  | 'reattached'
-  | 'quote_accepted'
-  | 'moved'
-  | 'anchor';
-
-/** Ancre du chapitre 32 (positions UTF-16 dans le texte du bloc). */
-export interface StoredAnchor {
-  readonly blockId: string;
-  readonly revisionId: string;
-  readonly from: number;
-  readonly to: number;
-  readonly quote: string;
-  readonly prefix: string;
-  readonly suffix: string;
-  readonly quoteHash: string;
-  readonly state: AnchorState;
-}
-
-interface AnnotationBase {
-  readonly id: string;
-  readonly projectId: string;
-  readonly manuscriptId: string;
-  readonly body: string;
-  readonly author: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export interface NoteRecord extends AnnotationBase {
-  readonly kind: 'note';
-  readonly sceneId: string;
-}
-
-export interface CommentRecord extends AnnotationBase {
-  readonly kind: 'comment';
-  readonly status: CommentStatus;
-  readonly anchor: StoredAnchor;
-}
-
-export type AnnotationRecord = NoteRecord | CommentRecord;
-
-export interface AnnotationEvent {
-  readonly id: string;
-  readonly annotationId: string;
-  readonly action: AnnotationAction;
-  readonly detail: Readonly<Record<string, unknown>>;
-  readonly author: string;
-  readonly at: string;
-}
-
-/** Mise à jour d'ancre après un enregistrement du texte (L12.03). */
-export interface AnchorUpdate {
-  readonly id: string;
-  readonly anchor: StoredAnchor;
-}
 
 type Row = Record<string, unknown>;
 
@@ -139,8 +86,19 @@ function checkBody(body: string): void {
   }
 }
 
+/**
+ * Positions cohérentes : une ancre attachée couvre exactement sa
+ * citation ; une ancre au texte modifié garde la citation d'origine sur
+ * un passage de longueur quelconque.
+ */
 function checkAnchor(anchor: StoredAnchor): void {
-  if (anchor.to - anchor.from !== anchor.quote.length || anchor.quote.length === 0) {
+  const exact = anchor.to - anchor.from === anchor.quote.length;
+
+  if (
+    anchor.quote.length === 0 ||
+    anchor.to <= anchor.from ||
+    (anchor.state === 'attached' && !exact)
+  ) {
     throw new AppError(
       'INVALID',
       'Ancre incohérente : la citation ne correspond pas aux positions.',
@@ -148,7 +106,7 @@ function checkAnchor(anchor: StoredAnchor): void {
   }
 }
 
-export class SqliteAnnotationStore {
+export class SqliteAnnotationStore implements AnnotationStore {
   readonly #database: DatabaseSync;
 
   #savepoint = 0;

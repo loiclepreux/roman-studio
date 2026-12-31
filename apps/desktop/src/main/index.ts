@@ -29,6 +29,7 @@ import {
   openWorkspaceDatabase,
   SOURCES_FOLDER,
   SourceStore,
+  SqliteAnnotationStore,
   SqliteIdempotencyStore,
   SqliteImportStore,
   SqliteManuscriptStore,
@@ -39,7 +40,7 @@ import {
   WorkspaceStartupError,
 } from '@roman-studio/database';
 import { NIL_UUID } from '@roman-studio/shared';
-import { LIBRARY_VIEWS, manuscriptsModule } from '@roman-studio/writing';
+import { annotationsModule, LIBRARY_VIEWS, manuscriptsModule } from '@roman-studio/writing';
 
 import { assetsModule } from './assetsModule.ts';
 import { backupsModule } from './backupsModule.ts';
@@ -590,7 +591,10 @@ void app.whenReady().then(async () => {
   );
 
   const manuscripts = new SqliteManuscriptStore(database);
-  registry.register(manuscriptsModule(manuscripts));
+  // Notes privées et commentaires (L12.04) : ancres tenues à jour avec le texte.
+  const annotations = new SqliteAnnotationStore(database);
+  registry.register(manuscriptsModule(manuscripts, { annotations }));
+  registry.register(annotationsModule(annotations, manuscripts));
 
   // Session et assistant de premier lancement (L05.04) : réglages en base.
   registry.register(
