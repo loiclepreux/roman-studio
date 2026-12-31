@@ -9,3 +9,4 @@ export {
 export * from './SceneEditor.tsx';
 export * from './media.ts';
 export * from './MediaTools.tsx';
+export * from './anchors.ts';
