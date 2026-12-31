@@ -40,10 +40,12 @@ export function electronBinary(): string {
 function switches(): string[] {
   const args = ['--disable-gpu', '--no-first-run', '--disable-extensions'];
   if (process.platform === 'linux') {
-    // Linux : le bac à sable de Chromium refuse l'administrateur ; sans écran, rendu sans affichage.
+    // Linux : le bac à sable de Chromium refuse l'administrateur. Rendu
+    // toujours sans affichage : aucune fenêtre n'est montrée, et un écran
+    // virtuel chargé refusait parfois la connexion (constat L10-C8 :
+    // « Missing X server or $DISPLAY » sur l'intégration continue).
     if (process.getuid?.() === 0) args.push('--no-sandbox');
-    if (!process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY'])
-      args.push('--ozone-platform=headless');
+    args.push('--ozone-platform=headless');
   }
   return args;
 }
