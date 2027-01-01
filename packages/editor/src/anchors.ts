@@ -2,6 +2,7 @@ import { Extension, type Editor } from '@tiptap/core';
 import { isHistoryTransaction, undoDepth } from '@tiptap/pm/history';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Mapping } from '@tiptap/pm/transform';
 
 /**
@@ -35,6 +36,8 @@ export interface EditorAnchor {
   readonly to: number;
   readonly quote: string;
   readonly state: EditorAnchorState;
+  /** Vrai : passage suivi mais pas surligné (commentaire résolu). */
+  readonly quiet?: boolean;
 }
 
 interface Range {
@@ -71,7 +74,8 @@ interface AnchorsState {
 type AnchorsMeta =
   | { readonly set: readonly EditorAnchor[] }
   | { readonly add: EditorAnchor }
-  | { readonly remove: string };
+  | { readonly remove: string }
+  | { readonly quiet: { readonly id: string; readonly quiet: boolean } };
 
 export const anchorsKey = new PluginKey<AnchorsState>('rsAnchors');
 
@@ -515,6 +519,15 @@ function anchorsPlugin(): Plugin<AnchorsState> {
             }
           } else if ('add' in meta) {
             next.set(meta.add.id, trackingOf(tr.doc, meta.add));
+          } else if ('quiet' in meta) {
+            const tracking = next.get(meta.quiet.id);
+
+            if (tracking !== undefined) {
+              next.set(meta.quiet.id, {
+                ...tracking,
+                stored: { ...tracking.stored, quiet: meta.quiet.quiet },
+              });
+            }
           } else {
             next.delete(meta.remove);
           }
@@ -525,6 +538,32 @@ function anchorsPlugin(): Plugin<AnchorsState> {
         return trackings === value.trackings && groupDoc === value.groupDoc
           ? value
           : { trackings, groupDoc, groupDepth };
+      },
+    },
+    props: {
+      // Passages commentés surlignés (description L12, § 6.3) : décoration
+      // d'affichage seulement, jamais enregistrée ni exportée.
+      decorations(state) {
+        const value = anchorsKey.getState(state);
+
+        if (value === undefined || value.trackings.size === 0) {
+          return null;
+        }
+
+        const decorations: Decoration[] = [];
+
+        for (const [id, tracking] of value.trackings) {
+          if (tracking.range !== null && tracking.stored.quiet !== true) {
+            decorations.push(
+              Decoration.inline(tracking.range.from, tracking.range.to, {
+                class: 'rs-annotated',
+                'data-annotation': id,
+              }),
+            );
+          }
+        }
+
+        return DecorationSet.create(state.doc, decorations);
       },
     },
   });
@@ -563,6 +602,11 @@ export function addAnchor(editor: Editor, anchor: EditorAnchor): void {
 
 export function removeAnchor(editor: Editor, id: string): void {
   dispatchMeta(editor, { remove: id });
+}
+
+/** Passage suivi sans surlignage (commentaire résolu), ou de nouveau surligné. */
+export function setAnchorQuiet(editor: Editor, id: string, quiet: boolean): void {
+  dispatchMeta(editor, { quiet: { id, quiet } });
 }
 
 function current(doc: ProseNode, tracking: Tracking): EditorAnchor {

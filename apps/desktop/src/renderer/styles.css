@@ -811,3 +811,96 @@ dd {
 .onboarding__choice p {
   margin: 0;
 }
+
+/* Notes privées et commentaires (L12.05 ; description L12, § 6) */
+.writing--annotations {
+  grid-template-columns: minmax(13rem, 17rem) 1fr minmax(16rem, 22rem);
+}
+
+@media (max-width: 900px) {
+  .writing--annotations {
+    grid-template-columns: 1fr;
+  }
+}
+
+.annotations {
+  padding: var(--rs-space-3);
+  border: 1px solid var(--rs-color-slate);
+  border-radius: var(--rs-radius);
+  background: var(--rs-color-surface);
+  overflow-wrap: anywhere;
+}
+
+.annotations__scene,
+.annotations__rule,
+.annotations__none {
+  margin: var(--rs-space-2) 0;
+}
+
+.annotations__rule {
+  font-size: 0.9rem;
+}
+
+.annotations__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--rs-space-2);
+}
+
+.annotations__item {
+  padding: var(--rs-space-2);
+  border-left: 4px solid var(--rs-color-accent);
+  background: var(--rs-color-background);
+}
+
+.annotations__item--resolved {
+  border-left-color: var(--rs-color-slate);
+}
+
+.annotations__body,
+.annotations__quote,
+.annotations__meta {
+  margin: 0 0 var(--rs-space-1);
+}
+
+.annotations__body {
+  white-space: pre-wrap;
+}
+
+.annotations__quote {
+  font-style: italic;
+}
+
+.annotations__meta {
+  font-size: 0.9rem;
+}
+
+.annotations__badge,
+.annotations__state {
+  font-weight: 600;
+}
+
+.annotations__state--orphaned,
+.annotations__state--ambiguous,
+.annotations__state--stale {
+  text-decoration: underline;
+}
+
+.annotations__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rs-space-1);
+}
+
+.annotations__events {
+  margin: var(--rs-space-1) 0 0;
+  padding-left: var(--rs-space-4);
+}
+
+.annotations__resolved,
+.annotations__elsewhere {
+  margin-top: var(--rs-space-3);
+}

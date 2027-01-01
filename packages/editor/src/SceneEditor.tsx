@@ -9,10 +9,23 @@ import {
 } from 'react';
 
 import type { Editor } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 
 import { Button } from '@roman-studio/ui';
 
+import {
+  addAnchor,
+  AnchorTracking,
+  anchorRange,
+  readAnchors,
+  removeAnchor,
+  selectionAnchor,
+  setAnchorQuiet,
+  setAnchors,
+  type EditorAnchor,
+  type SelectionAnchor,
+} from './anchors.ts';
 import { blocksToDoc, docToBlocks, type SceneBlock } from './convert.ts';
 import { createEditorExtensions, handleHeadingShortcut, moveCurrentBlock } from './extensions.ts';
 import { canInsertNote } from './media.ts';
@@ -32,6 +45,17 @@ export interface SceneEditorHandle {
    * curseur au début du bloc. Faux si le bloc n'est pas dans la scène.
    */
   reveal(target: RevealTarget): boolean;
+  /** Passages commentés suivis, à enregistrer avec le texte (L12.05). */
+  anchors(): EditorAnchor[];
+  /** Passage sélectionné, à commenter (un seul paragraphe). */
+  selectionAnchor(): SelectionAnchor;
+  /** Commence à suivre un passage (commentaire créé ou rattaché). */
+  addAnchor(anchor: EditorAnchor): void;
+  removeAnchor(id: string): void;
+  /** Surligné ou non (commentaire ouvert ou résolu). */
+  setAnchorQuiet(id: string, quiet: boolean): void;
+  /** « Aller au passage » : sélectionne et montre le passage ; faux s'il n'est plus suivi. */
+  revealAnchor(id: string): boolean;
 }
 
 export interface RevealTarget {
@@ -54,6 +78,11 @@ export interface SceneEditorProps {
   readonly editable?: boolean;
   /** Images (L06.05) : sans ces services, l'insertion d'image n'est pas proposée. */
   readonly media?: MediaServices;
+  /**
+   * Passages commentés de la scène (L12.05), aux positions enregistrées ;
+   * lus à la création de l'éditeur seulement, comme les blocs.
+   */
+  readonly anchors?: readonly EditorAnchor[];
 }
 
 /** Texte modifiable : faux, toutes les commandes de mise en forme sont grisées. */
@@ -231,6 +260,7 @@ export function SceneEditor({
   generateId,
   editable = true,
   media,
+  anchors,
 }: SceneEditorProps) {
   const [dialog, setDialog] = useState<MediaDialog | null>(null);
   const editableRef = useRef(editable);
@@ -240,7 +270,7 @@ export function SceneEditor({
   onChangeRef.current = onChange;
 
   const editor = useEditor({
-    extensions: createEditorExtensions(newId, media?.imageSource),
+    extensions: [...createEditorExtensions(newId, media?.imageSource), AnchorTracking],
     content: blocksToDoc(blocks),
     immediatelyRender: true,
     editorProps: {
@@ -324,6 +354,16 @@ export function SceneEditor({
     return undefined;
   }, [editor]);
 
+  // Passages commentés : suivis dès l'ouverture, sur le texte enregistré.
+  const initialAnchors = useRef(anchors);
+
+  useEffect(() => {
+    if (editor !== null && initialAnchors.current !== undefined) {
+      setAnchors(editor, initialAnchors.current);
+      initialAnchors.current = undefined;
+    }
+  }, [editor]);
+
   // Lecture seule : ni frappe, ni mise en forme, annoncée aux lecteurs d'écran.
   useEffect(() => {
     if (editor === null) {
@@ -349,6 +389,39 @@ export function SceneEditor({
       },
       focus: () => editor?.commands.focus('end'),
       reveal: (target) => (editor === null ? false : revealPassage(editor, target)),
+      anchors: () => (editor === null ? [] : readAnchors(editor.state)),
+      selectionAnchor: () =>
+        editor === null ? { ok: false, reason: 'empty' } : selectionAnchor(editor.state),
+      addAnchor: (anchor) => {
+        if (editor !== null) {
+          addAnchor(editor, anchor);
+        }
+      },
+      removeAnchor: (id) => {
+        if (editor !== null) {
+          removeAnchor(editor, id);
+        }
+      },
+      setAnchorQuiet: (id, quiet) => {
+        if (editor !== null) {
+          setAnchorQuiet(editor, id, quiet);
+        }
+      },
+      revealAnchor: (id) => {
+        const range = editor === null ? null : anchorRange(editor.state, id);
+
+        if (editor === null || range === null) {
+          return false;
+        }
+
+        editor.view.dispatch(
+          editor.state.tr
+            .setSelection(TextSelection.create(editor.state.doc, range.from, range.to))
+            .scrollIntoView(),
+        );
+        editor.view.focus();
+        return true;
+      },
     }),
     [editor, newId],
   );

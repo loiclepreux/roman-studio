@@ -16,6 +16,7 @@ import {
   moveCurrentBlock,
   readAnchors,
   selectionAnchor,
+  setAnchorQuiet,
   setAnchors,
   type EditorAnchor,
 } from '../src/index.ts';
@@ -535,5 +536,33 @@ describe('Ouverture d’une scène : positions enregistrées reprises', () => {
       'orphaned',
       'orphaned',
     ]);
+  });
+});
+
+describe('Surlignage des passages commentés (L12.05)', () => {
+  const marked = (editor: Editor) =>
+    [...editor.view.dom.querySelectorAll('.rs-annotated')].map((element) => element.textContent);
+
+  it('passage suivi surligné, suit la frappe ; commentaire résolu : plus surligné ; rien dans le texte', () => {
+    const editor = reference();
+    anchorOn(editor, 'a', P1, 'ouvrit la porte');
+    expect(marked(editor)).toEqual(['ouvrit la porte']);
+
+    edit(editor, (tr) => tr.insertText('Hier. ', at(editor, P1, 0)));
+    expect(marked(editor)).toEqual(['ouvrit la porte']);
+    expect(JSON.stringify(editor.getJSON())).not.toContain('rs-annotated');
+
+    setAnchorQuiet(editor, 'a', true);
+    expect(marked(editor)).toEqual([]);
+    expect(anchor(editor)).toMatchObject({ state: 'attached', quiet: true });
+    setAnchorQuiet(editor, 'a', false);
+    expect(marked(editor)).toEqual(['ouvrit la porte']);
+  });
+
+  it('passage perdu : plus surligné', () => {
+    const editor = reference();
+    anchorOn(editor, 'a', P1, 'ouvrit la porte');
+    edit(editor, (tr) => tr.delete(at(editor, P1, 17), at(editor, P1, 32)));
+    expect(marked(editor)).toEqual([]);
   });
 });

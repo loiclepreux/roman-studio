@@ -5,13 +5,24 @@ import {
   SceneEditor,
   type BlockChange,
   type MediaServices,
+  type EditorAnchor,
   type SceneBlock,
   type SceneEditorHandle,
 } from '@roman-studio/editor';
-import { responseSchema, rsBlockSchema } from '@roman-studio/shared';
+import { anchorText, responseSchema, rsBlockSchema, type BlockNode } from '@roman-studio/shared';
 import { Button, Dialog, StatusMessage, TextField } from '@roman-studio/ui';
 import { z } from 'zod';
 
+import {
+  annotationSchema,
+  AnnotationsPanel,
+  annotationsSchema,
+  eventsSchema,
+  type Annotation,
+  type AnnotationEvent,
+  type Comment,
+  type Note,
+} from './AnnotationsPanel.tsx';
 import { leaveGuard, mutation, request, saves } from './api.ts';
 import { ExportDialog } from './ExportDialog.tsx';
 import { HistoryPanel } from './HistoryPanel.tsx';
@@ -136,6 +147,27 @@ function mediaServices(manuscriptId: string): MediaServices {
 const changedSchema = responseSchema(
   z.object({ revision: z.object({ sequence: z.number() }).loose() }).loose(),
 );
+
+/** Réponse d'une commande d'annotation (L12.05). */
+const annotatedSchema = responseSchema(
+  z.object({ annotation: annotationSchema.optional(), deleted: z.boolean().optional() }).loose(),
+);
+
+/** Ancre publiée avec le texte : seuls les champs attendus par le domaine. */
+const report = (anchor: EditorAnchor) => ({
+  id: anchor.id,
+  blockId: anchor.blockId,
+  from: anchor.from,
+  to: anchor.to,
+  quote: anchor.quote,
+  state: anchor.state,
+});
+
+/** Message quand la sélection ne peut pas être commentée (description L12, § 7.1). */
+const SELECTION_MESSAGES = {
+  empty: 'Sélectionnez d’abord, dans le texte, le passage à commenter.',
+  paragraphs: 'Un commentaire porte sur un seul paragraphe : sélectionnez un passage plus court.',
+} as const;
 
 /** Remplacement prévisualisé (L07.05). */
 const replacedSchema = responseSchema(
@@ -350,6 +382,16 @@ function Writer({ novel }: { readonly novel: Novel }) {
   const [findOpen, setFindOpen] = useState(false);
   /** Historique et instantanés (L08.01). */
   const [historyOpen, setHistoryOpen] = useState(false);
+  /** Notes privées et commentaires (L12.05). */
+  const [annotations, setAnnotations] = useState<readonly Annotation[] | null>(null);
+  const [annotationsOpen, setAnnotationsOpen] = useState(false);
+  const [annotationError, setAnnotationError] = useState<string | undefined>(undefined);
+  const [annotationBusy, setAnnotationBusy] = useState(false);
+  const [editingAnnotation, setEditingAnnotation] = useState<string | null>(null);
+  /** « Commenter la sélection », appelé par le raccourci Ctrl + Maj + M. */
+  const commentRef = useRef<() => void>(() => undefined);
+  /** Passage commenté à montrer une fois sa scène ouverte. */
+  const pendingAnchor = useRef<{ sceneId: string; annotationId: string } | undefined>(undefined);
   const [findFocus, setFindFocus] = useState(0);
   const [revealError, setRevealError] = useState<string | undefined>(undefined);
   const [revealTick, setRevealTick] = useState(0);
@@ -407,6 +449,25 @@ function Writer({ novel }: { readonly novel: Novel }) {
     return tree;
   }, [novel.manuscriptId]);
 
+  /** Notes privées et commentaires du roman (L12.05). */
+  const loadAnnotations = useCallback(async (): Promise<readonly Annotation[] | undefined> => {
+    const response = annotationsSchema.parse(
+      await window.romanStudio.invoke(
+        'annotations:list',
+        request({ manuscriptId: novel.manuscriptId }),
+      ),
+    );
+
+    if (!response.ok) {
+      setAnnotationError(response.error.message);
+      setAnnotations((current) => current ?? []);
+      return undefined;
+    }
+
+    setAnnotations(response.data.annotations);
+    return response.data.annotations;
+  }, [novel.manuscriptId]);
+
   /** Met une tâche dans la file des écritures. */
   const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
     const result = queue.current.then(task, task);
@@ -424,8 +485,12 @@ function Writer({ novel }: { readonly novel: Novel }) {
       changes: readonly (BlockChange | TreeChange)[],
       message: string,
       retry?: () => void,
+      anchors?: readonly EditorAnchor[],
     ): Promise<string | undefined> => {
       for (let start = 0; start < changes.length; start += MAX_CHANGES) {
+        // Positions des passages commentés : avec la dernière partie du
+        // texte, dans la même révision (description L12, § 7.2).
+        const last = start + MAX_CHANGES >= changes.length;
         const response = await saves.track(
           async () =>
             changedSchema.parse(
@@ -434,6 +499,9 @@ function Writer({ novel }: { readonly novel: Novel }) {
                   manuscriptId: novel.manuscriptId,
                   changes: changes.slice(start, start + MAX_CHANGES),
                   message,
+                  ...(last && anchors !== undefined && anchors.length > 0
+                    ? { anchors: anchors.map(report) }
+                    : {}),
                 }),
                 expectedRevision: sequence.current,
               }),
@@ -475,6 +543,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
     }
 
     const blocks = handle.blocks();
+    const anchors = handle.anchors();
     const version = edits.current;
     dirtyRef.current = false;
     setText({ kind: 'saving' });
@@ -484,10 +553,14 @@ function Writer({ novel }: { readonly novel: Novel }) {
       const outcome =
         changes.length === 0
           ? undefined
-          : await write(changes, 'Texte de la scène', () => retryText.current());
+          : await write(changes, 'Texte de la scène', () => retryText.current(), anchors);
 
       if (outcome === undefined) {
         saved.current.set(current, blocks);
+
+        if (changes.length > 0 && anchors.length > 0) {
+          await loadAnnotations();
+        }
       }
 
       return outcome;
@@ -506,7 +579,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
 
       return outcome;
     });
-  }, [enqueue, write]);
+  }, [enqueue, write, loadAnnotations]);
 
   retryText.current = () => {
     dirtyRef.current = true;
@@ -528,7 +601,8 @@ function Writer({ novel }: { readonly novel: Novel }) {
       const first = tree?.flatMap((chapter) => chapter.scenes)[0];
       setSceneId(first?.id ?? null);
     });
-  }, [read]);
+    void loadAnnotations();
+  }, [read, loadAnnotations]);
 
   // Fermeture de l'application : le processus principal attend cette promesse.
   useEffect(() => {
@@ -565,6 +639,25 @@ function Writer({ novel }: { readonly novel: Novel }) {
     return () => document.removeEventListener('keydown', open, true);
   }, []);
 
+  // Ctrl+Maj+M, n'importe où dans l'atelier : commenter la sélection (L12.05).
+  useEffect(() => {
+    const comment = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        !event.altKey &&
+        !event.getModifierState('AltGraph') &&
+        event.code === 'KeyM'
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        commentRef.current();
+      }
+    };
+    document.addEventListener('keydown', comment, true);
+    return () => document.removeEventListener('keydown', comment, true);
+  }, []);
+
   // Passage demandé depuis la recherche : montré une fois la scène ouverte.
   useEffect(() => {
     const pending = pendingReveal.current;
@@ -590,6 +683,21 @@ function Writer({ novel }: { readonly novel: Novel }) {
       setRevealError('Passage introuvable : le texte a changé depuis la recherche. Relancez-la.');
     }
   }, [sceneId, epoch, revealTick]);
+
+  // « Aller au passage » vers une autre scène : montré une fois celle-ci ouverte.
+  useEffect(() => {
+    const pending = pendingAnchor.current;
+
+    if (pending === undefined || pending.sceneId !== sceneId || editor.current === null) {
+      return;
+    }
+
+    pendingAnchor.current = undefined;
+
+    if (!editor.current.revealAnchor(pending.annotationId)) {
+      setAnnotationError('Passage introuvable : il a changé depuis. Voyez l’état du commentaire.');
+    }
+  }, [sceneId, epoch, annotations]);
 
   // Changement d'atelier : l'éditeur existe encore pendant ce nettoyage.
   useLayoutEffect(
@@ -637,6 +745,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
 
     const failed = await commit(list, message);
     await read();
+    await loadAnnotations();
 
     if (failed !== undefined) {
       setActionError(failed);
@@ -741,6 +850,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
 
       sequence.current = response.data.revision.sequence;
       await read();
+      await loadAnnotations();
       setEpoch((value) => value + 1);
       return {
         ok: true as const,
@@ -781,6 +891,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
 
       sequence.current = response.data.revision.sequence;
       await read();
+      await loadAnnotations();
       setEpoch((value) => value + 1);
       return undefined;
     });
@@ -820,6 +931,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
 
       sequence.current = response.data.revision.sequence;
       await read();
+      await loadAnnotations();
       setEpoch((value) => value + 1);
       return undefined;
     });
@@ -859,6 +971,266 @@ function Writer({ novel }: { readonly novel: Novel }) {
     });
   };
 
+  /**
+   * Commande d'annotation (L12.05) : dans la file des écritures, suivie par
+   * la barre d'état ; la liste est relue ensuite. Renvoie l'annotation
+   * créée ou modifiée, ou le message d'échec.
+   */
+  const annotate = async (
+    command: string,
+    payload: Record<string, unknown>,
+  ): Promise<{ annotation?: Annotation } | { failed: string }> => {
+    setAnnotationError(undefined);
+    setAnnotationBusy(true);
+
+    try {
+      return await enqueue(async () => {
+        const response = await saves.track(async () =>
+          annotatedSchema.parse(await window.romanStudio.invoke(command, mutation(payload))),
+        );
+        await loadAnnotations();
+
+        if (!response.ok) {
+          setAnnotationError(response.error.message);
+          return { failed: response.error.message };
+        }
+
+        return response.data.annotation === undefined
+          ? {}
+          : { annotation: response.data.annotation };
+      });
+    } finally {
+      setAnnotationBusy(false);
+    }
+  };
+
+  /** Texte enregistré avant toute annotation : le passage est vérifié sur la version publiée. */
+  const savedFirst = async (): Promise<boolean> => {
+    const failed = await saveText();
+
+    if (failed !== undefined) {
+      setAnnotationError(`Le texte n’est pas enregistré : ${failed}`);
+      return false;
+    }
+
+    return true;
+  };
+
+  const addNote = async () => {
+    if (sceneId === null) {
+      return;
+    }
+
+    setAnnotationsOpen(true);
+    const result = await annotate('annotations:createNote', {
+      manuscriptId: novel.manuscriptId,
+      sceneId,
+      body: '',
+    });
+
+    if ('annotation' in result && result.annotation !== undefined) {
+      setEditingAnnotation(result.annotation.id);
+    }
+  };
+
+  /** Passage sélectionné, ou message ; le panneau s'ouvre dans les deux cas. */
+  const selectedPassage = () => {
+    setAnnotationsOpen(true);
+    const selection = editor.current?.selectionAnchor() ?? { ok: false, reason: 'empty' as const };
+
+    if (!selection.ok) {
+      setAnnotationError(SELECTION_MESSAGES[selection.reason]);
+      return undefined;
+    }
+
+    return selection;
+  };
+
+  const commentSelection = async () => {
+    const selection = selectedPassage();
+
+    if (selection === undefined || !(await savedFirst())) {
+      return;
+    }
+
+    const { blockId, from, to, quote } = selection;
+    const result = await annotate('annotations:createComment', {
+      manuscriptId: novel.manuscriptId,
+      blockId,
+      from,
+      to,
+      quote,
+      body: '',
+    });
+
+    if ('annotation' in result && result.annotation !== undefined) {
+      editor.current?.addAnchor({
+        id: result.annotation.id,
+        blockId,
+        from,
+        to,
+        quote,
+        state: 'attached',
+      });
+      setEditingAnnotation(result.annotation.id);
+    }
+  };
+
+  commentRef.current = () => void commentSelection();
+
+  const saveBody = async (annotationId: string, body: string) => {
+    const result = await annotate('annotations:edit', { annotationId, body });
+    return 'failed' in result ? result.failed : undefined;
+  };
+
+  const setStatus = async (annotationId: string, status: Comment['status']) => {
+    const result = await annotate('annotations:setStatus', { annotationId, status });
+
+    if (!('failed' in result)) {
+      editor.current?.setAnchorQuiet(annotationId, status === 'resolved');
+    }
+  };
+
+  /** Scène de chaque bloc, d'après le dernier texte enregistré. */
+  const blockScenes = new Map<string, string>();
+
+  for (const scene of (chapters ?? []).flatMap((chapter) => chapter.scenes)) {
+    for (const block of saved.current.get(scene.id) ?? scene.blocks) {
+      blockScenes.set(block.id, scene.id);
+    }
+  }
+
+  const goToComment = (comment: Comment) => {
+    setAnnotationError(undefined);
+    const target = blockScenes.get(comment.anchor.blockId);
+
+    if (target === undefined) {
+      setAnnotationError('Passage introuvable dans le roman.');
+      return;
+    }
+
+    if (target === sceneId) {
+      if (editor.current?.revealAnchor(comment.id) !== true) {
+        setAnnotationError(
+          'Passage introuvable : il a changé depuis. Voyez l’état du commentaire.',
+        );
+      }
+
+      return;
+    }
+
+    pendingAnchor.current = { sceneId: target, annotationId: comment.id };
+    void saveText().then((failed) => {
+      if (failed === undefined) {
+        setSceneId(target);
+        setText({ kind: 'saved', at: null });
+      } else {
+        pendingAnchor.current = undefined;
+      }
+    });
+  };
+
+  /** Nouvelle ancre suivie par l'éditeur, si son passage est dans la scène ouverte. */
+  const follow = (comment: Comment) => {
+    editor.current?.removeAnchor(comment.id);
+
+    if (blockScenes.get(comment.anchor.blockId) === sceneId) {
+      editor.current?.addAnchor({
+        id: comment.id,
+        blockId: comment.anchor.blockId,
+        from: comment.anchor.from,
+        to: comment.anchor.to,
+        quote: comment.anchor.quote,
+        state: comment.anchor.state,
+        quiet: comment.status === 'resolved',
+      });
+    }
+  };
+
+  const reattach = async (comment: Comment) => {
+    const selection = selectedPassage();
+
+    if (selection === undefined || !(await savedFirst())) {
+      return;
+    }
+
+    const { blockId, from, to, quote } = selection;
+    const result = await annotate('annotations:reattach', {
+      annotationId: comment.id,
+      blockId,
+      from,
+      to,
+      quote,
+      reason: 'reattached',
+    });
+
+    if ('annotation' in result && result.annotation?.kind === 'comment') {
+      follow(result.annotation);
+    }
+  };
+
+  /** Texte actuel d'un passage, d'après le dernier texte enregistré. */
+  const currentText = (anchor: Comment['anchor']): string | undefined => {
+    const scene = blockScenes.get(anchor.blockId);
+    const node = (scene === undefined ? [] : (saved.current.get(scene) ?? [])).find(
+      (block) => block.id === anchor.blockId,
+    )?.node as BlockNode | undefined;
+    return node === undefined ? undefined : anchorText(node).slice(anchor.from, anchor.to);
+  };
+
+  /** « Garder le nouveau texte » : le texte actuel du passage devient la citation. */
+  const keepText = async (comment: Comment) => {
+    if (!(await savedFirst())) {
+      return;
+    }
+
+    const fresh = (await loadAnnotations())?.find((candidate) => candidate.id === comment.id);
+    const anchor = fresh?.kind === 'comment' ? fresh.anchor : undefined;
+    const quote = anchor === undefined ? '' : (currentText(anchor) ?? '');
+
+    if (anchor === undefined || anchor.state !== 'stale' || quote.trim() === '') {
+      setAnnotationError('Le passage n’est plus là : rattachez le commentaire à une sélection.');
+      return;
+    }
+
+    const result = await annotate('annotations:reattach', {
+      annotationId: comment.id,
+      blockId: anchor.blockId,
+      from: anchor.from,
+      to: anchor.to,
+      quote,
+      reason: 'quote_accepted',
+    });
+
+    if ('annotation' in result && result.annotation?.kind === 'comment') {
+      follow(result.annotation);
+    }
+  };
+
+  const moveNote = async (note: Note) => {
+    if (sceneId !== null) {
+      await annotate('annotations:moveNote', { annotationId: note.id, sceneId });
+    }
+  };
+
+  const deleteAnnotation = async (annotationId: string) => {
+    const result = await annotate('annotations:delete', { annotationId });
+
+    if ('failed' in result) {
+      return result.failed;
+    }
+
+    editor.current?.removeAnchor(annotationId);
+    return undefined;
+  };
+
+  const loadEvents = async (annotationId: string): Promise<readonly AnnotationEvent[] | string> => {
+    const response = eventsSchema.parse(
+      await window.romanStudio.invoke('annotations:events', request({ annotationId })),
+    );
+    return response.ok ? response.data.events : response.error.message;
+  };
+
   if (loadError !== undefined) {
     return <StatusMessage status={{ state: 'error', message: loadError }} />;
   }
@@ -871,6 +1243,33 @@ function Writer({ novel }: { readonly novel: Novel }) {
     .flatMap((chapter) => chapter.scenes.map((scene) => ({ chapter, scene })))
     .find((entry) => entry.scene.id === sceneId);
   const locked = located?.chapter.locked === true;
+  const sceneBlocks = new Set(
+    located === undefined
+      ? []
+      : (saved.current.get(located.scene.id) ?? located.scene.blocks).map((block) => block.id),
+  );
+  const openHere = (annotations ?? []).filter(
+    (annotation) =>
+      annotation.kind === 'comment' &&
+      annotation.status === 'open' &&
+      sceneBlocks.has(annotation.anchor.blockId),
+  ).length;
+  /** Passages commentés de la scène, aux positions enregistrées (lus à l'ouverture). */
+  const sceneAnchors: EditorAnchor[] = (annotations ?? []).flatMap((annotation) =>
+    annotation.kind === 'comment' && sceneBlocks.has(annotation.anchor.blockId)
+      ? [
+          {
+            id: annotation.id,
+            blockId: annotation.anchor.blockId,
+            from: annotation.anchor.from,
+            to: annotation.anchor.to,
+            quote: annotation.anchor.quote,
+            state: annotation.anchor.state,
+            quiet: annotation.status === 'resolved',
+          },
+        ]
+      : [],
+  );
 
   return (
     <>
@@ -893,6 +1292,14 @@ function Writer({ novel }: { readonly novel: Novel }) {
           onClick={() => setHistoryOpen((open) => !open)}
         >
           Historique
+        </Button>
+        <Button
+          variant={annotationsOpen ? 'secondary' : 'quiet'}
+          aria-expanded={annotationsOpen}
+          aria-label={`Annotations, ${String(openHere)} commentaire${openHere > 1 ? 's' : ''} ouvert${openHere > 1 ? 's' : ''} dans la scène`}
+          onClick={() => setAnnotationsOpen((open) => !open)}
+        >
+          Annotations ({String(openHere)})
         </Button>
         <ExportDialog manuscriptId={novel.manuscriptId} beforeExport={saveText} />
       </div>
@@ -920,7 +1327,7 @@ function Writer({ novel }: { readonly novel: Novel }) {
         <StatusMessage status={{ state: 'error', message: revealError }} />
       )}
       <div
-        className="writing"
+        className={annotationsOpen ? 'writing writing--annotations' : 'writing'}
         onKeyDownCapture={(event) => {
           if (
             (event.ctrlKey || event.metaKey) &&
@@ -1173,18 +1580,60 @@ function Writer({ novel }: { readonly novel: Novel }) {
                   dans le plan pour le modifier.
                 </p>
               ) : null}
-              <SceneEditor
-                key={`${located.scene.id}:${String(epoch)}`}
-                editable={!locked}
-                media={media}
-                blocks={saved.current.get(located.scene.id) ?? located.scene.blocks}
-                label={`Texte de la scène ${sceneTitle(located.scene)}`}
-                handle={editor}
-                onChange={changed}
-              />
+              {annotations === null ? (
+                <StatusMessage
+                  status={{ state: 'loading', message: 'Ouverture des annotations…' }}
+                />
+              ) : (
+                <SceneEditor
+                  key={`${located.scene.id}:${String(epoch)}`}
+                  editable={!locked}
+                  media={media}
+                  blocks={saved.current.get(located.scene.id) ?? located.scene.blocks}
+                  anchors={sceneAnchors}
+                  label={`Texte de la scène ${sceneTitle(located.scene)}`}
+                  handle={editor}
+                  onChange={changed}
+                />
+              )}
             </>
           )}
         </section>
+        {annotationsOpen ? (
+          <AnnotationsPanel
+            scene={
+              located === undefined
+                ? null
+                : { id: located.scene.id, title: sceneTitle(located.scene) }
+            }
+            sceneBlocks={sceneBlocks}
+            scenes={
+              new Map(
+                chapters.flatMap((chapter) =>
+                  chapter.scenes.map((scene) => [scene.id, sceneTitle(scene)] as const),
+                ),
+              )
+            }
+            blockScenes={blockScenes}
+            annotations={annotations ?? []}
+            editing={editingAnnotation}
+            onEditing={setEditingAnnotation}
+            error={annotationError}
+            busy={annotationBusy}
+            onClose={() => setAnnotationsOpen(false)}
+            onAddNote={() => void addNote()}
+            onComment={() => void commentSelection()}
+            onSaveBody={saveBody}
+            onStatus={(id, status) => void setStatus(id, status)}
+            onGo={goToComment}
+            onReattach={(comment) => void reattach(comment)}
+            onKeepText={(comment) => void keepText(comment)}
+            onMoveNote={(note) => void moveNote(note)}
+            onDelete={deleteAnnotation}
+            loadEvents={loadEvents}
+            currentText={(comment) => currentText(comment.anchor)}
+          />
+        ) : null}
       </div>
     </>
   );

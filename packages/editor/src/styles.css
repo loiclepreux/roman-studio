@@ -175,3 +175,10 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Passage commenté (L12.05) : surligné à l'écran seulement, jamais
+   enregistré ni exporté ; le texte garde son contraste sur le papier. */
+.rs-annotated {
+  background: rgb(201 166 107 / 0.35);
+  border-bottom: 2px solid var(--rs-color-slate);
+}
