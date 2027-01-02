@@ -160,6 +160,14 @@ describe('Rechercher dans tout le roman (CA-033.01)', () => {
     });
   }, 60_000);
 
+  /**
+   * CA-033.01 : moins d'une seconde sur le poste de référence de l'auteur.
+   * Les machines partagées de l'intégration continue (variable CI) sont
+   * plus lentes et irrégulières : 3 s y sont tolérées (constat L12-C7,
+   * accord de l'auteur du 2027-01-02).
+   */
+  const limit = process.env['CI'] === 'true' ? 3000 : 1000;
+
   it('roman de 150 000 mots : réponse en moins d’une seconde', async () => {
     await withNovel(async ({ publish, find }) => {
       const vocabulary =
@@ -192,7 +200,7 @@ describe('Rechercher dans tout le roman (CA-033.01)', () => {
       const rare = await find('phare');
       const elapsed = performance.now() - started;
       expect(rare.total).toBe(1);
-      expect(elapsed).toBeLessThan(1000);
+      expect(elapsed).toBeLessThan(limit);
 
       const startedCommon = performance.now();
       const common = await find('mer');
@@ -200,7 +208,7 @@ describe('Rechercher dans tout le roman (CA-033.01)', () => {
       process.stderr.write(
         `Recherche : rare ${elapsed.toFixed(0)} ms, fréquente ${elapsedCommon.toFixed(0)} ms\n`,
       );
-      expect(elapsedCommon).toBeLessThan(1000);
+      expect(elapsedCommon).toBeLessThan(limit);
       expect(common.truncated).toBe(true);
       expect(common.occurrences).toHaveLength(1000);
       expect(common.total).toBeGreaterThan(1000);
